@@ -3,15 +3,11 @@ import { CFG, G, groups } from './config.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonGradient, toonMesh } from './toon.js';
 import { sfx } from './audio.js';
+import { S } from './stages.js';
 
 // Décor qui casse : caisses (en planches physiques), poubelles qui valsent, vitrines d'abribus qui éclatent.
 // Les chutes animées ne passent pas par Rapier : on teste nous-mêmes le passage d'un ennemi projeté.
-const GLASS = [
-  { x: -6.6, z0: -1.45, z1: -0.45 },
-  { x: 5.9, z0: -0.2, z1: 0.8 },
-  { x: 29.4, z0: -1.45, z1: -0.45 },
-  { x: 41.9, z0: -0.2, z1: 0.8 },
-];
+const GLASS = S.glass;
 const RESPAWN = 18;
 const WOOD = [0.75, 0.48, 0.22], SHARD = [0.75, 0.92, 1];
 const _v = new THREE.Vector3();

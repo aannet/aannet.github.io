@@ -3,8 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, groups } from './config.js';
 import { toonGradient, toonMesh } from './toon.js';
 import { Decor } from './decor.js';
+import { Metro } from './metro.js';
 import { Breakables } from './breakables.js';
 import { sfx } from './audio.js';
+import { S } from './stages.js';
 
 // Bornes de jeu courantes (mutées par stage.js : zone verrouillée / ouverte). STAGE = étendue totale.
 export const ARENA = { minX: -9, maxX: 9, minZ: -1.45, maxZ: 1.15, wallZ: -2.0, frontZ: 1.9 };
@@ -25,24 +27,7 @@ function canvasTex(w, h, draw, rx = 1, ry = 1) {
 
 const toon = (color, map) => new THREE.MeshToonMaterial(map ? { color, map, gradientMap: toonGradient() } : { color, gradientMap: toonGradient() });
 
-const BASE_PROPS = [
-  { kind: 'crate', x: 2.6, z: -1.2, y: 0.28 },
-  { kind: 'crate', x: 2.6, z: -1.2, y: 0.84 },
-  { kind: 'crate', x: 3.2, z: -1.25, y: 0.28 },
-  { kind: 'crate', x: -4.2, z: 0.6, y: 0.28 },
-  { kind: 'can', x: -2.4, z: -1.35, y: 0.36 },
-  { kind: 'can', x: -1.8, z: -1.4, y: 0.36 },
-  { kind: 'can', x: 5.6, z: 0.9, y: 0.36 },
-  { kind: 'crate', x: 6.6, z: -1.1, y: 0.28 },
-  { kind: 'can', x: 7.3, z: -1.3, y: 0.36 },
-  { kind: 'crate', x: -6.5, z: -1.2, y: 0.28 },
-];
-// Les 3 premières zones reprennent la disposition de base décalée ; une caisse isolée par zone cache de la nourriture
-const PROP_DEFS = [
-  ...[0, 18, 36].flatMap((off) => BASE_PROPS.map((d) => ({ ...d, x: d.x + off, food: off > 0 && d.x === -4.2 }))),
-  { kind: 'can', x: 47.5, z: -1.35, y: 0.36 }, { kind: 'can', x: 60.5, z: 0.9, y: 0.36 },
-  { kind: 'crate', x: 49, z: 0.7, y: 0.28, food: true }, { kind: 'crate', x: 59, z: -1.2, y: 0.28, food: true },
-];
+const PROP_DEFS = S.props;
 
 export class Level {
   constructor(game) {
@@ -51,6 +36,47 @@ export class Level {
     this.props = [];
     this.boxSoundT = 0;
 
+    // décor du thème du stage dans une tuile de 30 m (recyclée autour de la caméra)
+    const tile = new THREE.Group();
+    this.decor = S.theme === 'metro' ? new Metro(scene, tile) : this.buildStreet(scene, tile);
+    // deuxième tuile : même géométrie et matériaux (clone léger), vapeur figée masquée
+    tile.traverse((o) => { if (o !== tile && !o.isSprite) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+    this.tiles = [tile, tile.clone()];
+    this.tiles[1].traverse((o) => { if (o.isSprite) o.visible = false; });
+    scene.add(...this.tiles);
+
+    // Physique statique
+    const st = groups(G.STATIC, 0xffff);
+    const fixed = (hx, hy, hz, x, y, z) => {
+      const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x, y, z));
+      world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.9).setCollisionGroups(st), b);
+    };
+    const cx = (STAGE.minX + STAGE.maxX) / 2, hx = (STAGE.maxX - STAGE.minX) / 2 + 10;
+    fixed(hx, 0.5, 20, cx, -0.5, 0);
+    fixed(hx, 5, 0.2, cx, 4, ARENA.wallZ - 0.2);
+    fixed(hx, 5, 0.2, cx, 4, ARENA.frontZ + 0.2);
+    fixed(0.2, 5, 5, STAGE.maxX + 0.8, 4, 0);
+    fixed(0.2, 5, 5, STAGE.minX - 0.8, 4, 0);
+    for (const x of S.theme === 'street' ? [0, 1, 2].flatMap((k) => LAMPS.map((l) => l + k * TILE)) : []) {
+      const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x, 1.8, -1.6));
+      world.createCollider(R.ColliderDesc.cylinder(1.8, 0.09).setCollisionGroups(st), b);
+    }
+
+    this.crateMat = toon(0x9a8f88, canvasTex(64, 64, (g, w, h) => {
+      g.fillStyle = '#c98b4a'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#6a4220'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+      g.beginPath(); g.moveTo(4, 4); g.lineTo(w - 4, h - 4); g.stroke();
+    }));
+    this.canMat = toon(0x3f5a50);
+    // géométries créées une fois : les respawns ne réallouent rien ; poubelle et couvercle fusionnés (1 mesh + 1 contour)
+    this.crateGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
+    this.canGeo = mergeGeometries([new THREE.CylinderGeometry(0.25, 0.22, 0.72, 12), new THREE.CylinderGeometry(0.27, 0.27, 0.05, 12).translate(0, 0.38, 0)]);
+    this.breakables = new Breakables(game, this);
+    this.resetProps();
+  }
+
+  // Rue de Neo-Tokyo (stage 1) : nuit, pluie, néons, lampadaires
+  buildStreet(scene, tile) {
     scene.background = new THREE.Color(0x0d0f1a);
     scene.fog = new THREE.Fog(0x141226, 10, 34);
 
@@ -68,7 +94,6 @@ export class Level {
       for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(90,110,170,${Math.random() * 0.18})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 4 + Math.random() * 14, 2 + Math.random() * 5, 0, 0, 7); g.fill(); }
       g.strokeStyle = '#17151e'; g.lineWidth = 3; g.strokeRect(0, 0, w, h);
     }, 30, 3.4);
-    const tile = new THREE.Group();
     const walk = new THREE.Mesh(new THREE.PlaneGeometry(30, 3.4), toon(0xffffff, walkTex));
     walk.rotation.x = -Math.PI / 2;
     walk.position.set(0, 0, -0.35);
@@ -99,41 +124,7 @@ export class Level {
     );
     tile.add(bulbs);
 
-    this.decor = new Decor(scene, LAMPS, tile);
-    // deuxième tuile : même géométrie et matériaux (clone léger), vapeur figée masquée
-    tile.traverse((o) => { if (o !== tile && !o.isSprite) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
-    this.tiles = [tile, tile.clone()];
-    this.tiles[1].traverse((o) => { if (o.isSprite) o.visible = false; });
-    scene.add(...this.tiles);
-
-    // Physique statique
-    const st = groups(G.STATIC, 0xffff);
-    const fixed = (hx, hy, hz, x, y, z) => {
-      const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x, y, z));
-      world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.9).setCollisionGroups(st), b);
-    };
-    const cx = (STAGE.minX + STAGE.maxX) / 2, hx = (STAGE.maxX - STAGE.minX) / 2 + 10;
-    fixed(hx, 0.5, 20, cx, -0.5, 0);
-    fixed(hx, 5, 0.2, cx, 4, ARENA.wallZ - 0.2);
-    fixed(hx, 5, 0.2, cx, 4, ARENA.frontZ + 0.2);
-    fixed(0.2, 5, 5, STAGE.maxX + 0.8, 4, 0);
-    fixed(0.2, 5, 5, STAGE.minX - 0.8, 4, 0);
-    for (const x of [0, 1, 2].flatMap((k) => LAMPS.map((l) => l + k * TILE))) {
-      const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x, 1.8, -1.6));
-      world.createCollider(R.ColliderDesc.cylinder(1.8, 0.09).setCollisionGroups(st), b);
-    }
-
-    this.crateMat = toon(0x9a8f88, canvasTex(64, 64, (g, w, h) => {
-      g.fillStyle = '#c98b4a'; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#6a4220'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
-      g.beginPath(); g.moveTo(4, 4); g.lineTo(w - 4, h - 4); g.stroke();
-    }));
-    this.canMat = toon(0x3f5a50);
-    // géométries créées une fois : les respawns ne réallouent rien ; poubelle et couvercle fusionnés (1 mesh + 1 contour)
-    this.crateGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
-    this.canGeo = mergeGeometries([new THREE.CylinderGeometry(0.25, 0.22, 0.72, 12), new THREE.CylinderGeometry(0.27, 0.27, 0.05, 12).translate(0, 0.38, 0)]);
-    this.breakables = new Breakables(game, this);
-    this.resetProps();
+    return new Decor(scene, LAMPS, tile);
   }
 
   resetProps() {

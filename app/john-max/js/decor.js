@@ -10,7 +10,7 @@ import { toonGradient } from './toon.js';
 //  - immeubles du fond = 1 plan texturé, la parallaxe vient de la perspective.
 const W = 30; // longueur de rue décorée (m)
 
-function canvas(w, h, draw) {
+export function canvas(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -137,12 +137,12 @@ function coloredPlane(w, h, color, k, matrix, uv) {
   return color === null ? geo.applyMatrix4(matrix) : withColor(geo, color, k, matrix);
 }
 
-const glowTex = () => canvas(64, 64, (g) => {
+export const glowTex = () => canvas(64, 64, (g) => {
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.4, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
 });
-const additive = (map) => new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+export const additive = (map) => new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
 
 function neons(scene, lampXs) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
@@ -188,7 +188,7 @@ function neons(scene, lampXs) {
   scene.add(coneMesh);
 }
 
-function withColor(geo, color, k, matrix) {
+export function withColor(geo, color, k, matrix) {
   const c = new THREE.Color(color).multiplyScalar(k);
   const cols = new Float32Array(geo.attributes.position.count * 3);
   for (let i = 0; i < cols.length; i += 3) { cols[i] = c.r; cols[i + 1] = c.g; cols[i + 2] = c.b; }
@@ -197,10 +197,11 @@ function withColor(geo, color, k, matrix) {
 }
 
 // Pluie : chaque goutte = un segment, la chute et le bouclage sont calculés dans le shader
-function rain(scene) {
-  const N = 650, pos = new Float32Array(N * 6), end = new Float32Array(N * 2), spd = new Float32Array(N * 2);
+// opts : nombre, vitesse, longueur des traits, couleur (le métro s'en sert pour les gouttes du plafond)
+export function rain(scene, { n = 650, speed = 9, spread = 5, len = 0.32, color = '0.62, 0.72, 0.95, 0.32' } = {}) {
+  const N = n, pos = new Float32Array(N * 6), end = new Float32Array(N * 2), spd = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) {
-    const x = (rnd() - 0.5) * 24, y = rnd() * 8, z = -1.9 + rnd() * 5.5, s = 9 + rnd() * 5;
+    const x = (rnd() - 0.5) * 24, y = rnd() * 8, z = -1.9 + rnd() * 5.5, s = speed + rnd() * spread;
     pos.set([x, y, z, x, y, z], i * 6);
     end[i * 2 + 1] = 1;
     spd[i * 2] = spd[i * 2 + 1] = s;
@@ -214,11 +215,11 @@ function rain(scene) {
     vertexShader: `uniform float uTime; uniform float uCamX; attribute float aEnd; attribute float aSpeed;
       void main() {
         vec3 p = position;
-        p.y = mod(p.y - uTime * aSpeed, 8.0) - aEnd * 0.32;
+        p.y = mod(p.y - uTime * aSpeed, 8.0) - aEnd * ${len.toFixed(3)};
         p.x = uCamX - 12.0 + mod(p.x - uCamX + 12.0, 24.0) - aEnd * 0.06;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
-    fragmentShader: `void main() { gl_FragColor = vec4(0.62, 0.72, 0.95, 0.32); }`,
+    fragmentShader: `void main() { gl_FragColor = vec4(${color}); }`,
     transparent: true, depthWrite: false,
   });
   const lines = new THREE.LineSegments(geo, mat);

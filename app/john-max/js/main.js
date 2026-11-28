@@ -12,6 +12,7 @@ import { Blobs } from './blobs.js';
 import { UI, buildGui, loadSavedCfg } from './ui.js';
 import { unlockAudio, sfx, setMuted } from './audio.js';
 import { music } from './music.js';
+import { S, STAGE_N } from './stages.js';
 import { loadLibrary } from './assets.js';
 
 const loadBar = document.getElementById('load-fill');
@@ -125,19 +126,21 @@ async function boot() {
     game.input.clear();
   };
   // Boss vaincu : bilan et rejouer
-  let won = false;
-  game.onStageClear = ({ time, kos }) => {
+  let won = false, nextStage = 1;
+  game.onStageClear = ({ time, kos, stage }) => {
     won = gameOver = true;
-    const m = Math.floor(time / 60), sec = String(Math.floor(time % 60)).padStart(2, '0');
+    const m = Math.floor(time / 60), sec = String(Math.floor(time % 60)).padStart(2, '0'), last = stage >= 2;
+    try { localStorage.setItem('jmUnlocked', String(Math.max(+localStorage.getItem('jmUnlocked') || 1, stage + 1))); } catch (e) { /* stockage indisponible */ }
     pauseTitle.textContent = 'STAGE CLEAR';
-    pauseSub.textContent = `KO ${kos} · TEMPS ${m}:${sec} · CONTINUES ${continues}`;
-    resumeBtn.textContent = 'REJOUER';
+    pauseSub.textContent = `KO ${kos} · TEMPS ${m}:${sec} · CONTINUES ${continues}${last ? ' · À SUIVRE…' : ''}`;
+    resumeBtn.textContent = last ? 'REJOUER' : 'STAGE ' + (stage + 1);
+    nextStage = last ? 1 : stage + 1;
     game.paused = true;
     music.finish();
     pauseEl.classList.add('on');
   };
   resumeBtn.addEventListener('click', () => {
-    if (won) { location.reload(); return; }
+    if (won) { location.search = '?stage=' + nextStage; return; } // stage suivant : nouveau chargement
     if (gameOver) {
       gameOver = false;
       continues++;
@@ -328,6 +331,7 @@ async function boot() {
     game.paused = false;
     game.input.clear();
     game.stage.start();
+    music.configure(S.music);
     music.start();
     loader.classList.add('gone');
     const off = (e) => { if (e.target === loader) { loader.classList.add('off'); loader.removeEventListener('transitionend', off); } };
@@ -340,6 +344,15 @@ async function boot() {
   help.querySelector('.close').addEventListener('click', () => openHelp(false));
   help.addEventListener('click', (e) => { if (e.target === help) openHelp(false); });
   window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && help.classList.contains('on')) { e.stopImmediatePropagation(); openHelp(false); } }, true);
+
+  // accueil : stage choisi (bouton STAGE 2 une fois débloqué), mention du stage en cours sous le titre
+  let unlocked = 1;
+  try { unlocked = +localStorage.getItem('jmUnlocked') || 1; } catch (e) { /* idem */ }
+  if (STAGE_N === 1 && unlocked >= 2) {
+    document.getElementById('stage2-wrap').hidden = false;
+    document.getElementById('stage2-btn').addEventListener('click', () => { location.search = '?stage=2'; });
+  }
+  if (STAGE_N > 1) document.getElementById('stage-tag').textContent = `STAGE ${STAGE_N} · ${S.place}`;
 
   // démarrage uniquement par le bouton (clic, toucher, Entrée/Espace quand il a le focus)
   const play = document.getElementById('play');

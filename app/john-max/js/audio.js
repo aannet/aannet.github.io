@@ -200,6 +200,21 @@ export const sfx = {
     g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.09);
   },
+  // rame de métro qui passe : grondement grave qui enfle et retombe, crissement métallique
+  train() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    n.buffer = noise; n.loop = true;
+    f.type = 'lowpass'; f.frequency.value = 260;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+    n.connect(f).connect(g).connect(master); n.start(t); n.stop(t + 1.8);
+    const s = ctx.createBufferSource(), sf = ctx.createBiquadFilter(), sg = ctx.createGain();
+    s.buffer = noise; s.loop = true;
+    sf.type = 'bandpass'; sf.frequency.value = 3200; sf.Q.value = 18;
+    sg.gain.setValueAtTime(0.0001, t + 0.3); sg.gain.exponentialRampToValueAtTime(0.25, t + 0.7); sg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    s.connect(sf).connect(sg).connect(master); s.start(t + 0.3); s.stop(t + 1.5);
+  },
   metal() {
     if (!ctx) return;
     const t = ctx.currentTime;

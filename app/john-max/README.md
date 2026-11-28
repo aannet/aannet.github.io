@@ -36,6 +36,16 @@ Atlas `assets/fx/fx.webp` (130 Ko) découpé dans la planche « attaque normale 
 - Roulade et charge du fonceur : traînée de vitesse. Ennemi KO qui disparaît : dissipation numérique.
 - Le smash garde son éclair cyan-violet plein écran.
 
+## Stage 2 : métro Kyū-Shinjuku désaffecté
+
+`?stage=2` dans l'URL (ou bouton STAGE 2 sur l'accueil une fois le stage 1 terminé ; STAGE CLEAR propose la suite). Données de chaque stage dans `js/stages.js` (thème, zones, vagues, pool, props, vitrines, armes, musique).
+
+- Décor `js/metro.js` : mur carrelé crasseux peint en canvas (bande de ligne, panneaux 旧新宿, affiches déchirées, tags), piliers en relief fusionnés, néons fluorescents dont deux clignotent et deux sont morts, flaques de lumière verte, lampes de secours rouges, voie en contrebas, gouttes du plafond (shader de pluie réglé).
+- À chaque GO, une rame fantôme traverse la voie (grondement, crissement, secousse).
+- Punk au couteau : rapide, deux entailles enchaînées une fois sur deux, ne renverse pas.
+- Boss KAGE : plus rapide et moins robuste qu'ONI, charge plus longue, appelle deux couteaux à mi-vie.
+- Musique transposée (mi mineur) et ralentie (112 BPM).
+
 ## Contrôles
 
 - Toutes les commandes sont listées dans le bouton AIDE de l'accueil.

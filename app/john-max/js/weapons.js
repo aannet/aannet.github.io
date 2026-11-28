@@ -3,6 +3,7 @@ import { CFG, G, groups } from './config.js';
 import { toonGradient, toonMesh } from './toon.js';
 import { ARENA } from './level.js';
 import { sfx } from './audio.js';
+import { S } from './stages.js';
 
 // Armes ramassables : on marche dessus pour les prendre. Chacune change le moveset (clips d'épée du pack)
 // et casse au bout de `uses` coups ; une nouvelle du même type retombe du ciel un peu plus tard.
@@ -37,6 +38,14 @@ export const TYPES = {
       return { mesh: m, mat, r: 0.035 };
     },
   },
+  knife: { // porté par le punk du métro (pas ramassable)
+    label: 'COUTEAU', len: 0.34, uses: 99, idle: 'Sword_Idle', combo: [],
+    build(g) {
+      const m = toonMesh(new THREE.BoxGeometry(0.03, this.len * 0.6, 0.012).translate(0, -this.len * 0.2, 0), toon(0xc8ccd4), g);
+      toonMesh(new THREE.CylinderGeometry(0.02, 0.02, this.len * 0.4, 6).translate(0, this.len * 0.3, 0), toon(0x2a2228), m);
+      return { mesh: m, mat: m.material, r: 0.02 };
+    },
+  },
   sign: {
     label: 'PANNEAU', len: 1.25, uses: 5, idle: 'Sword_Idle',
     combo: [
@@ -62,12 +71,7 @@ export const TYPES = {
   },
 };
 
-// une arme par zone (le boss se combat à mains nues ou avec ce qu'on a gardé)
-const SPAWNS = [
-  { type: 'bat', x: -6.8, z: 0.3 },
-  { type: 'pipe', x: 14, z: 1.0 },
-  { type: 'sign', x: 34.5, z: -0.6 },
-];
+const SPAWNS = S.weapons; // une arme par zone (stages.js)
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 class Weapon {

@@ -34,6 +34,21 @@ export const TYPES = {
     hp: 45, speed: 1.05, attack: 'throw', dmg: 8, knock: 1.1, grab: true,
     looks: [{ body: 'female', hair: ['simpleparted'], hairColor: 0x9a6ad0, shirt: 0x8a3a8a, pants: 0x2c2c3a, boots: 0x1d1b22, rim: RIM }],
   },
+  // punk au couteau : rapide, deux entailles enchaînées (la 2e une fois sur deux), ne renverse pas
+  knife: {
+    hp: 55, speed: 1.2, attack: 'swing', dmg: 8, knock: 1, grab: true, weapon: 'knife',
+    swing: [{ clip: 'Sword_Regular_A', active: [0.14, 0.28], end: 0.6, speed: 0.95, reach: 0.8, heavy: false },
+      { clip: 'Sword_Regular_B', active: [0.15, 0.3], end: 0.62, speed: 1.05, reach: 0.8, heavy: false }],
+    looks: [
+      { body: 'male', hair: ['simpleparted'], hairColor: 0x2a2a30, shirt: 0x2a2f38, pants: 0x1c1c22, boots: 0x7a2a2a, rim: RIM },
+      { body: 'female', hair: ['long'], hairColor: 0xd8d8e0, shirt: 0x4a2a3a, pants: 0x22222a, boots: 0x1d1b22, rim: RIM },
+    ],
+  },
+  // boss du métro : plus rapide et moins robuste qu'ONI, charge plus longue
+  boss2: {
+    hp: 460, speed: 1.15, scale: 1.22, attack: 'boss', dmg: 9, knock: 0.55, grab: 'stun', boss: true, chargeV: 11.5, name: 'KAGE',
+    looks: [{ body: 'female', hair: ['long'], hairColor: 0x101014, skin: 0xd0a68a, shirt: 0x1a1a24, pants: 0x101016, boots: 0x3a1a4a, rim: 0x9a6aff, rimK: 0.9, rimPow: 2.6 }],
+  },
   boss: {
     hp: 520, speed: 0.95, scale: 1.3, attack: 'boss', dmg: 9, knock: 0.5, grab: 'stun', boss: true, chargeV: 10, name: 'ONI',
     looks: [{ body: 'male', hair: ['long', 'beard'], hairColor: 0xd8d8d8, skin: 0xc29a7a, shirt: 0x6e1e2a, pants: 0x1a1a22, boots: 0x111114, tattoo: true, rim: 0xff3d6e, rimK: 0.9, rimPow: 2.6 }],
@@ -321,11 +336,11 @@ export class Enemy extends Character {
           if (mine && adz < 0.3 && adx > 2.2 && adx < 5.5) this.startWindup('charge');
           break;
         }
-        const reach = T.attack === 'swing' ? 1.25 : 0.95;
+        const reach = T.attack === 'swing' ? (T.swing ? 1.0 : 1.25) : 0.95;
         lean = this.moveTo(hero.x + side * (mine ? reach : wait), mine ? hero.z : lane(this.waitSlot % 2 ? 0.55 : -0.55), dt);
         this.facing = toHero;
         if (mine && adx < reach + 0.2 && adz < 0.28) {
-          if (T.attack === 'swing') this.startAttack(SWING.clip, SWING.speed);
+          if (T.attack === 'swing') { this.swingN = 0; const A = T.swing ? T.swing[0] : SWING; this.startAttack(A.clip, A.speed); }
           else this.startAttack(PUNCH.clip, CFG.enemyWindup);
         }
         break;
@@ -385,18 +400,22 @@ export class Enemy extends Character {
           if (done(this.model.actions.OverhandThrow, 0.9)) this.endAttack(2 + Math.random());
           break;
         }
-        const A = T.attack === 'swing' ? SWING : PUNCH;
+        const A = T.attack === 'swing' ? (T.swing ? T.swing[this.swingN] : SWING) : PUNCH;
         const ct = this.model.actions[A.clip].time;
         if (ct < A.active[0]) { this.facing = toHero; this.warnK = 0.25 + 0.5 * (ct / A.active[0]); }
         else if (ct < A.active[1]) {
           this.x += this.facing * 1.0 * dt;
           if (!this.whoosh) { sfx.whoosh(T.attack === 'swing'); this.whoosh = true; }
           if (!this.struck && adz < 0.5) {
-            if (A.reach) { if (Math.abs(hero.x - (this.x + this.facing * A.reach)) < 0.7) this.hitHero(T.dmg, true); }
+            if (A.reach) { if (Math.abs(hero.x - (this.x + this.facing * A.reach)) < 0.7) this.hitHero(T.dmg, A.heavy !== false); }
             else { this.tip('fistR', _p); if (hero.hurtDist(_p) < 0.48) this.hitHero(T.dmg, false); }
           }
         }
-        if (done(this.model.actions[A.clip], A.end)) this.endAttack(0.9 + Math.random() * 0.9);
+        if (done(this.model.actions[A.clip], A.end)) {
+          // couteau : seconde entaille enchaînée une fois sur deux
+          if (T.swing && this.swingN === 0 && Math.random() < 0.5) { this.swingN = 1; this.anim(T.swing[1].clip, { fade: 0.05, restart: true, speed: T.swing[1].speed * CFG.enemyAggro }); this.struck = false; this.whoosh = false; }
+          else this.endAttack(0.9 + Math.random() * 0.9);
+        }
         break;
       }
       case 'grabbed':

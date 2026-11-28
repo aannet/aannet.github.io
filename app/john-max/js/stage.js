@@ -4,23 +4,18 @@ import { ARENA } from './level.js';
 import { Enemy } from './enemy.js';
 import { sfx } from './audio.js';
 import { music } from './music.js';
+import { S, STAGE_N } from './stages.js';
 
-// Stage 1 : 4 zones de 18 m. La caméra se verrouille sur la zone (bornes de l'arène) tant que ses vagues
+// Zones de 18 m (stages.js). La caméra se verrouille sur la zone (bornes de l'arène) tant que ses vagues
 // ne sont pas vaincues, puis « GO » ouvre la suivante. Une vague = liste de types, entrées alternées droite/gauche.
-export const ZONES = [
-  { x0: -9, x1: 9, name: 'SEC-01', waves: [['thug', 'thug'], ['thug', 'thrower', 'thug']] },
-  { x0: 9, x1: 27, name: 'SEC-02', waves: [['rusher', 'thug'], ['thug', 'rusher', 'thrower']] },
-  { x0: 27, x1: 45, name: 'SEC-03', waves: [['brute', 'thug'], ['thrower', 'thug', 'rusher']] },
-  { x0: 45, x1: 63, name: 'SEC-04', boss: true, waves: [['boss']] },
-];
-// Pool fixe : jamais plus de 4 ennemis à l'écran, aucun modèle créé en cours de partie
-const POOL = { thug: 3, rusher: 1, brute: 1, thrower: 1, boss: 1 };
+// Pool fixe par stage : jamais plus de 4 ennemis à l'écran, aucun modèle créé en cours de partie.
+const ZONES = S.zones;
 
 export class Stage {
   constructor(game) {
     this.game = game;
     this.pool = [];
-    for (const [type, n] of Object.entries(POOL)) for (let i = 0; i < n; i++) this.pool.push(new Enemy(game, type, i));
+    for (const [type, n] of Object.entries(S.pool)) for (let i = 0; i < n; i++) this.pool.push(new Enemy(game, type, i));
     this.zone = -1;
     this.wave = 0;
     this.queue = [];
@@ -33,6 +28,7 @@ export class Stage {
     this.bossFill = document.getElementById('boss-fill');
     this.locEl = document.querySelector('#status .loc');
     this.stageEl = document.getElementById('stage-n');
+    document.querySelector('#boss b').textContent = S.bossName;
     this.foodGeo = [new THREE.CylinderGeometry(0.17, 0.11, 0.12, 12), new THREE.CylinderGeometry(0.15, 0.15, 0.02, 12)];
     this.foodMat = [new THREE.MeshToonMaterial({ color: 0xc8302a }), new THREE.MeshBasicMaterial({ color: 0xffd27a })];
   }
@@ -49,9 +45,9 @@ export class Stage {
     ARENA.maxX = Z.x1;
     this.state = 'fight';
     this.goEl.classList.remove('on');
-    this.locEl.textContent = 'NEO-TOKYO // ' + Z.name;
-    this.stageEl.textContent = String(i + 1).padStart(2, '0');
-    if (Z.boss) { this.game.ui.message('ONI', 1.4); music.setLevel(2); }
+    this.locEl.textContent = S.place + ' // ' + Z.name;
+    this.stageEl.textContent = `${STAGE_N}-${i + 1}`;
+    if (Z.boss) { this.game.ui.message(S.bossName, 1.4); music.setLevel(2); }
     this.queueWave(1);
   }
 
@@ -87,15 +83,16 @@ export class Stage {
     ARENA.maxX = ZONES[this.zone + 1].x1;
     this.goEl.classList.add('on');
     this.game.ui.message('GO !', 0.9);
+    this.game.level.decor.pass?.(this.game.camX, this.game.juice); // métro : une rame fantôme traverse
     sfx.ready();
   }
 
   // Boss à mi-vie : il s'énerve et appelle deux voyous
   bossRage(boss) {
-    this.game.ui.message('ONI EN RAGE', 1.2);
+    this.game.ui.message(S.bossName + ' EN RAGE', 1.2);
     this.game.juice.shake(0.5);
     sfx.smash();
-    this.queue.push({ type: 'thug', t: 0.6, side: 1 }, { type: 'thug', t: 1.2, side: -1 });
+    S.rageAdds.forEach((type, k) => this.queue.push({ type, t: 0.6 + k * 0.6, side: k % 2 ? -1 : 1 }));
   }
 
   // Boss KO : ralenti, les sbires tombent avec lui
@@ -119,7 +116,7 @@ export class Stage {
 
   win() {
     this.bossEl.classList.remove('on');
-    this.game.onStageClear({ time: this.time, kos: this.game.ui.kos });
+    this.game.onStageClear({ time: this.time, kos: this.game.ui.kos, stage: STAGE_N });
   }
 
   // Nourriture (dans certaines caisses) : marcher dessus rend 30 PV

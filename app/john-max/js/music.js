@@ -6,7 +6,7 @@ import { audioOut } from './audio.js';
 //  niveau 1 : batterie 4 temps, sous-basse, nappes graves à 4 voix (filtre balayé par un LFO, réverbe),
 //             arpège discret en écho, lead FM grave 4 mesures sur 8.
 //  niveau 2 (boss) : grille phrygienne, lead permanent, charleston plus serré, roulement en fin de cycle.
-const BPM = 120, STEP = 60 / BPM / 4;
+let STEP = 60 / 120 / 4; // réglé par stage (configure)
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 
 // grilles : [fondamentale MIDI, intervalles de l'accord]
@@ -39,6 +39,14 @@ class Music {
     this.on = false;
     this.enabled = true;
     this.timer = null;
+    this.tr = 0; // transposition (demi-tons) du stage
+  }
+
+  // tonalité et tempo du stage (stages.js) : le métro est plus grave et plus lent
+  configure({ transpose = 0, bpm = 120 }) {
+    this.tr = transpose;
+    STEP = 60 / bpm / 4;
+    if (this.echo) this.echo.delayTime.value = STEP * 3;
   }
 
   init(ctxIn, destIn) { // ctxIn/destIn : rendu hors ligne (aperçu), sinon le contexte du jeu
@@ -196,7 +204,7 @@ class Music {
     this.env(g, t, 0.004, 0.26, 0.32);
     for (const [type, k] of [['sine', 1], ['sawtooth', 0.5]]) {
       const o = c.createOscillator(), og = c.createGain();
-      o.type = type; o.frequency.value = mtof(m); og.gain.value = k;
+      o.type = type; o.frequency.value = mtof(m + this.tr); og.gain.value = k;
       o.connect(og).connect(f); o.start(t); o.stop(t + 0.4);
     }
     f.connect(g).connect(this.out);
@@ -210,7 +218,7 @@ class Music {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     for (const dt of [-14, 0, 14]) {
       const o = c.createOscillator();
-      o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = dt;
+      o.type = 'sawtooth'; o.frequency.value = mtof(m + this.tr); o.detune.value = dt;
       o.connect(g); o.start(t); o.stop(t + dur + 0.05);
     }
     g.connect(this.padBus || this.out);
@@ -218,7 +226,7 @@ class Music {
 
   arp(t, m) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
-    o.type = 'triangle'; o.frequency.value = mtof(m);
+    o.type = 'triangle'; o.frequency.value = mtof(m + this.tr);
     this.env(g, t, 0.003, 0.05, 0.16);
     o.connect(g);
     g.connect(this.out); g.connect(this.echo);
@@ -228,7 +236,7 @@ class Music {
   // lead FM (porteuse + modulateur ×2, indice qui retombe : attaque cuivrée, corps de cloche)
   lead(t, m, dur) {
     const c = this.ctx, car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain(), g = c.createGain();
-    const fq = mtof(m);
+    const fq = mtof(m + this.tr);
     car.type = 'triangle'; car.frequency.value = fq;
     mod.frequency.value = fq * 2;
     mg.gain.setValueAtTime(fq * 1.6, t); mg.gain.exponentialRampToValueAtTime(fq * 0.35, t + 0.3); // FM plus douce, plus sombre
