@@ -3,6 +3,7 @@ import { CFG } from './config.js';
 import { ARENA } from './level.js';
 import { Enemy } from './enemy.js';
 import { sfx } from './audio.js';
+import { music } from './music.js';
 
 // Stage 1 : 4 zones de 18 m. La caméra se verrouille sur la zone (bornes de l'arène) tant que ses vagues
 // ne sont pas vaincues, puis « GO » ouvre la suivante. Une vague = liste de types, entrées alternées droite/gauche.
@@ -50,7 +51,7 @@ export class Stage {
     this.goEl.classList.remove('on');
     this.locEl.textContent = 'NEO-TOKYO // ' + Z.name;
     this.stageEl.textContent = String(i + 1).padStart(2, '0');
-    if (Z.boss) this.game.ui.message('ONI', 1.4);
+    if (Z.boss) { this.game.ui.message('ONI', 1.4); music.setLevel(2); }
     this.queueWave(1);
   }
 

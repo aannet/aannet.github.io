@@ -6,6 +6,9 @@ export function setMuted(m) {
   if (master) master.gain.value = m ? 0 : 0.8;
 }
 
+// accès au contexte pour la musique (music.js), qui passe par le même master et le même compresseur
+export const audioOut = () => ({ ctx, master, noise });
+
 export function unlockAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;

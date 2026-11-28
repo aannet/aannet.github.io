@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Character } from './character.js';
-import { FIST_COMBO, SMASH, CHARGED, AIR_STRIKE, resolveHit, resolveJuggle, resolveThrow } from './combat.js';
+import { FIST_COMBO, KICK, SMASH, CHARGED, AIR_STRIKE, resolveHit, resolveJuggle, resolveThrow } from './combat.js';
 import { sfx } from './audio.js';
 
 const _p = new THREE.Vector3();
@@ -275,6 +275,7 @@ export class Hero extends Character {
       else if (input.take('jump', CFG.inputBuffer)) this.startJump();
       else if (input.take('dodge', CFG.inputBuffer)) this.startDodge();
       else if (input.take('upper', CFG.inputBuffer)) this.tryUpper();
+      else if (input.take('kick', CFG.inputBuffer)) this.startAttack(0, KICK);
       else if (input.take('attack', CFG.inputBuffer)) {
         // à côté d'une poubelle, sans ennemi juste devant : on la soulève
         const can = !this.weapon && this.game.weapons.canNear(this);
@@ -449,6 +450,7 @@ export class Hero extends Character {
     if (canCancel && input.take('dodge', CFG.inputBuffer)) return this.startDodge();
     if (canCancel && input.take('jump', CFG.inputBuffer)) return this.startJump();
     if (canCancel && !A.smash && input.take('upper', CFG.inputBuffer) && this.tryUpper()) return;
+    if (canCancel && !A.weapon && A !== KICK && input.take('kick', CFG.inputBuffer)) return this.startAttack(0, KICK); // finisseur
     if (canCancel && input.take('attack', CFG.inputBuffer)) return this.startAttack(this.comboStep + 1);
     if (this.phase === 'main') {
       const done = A.end ? ct >= A.end : !act.isRunning() || ct >= act.getClip().duration - 1e-3;

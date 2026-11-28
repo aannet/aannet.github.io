@@ -179,16 +179,16 @@ export function buildGui(GUI, game) {
     for (const e of [...game.enemies]) { e.deactivate(); game.enemies.splice(game.enemies.indexOf(e), 1); }
     if (s.zone >= 0) { s.queue.length = 0; s.state = 'fight'; s.wave = 0; s.queueWave(); }
   } }, 'go').name('relancer la vague');
-  d.add({ go: () => { try { localStorage.setItem('btaCfg2', JSON.stringify(CFG)); game.ui.message('Réglages gardés', 0.8); } catch (e) {} } }, 'go').name('garder ces réglages');
+  d.add({ go: () => { try { localStorage.setItem('btaCfg3', JSON.stringify(CFG)); game.ui.message('Réglages gardés', 0.8); } catch (e) {} } }, 'go').name('garder ces réglages');
   d.add({ go: () => { navigator.clipboard?.writeText(JSON.stringify(CFG, null, 2)).then(() => game.ui.message('Copié', 0.8)).catch(() => {}); } }, 'go').name('copier les réglages (JSON)');
-  d.add({ go: () => { try { localStorage.removeItem('btaCfg2'); } catch (e) {} location.reload(); } }, 'go').name('réglages par défaut');
+  d.add({ go: () => { try { localStorage.removeItem('btaCfg3'); } catch (e) {} location.reload(); } }, 'go').name('réglages par défaut');
   for (const folder of gui.folders) folder.close();
   return gui;
 }
 
 export function loadSavedCfg() {
   try {
-    const s = localStorage.getItem('btaCfg2');
+    const s = localStorage.getItem('btaCfg3');
     if (s) Object.assign(CFG, JSON.parse(s));
   } catch (e) { /* stockage indisponible */ }
 }

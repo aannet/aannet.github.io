@@ -74,6 +74,7 @@ export class Input {
     const jmp = ['Space'];
     const upr = ['KeyK', 'KeyI', 'KeyC'];
     const dge = ['KeyL', 'ShiftLeft', 'ShiftRight', 'KeyV'];
+    const kck = ['KeyH', 'KeyB'];
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this._setMode('keyboard');
@@ -85,6 +86,7 @@ export class Input {
       }
       if (upr.includes(e.code)) this.press('upper');
       if (dge.includes(e.code)) this.press('dodge');
+      if (kck.includes(e.code)) this.press('kick');
       if (jmp.includes(e.code)) { this.press('jump'); e.preventDefault(); }
       if (e.code === 'Backquote' || e.code === 'KeyG') this.onMenu && this.onMenu();
       if (e.code === 'KeyP' || e.code === 'Escape') this.onPause && this.onPause();
@@ -155,6 +157,7 @@ export class Input {
     bindButton(document.getElementById('btn-upper'), 'upper');
     bindButton(document.getElementById('btn-dodge'), 'dodge');
     bindButton(document.getElementById('btn-jump'), 'jump');
+    bindButton(document.getElementById('btn-kick'), 'kick');
 
     // Un toucher n'importe où repasse en mode tactile
     window.addEventListener('touchstart', () => this._setMode('touch'), { passive: true });
@@ -171,11 +174,12 @@ export class Input {
       b.forEach((p, i) => {
         if (p && !prev[i]) {
           any = true;
-          // A saute, X frappe (maintenu : charge), Y smash, B / RB roulade, Start pause, Select réglages
+          // A saute, X frappe (maintenu : charge), Y smash, B / RB roulade, LB / RT coup de pied, Start pause, Select réglages
           if (i === 0) this.press('jump');
           if (i === 2) this.press('attack');
           if (i === 3) this.press('upper');
           if (i === 1 || i === 5) this.press('dodge');
+          if (i === 4 || i === 7) this.press('kick');
           if (i === 9 && this.onPause) this.onPause();
           if (i === 8 && this.onMenu) this.onMenu();
         }

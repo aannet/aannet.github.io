@@ -7,12 +7,16 @@ import { sfx } from './audio.js';
 // rec = clip de récupération joué ensuite (l'annulation reste ouverte pendant).
 // speed accélère le clip : la préparation devient plus nerveuse sans retoucher l'animation.
 export const FIST_COMBO = [
-  { name: 'jab', clip: 'Punch_Jab', speed: 1.3, active: [0.16, 0.27], cancel: 0.27, end: 0.6, tip: 'fistL', r: 0.24, dmg: 8, heavy: false, lunge: 0.5 },
-  { name: 'cross', clip: 'Punch_Cross', speed: 1.3, active: [0.22, 0.34], cancel: 0.36, end: 0.72, tip: 'fistR', r: 0.24, dmg: 10, heavy: false, lunge: 0.7 },
+  { name: 'jab', clip: 'Punch_Jab', speed: 1.3, active: [0.16, 0.27], cancel: 0.27, end: 0.6, tip: 'fistL', r: 0.24, dmg: 8, heavy: false, lunge: 0.9 },
+  { name: 'cross', clip: 'Punch_Cross', speed: 1.3, active: [0.22, 0.34], cancel: 0.36, end: 0.72, tip: 'fistR', r: 0.24, dmg: 10, heavy: false, lunge: 1.1 },
   { name: 'hook', clip: 'Melee_Hook', rec: 'Melee_Hook_Rec', speed: 1.0, active: [0.17, 0.3], cancel: 0.47, tip: 'fistR', r: 0.3, dmg: 24, heavy: true, lunge: 0 },
 ];
 // Lanceur vertical. Pas d'uppercut dans les packs gratuits : le crochet, plus rapide, en tient lieu.
 export const UPPERCUT = { name: 'upper', clip: 'Melee_Hook', rec: 'Melee_Hook_Rec', speed: 1.2, active: [0.15, 0.3], cancel: 0.47, tip: 'fistR', r: 0.32, dmg: 14, heavy: true, launcher: true, lunge: 0.3 };
+
+// Coup de pied (clip généré, kick.js) : plus de portée que les poings, coup lourd qui repousse sans envoyer trop loin.
+// Il casse l'armure du costaud et sert de finisseur après un jab ou un cross.
+export const KICK = { name: 'kick', clip: 'Kick', speed: 1.15, active: [0.14, 0.28], cancel: 0.34, end: 0.48, tip: 'footR', r: 0.34, dmg: 15, heavy: true, wk: 0.75, lunge: 0.7 };
 
 // Coup aérien : le cross part de sa préparation puis reste tendu (hold) et actif jusqu'à la réception.
 export const AIR_STRIKE = { name: 'air', clip: 'Punch_Cross', from: 0.1, speed: 1.7, active: [0.18, 0.4], hold: 0.3, cancel: 9, tip: 'fistR', r: 0.36, dmg: 14, heavy: true, lunge: 0 };

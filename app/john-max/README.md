@@ -22,6 +22,10 @@ Une rue de 72 m en 4 zones. La caméra se verrouille sur chaque zone tant que se
 - Nourriture : une caisse par zone cache un bol de ramen (+30 PV).
 - Boss KO : ralenti, ses sbires tombent avec lui, écran STAGE CLEAR (KO, temps, continues) et REJOUER.
 
+## Coup de pied
+
+Aucun pack gratuit n'en a : `js/kick.js` génère le clip au chargement. Il pose le squelette en garde puis oriente cuisse, mollet, pied et buste vers des directions voulues (chambrage, extension, tenue, repli) ; les autres os restent sur la garde. Bouton KICK, H/B au clavier, LB/RT à la manette. Finisseur possible après jab ou cross.
+
 ## Effets d'impact
 
 Atlas `assets/fx/fx.webp` (130 Ko) découpé dans la planche « attaque normale » fournie (`tools/fx/sheet.jpg`, script `tools/fx/make_atlas.py`). Fond rendu transparent, sprites en pools (`juice.js`, `FxPool`) qui grossissent et s'effacent.

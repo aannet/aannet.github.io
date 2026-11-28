@@ -137,6 +137,10 @@ export class Juice {
     this.streaks.frustumCulled = false;
     this.streaks.renderOrder = 11;
     scene.add(this.streaks);
+    this.sparkDots = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.045, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.sparkDots.frustumCulled = false;
+    this.sparkDots.renderOrder = 11;
+    scene.add(this.sparkDots);
 
     // Gouttes
     this.dPos = new Float32Array(MAXD * 3);

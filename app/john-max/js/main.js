@@ -11,6 +11,7 @@ import { Weapons } from './weapons.js';
 import { Blobs } from './blobs.js';
 import { UI, buildGui, loadSavedCfg } from './ui.js';
 import { unlockAudio, sfx, setMuted } from './audio.js';
+import { music } from './music.js';
 import { loadLibrary } from './assets.js';
 
 const loadBar = document.getElementById('load-fill');
@@ -99,6 +100,7 @@ async function boot() {
   const setPause = (on) => {
     if (gameOver && !on) return;
     game.paused = on;
+    music.pause(on);
     pauseEl.classList.toggle('on', on);
     game.input.clear();
   };
@@ -118,6 +120,7 @@ async function boot() {
     pauseSub.textContent = continues ? `CONTINUES UTILISÉS : ${continues}` : 'JOHN EST À TERRE';
     resumeBtn.textContent = 'CONTINUER';
     game.paused = true;
+    music.pause(true);
     pauseEl.classList.add('on');
     game.input.clear();
   };
@@ -130,6 +133,7 @@ async function boot() {
     pauseSub.textContent = `KO ${kos} · TEMPS ${m}:${sec} · CONTINUES ${continues}`;
     resumeBtn.textContent = 'REJOUER';
     game.paused = true;
+    music.finish();
     pauseEl.classList.add('on');
   };
   resumeBtn.addEventListener('click', () => {
@@ -156,11 +160,12 @@ async function boot() {
 
   // Options joueur (pause > OPTIONS), gardées dans le navigateur
   const OPT_KEY = 'jmOptions';
-  const opts = { sound: 1, vibration: 1, quality: CFG.renderLines, fps: 0 };
+  const opts = { sound: 1, music: 1, vibration: 1, quality: CFG.renderLines, fps: 0 };
   try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
   const optEl = document.getElementById('options');
   const applyOpts = () => {
     setMuted(!opts.sound);
+    music.setEnabled(!!opts.music);
     CFG.vibration = !!opts.vibration;
     if (CFG.renderLines !== opts.quality) { CFG.renderLines = opts.quality; applyRes(); }
     document.body.classList.toggle('show-fps', !!opts.fps);
@@ -323,6 +328,7 @@ async function boot() {
     game.paused = false;
     game.input.clear();
     game.stage.start();
+    music.start();
     loader.classList.add('gone');
     const off = (e) => { if (e.target === loader) { loader.classList.add('off'); loader.removeEventListener('transitionend', off); } };
     loader.addEventListener('transitionend', off);

@@ -153,7 +153,7 @@
       calc(25% + .6px) calc(3% + 1px), calc(75% - .6px) calc(3% + 1px), calc(100% - 1.2px) 50%, calc(75% - .6px) calc(97% - 1px), calc(25% + .6px) calc(97% - 1px), 1.2px 50%, calc(25% + .6px) calc(3% + 1px)); }
   .hex.down { transform: scale(.92); filter: brightness(1.6); }
   .hexwrap { position: absolute; inset: 0; pointer-events: none; }
-  #controls > .hexwrap { inset: auto; right: max(2.5%, env(safe-area-inset-right)); bottom: 0; width: 230px; height: calc(9vh + 210px); }
+  #controls > .hexwrap { inset: auto; right: max(2.5%, env(safe-area-inset-right)); bottom: 0; width: 292px; height: calc(9vh + 210px); }
   .hexwrap.o { filter: drop-shadow(0 0 6px rgba(255,138,60,.6)); }
   .hexwrap.c { filter: drop-shadow(0 0 6px rgba(63,224,255,.55)); }
   #btn-attack { --c: var(--neon); right: 0; bottom: 9vh; width: 124px; height: 108px; font-size: 30px; }
@@ -161,7 +161,8 @@
   #btn-upper.ready { --c: var(--neon); color: #fff; text-shadow: 0 0 8px var(--neon); animation: upReady .7s infinite alternate; }
   @keyframes upReady { to { opacity: .72; } }
   #btn-dodge { --c: var(--cyan); right: 20px; bottom: calc(9vh + 124px); width: 84px; height: 74px; font-size: 18px; }
-  #btn-jump { --c: var(--cyan); right: 128px; bottom: max(6px, calc(9vh - 26px)); width: 84px; height: 74px; font-size: 16px; }
+  #btn-kick { --c: var(--cyan); right: 128px; bottom: max(6px, calc(9vh - 26px)); width: 84px; height: 74px; font-size: 17px; }
+  #btn-jump { --c: var(--cyan); right: 222px; bottom: max(10px, calc(9vh + 30px)); width: 66px; height: 58px; font-size: 13px; }
   /* liserés techniques décoratifs autour du pavé d'action */
   #controls .deco { position: absolute; right: max(2.5%, env(safe-area-inset-right)); bottom: calc(9% + 214px); width: 150px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,138,60,.6)); }
   #controls .deco::after { content: ''; position: absolute; right: 0; top: -3px; width: 7px; height: 7px; border: solid rgba(255,138,60,.7); border-width: 1px 1px 0 0; }
@@ -314,7 +315,7 @@
   <div id="stick-zone"></div>
   <div id="dpad"><div class="ring"></div><div class="hub"></div><div class="hexwrap c"><i class="arrow u"></i><i class="arrow d"></i><i class="arrow l"></i><i class="arrow r"></i></div></div>
   <div class="deco"></div>
-  <div class="hexwrap c"><button id="btn-dodge" class="hex" aria-label="Esquive">ESQ</button><button id="btn-jump" class="hex" aria-label="Saut">SAUT</button></div>
+  <div class="hexwrap c"><button id="btn-dodge" class="hex" aria-label="Esquive">ESQ</button><button id="btn-kick" class="hex" aria-label="Coup de pied">KICK</button><button id="btn-jump" class="hex" aria-label="Saut">SAUT</button></div>
   <div class="hexwrap o"><button id="btn-upper" class="hex" aria-label="Smash">UP</button><button id="btn-attack" class="hex" aria-label="Frapper">PAF</button></div>
 </div>
 <div id="topright" class="glow-c">
@@ -333,6 +334,7 @@
   <div class="card frame glow-c">
     <h3>OPTIONS</h3>
     <div class="opt"><span>SON</span><div class="choice" data-opt="sound"><button data-v="1">OUI</button><button data-v="0">NON</button></div></div>
+    <div class="opt"><span>MUSIQUE</span><div class="choice" data-opt="music"><button data-v="1">OUI</button><button data-v="0">NON</button></div></div>
     <div class="opt"><span>VIBRATIONS</span><div class="choice" data-opt="vibration"><button data-v="1">OUI</button><button data-v="0">NON</button></div></div>
     <div class="opt"><span>QUALITÉ</span><div class="choice" data-opt="quality"><button data-v="360">BASSE</button><button data-v="540">NORMALE</button><button data-v="720">HAUTE</button></div></div>
     <div class="opt"><span>AFFICHER FPS</span><div class="choice" data-opt="fps"><button data-v="1">OUI</button><button data-v="0">NON</button></div></div>
@@ -367,6 +369,7 @@
         <dt>Croix</dt><dd>en bas à gauche ; on peut poser le pouce n'importe où sur la moitié gauche</dd>
         <dt>PAF</dt><dd>frapper · maintenir : Charged Punch</dd>
         <dt>UP</dt><dd>smash (jauge spéciale pleine)</dd>
+        <dt>KICK</dt><dd>coup de pied (finisseur après jab ou cross)</dd>
         <dt>SAUT</dt><dd>sauter</dd>
         <dt>ESQ</dt><dd>roulade</dd>
         <dt>❚❚</dt><dd>pause</dd>
@@ -378,6 +381,7 @@
         <dt>Y</dt><dd>smash (jauge pleine)</dd>
         <dt>A</dt><dd>sauter</dd>
         <dt>B · RB</dt><dd>roulade</dd>
+        <dt>LB · RT</dt><dd>coup de pied</dd>
         <dt>Start</dt><dd>pause</dd>
         <dt>Select</dt><dd>réglages</dd>
       </dl></section>
@@ -387,12 +391,14 @@
         <dt><kbd>K</kbd></dt><dd>smash (jauge pleine)</dd>
         <dt><kbd>Espace</kbd></dt><dd>sauter</dd>
         <dt><kbd>L</kbd> <kbd>Maj</kbd></dt><dd>roulade</dd>
+        <dt><kbd>H</kbd> <kbd>B</kbd></dt><dd>coup de pied</dd>
         <dt><kbd>P</kbd> <kbd>Échap</kbd></dt><dd>pause</dd>
         <dt><kbd>G</kbd></dt><dd>réglages</dd>
       </dl></section>
     </div>
     <div class="moves"><h3>Techniques</h3><dl>
-      <dt>Combo</dt><dd>frapper ×3 : jab, cross, crochet qui projette</dd>
+      <dt>Combo</dt><dd>frapper ×3 : jab, cross, crochet qui projette ; ou finir par un KICK après le jab ou le cross</dd>
+      <dt>Coup de pied</dt><dd>plus de portée que les poings, repousse, passe l'armure du costaud</dd>
       <dt>Attaque ennemie</dt><dd>un ennemi qui rougit va frapper : jab et cross ne l'arrêtent plus, il faut un coup lourd, une saisie ou esquiver</dd>
       <dt>Stage</dt><dd>4 zones : la caméra se bloque jusqu'à la fin des vagues, puis GO ouvre la suivante ; le boss ONI attend dans la dernière</dd>
       <dt>Ennemis</dt><dd>voyou ; fonceur (charge en ligne : roulade ou saut, puis il est sonné) ; costaud à la barre (insensible aux coups légers, impossible à saisir) ; lanceuse de bouteilles (change de couloir)</dd>

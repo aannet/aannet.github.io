@@ -1,5 +1,6 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { makeKick } from './kick.js';
 
 // Charge les personnages, coiffures et animations (GLB compressés meshopt).
 const FILES = {
@@ -39,5 +40,6 @@ export async function loadLibrary(onProgress) {
   // Garde = 1re frame du jab, dans une action à part pour pouvoir fondre jab → garde
   lib.clips.Guard = lib.clips.Punch_Jab.clone();
   lib.clips.Guard.name = 'Guard';
+  lib.clips.Kick = makeKick(lib); // coup de pied généré (absent des packs)
   return lib;
 }

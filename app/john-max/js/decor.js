@@ -69,7 +69,7 @@ function facade(scene) {
         g.fillStyle = 'rgba(255,79,160,.5)'; g.font = 'bold 22px sans-serif'; g.fillText(pick(['GANG', 'ネオ', 'NO PAST', '鬼']), x0 + 20 + rnd() * 60, h * 0.7);
       } else if (kind === 1) {
         const grd = g.createLinearGradient(0, h * 0.46, 0, h);
-        grd.addColorStop(0, '#d9893f'); grd.addColorStop(1, '#4a2412');
+        grd.addColorStop(0, '#36566e'); grd.addColorStop(1, '#141826'); // froid et sombre : l'orange reste à John
         g.fillStyle = grd; g.fillRect(x0 + 10, h * 0.48, sw - 20, h * 0.36);
         g.fillStyle = '#1b1a24';
         for (let k = 1; k < 4; k++) g.fillRect(x0 + 10 + (k * (sw - 20)) / 4, h * 0.48, 4, h * 0.36);

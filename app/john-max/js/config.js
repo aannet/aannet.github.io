@@ -27,7 +27,7 @@ export const CFG = {
   particles: 1,
 
   // Knockback
-  knockLight: 2.2,
+  knockLight: 1.4,
   knockHeavy: 4.5,
   knockUp: 4.5,
   groundDrag: 5,
