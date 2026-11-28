@@ -15,49 +15,49 @@ const RIM = 0x4fb8ff;
 //  grab   : true, false, ou 'stun' (seulement quand il est sonné)
 export const TYPES = {
   thug: {
-    hp: 60, speed: 1, attack: 'punch', dmg: 7, knock: 1, grab: true,
+    hp: 60, speed: 1, attack: 'punch', dmg: 7, knock: 1, grab: true, card: ['VOYOU', 'il rougit avant de frapper'],
     looks: [
       { body: 'male', hair: ['simpleparted'], hairColor: 0x6fae55, shirt: 0xa8445a, pants: 0x33303d, boots: 0x1d1b22, rim: RIM },
-      { body: 'male', hair: ['buzzed'], hairColor: 0xd2a24c, skin: 0xb98a6a, shirt: 0x6a57a8, pants: 0x4f5b3a, boots: 0xe8e2d0, rim: RIM },
+      { body: 'male', hair: ['buzzed'], hairColor: 0x7a2e24, skin: 0xb98a6a, shirt: 0x6a57a8, pants: 0x4f5b3a, boots: 0xe8e2d0, rim: RIM },
       { body: 'female', hair: ['long'], hairColor: 0xc0566a, shirt: 0x3a8178, pants: 0x2c2c3a, boots: 0x1d1b22, rim: RIM },
     ],
   },
   rusher: {
-    hp: 50, speed: 1.2, attack: 'charge', dmg: 12, knock: 1, grab: true, chargeV: 8.5, stun: 0.9,
-    looks: [{ body: 'male', hair: ['buzzed'], hairColor: 0xdedede, shirt: 0xb8902e, pants: 0x2a2a33, boots: 0x1d1b22, rim: RIM }],
+    hp: 50, speed: 1.2, attack: 'charge', dmg: 12, knock: 1, grab: true, chargeV: 8.5, stun: 0.9, card: ['FONCEUR', 'esquive sa charge, puis frappe-le'],
+    looks: [{ body: 'male', hair: ['buzzed'], hairColor: 0xdedede, shirt: 0xb8902e, pants: 0x2a2a33, boots: 0x1d1b22, rim: 0xffd23a, rimK: 0.8, rimPow: 3 }],
   },
   brute: {
-    hp: 150, speed: 0.75, scale: 1.18, attack: 'swing', dmg: 14, knock: 0.55, grab: false, armor: true, weapon: 'pipe',
+    hp: 150, speed: 0.75, scale: 1.18, attack: 'swing', dmg: 14, knock: 0.55, grab: false, armor: true, weapon: 'pipe', tele: 0.45, card: ['COSTAUD', 'insensible aux petits coups : crochet, arme, charge'],
     looks: [{ body: 'male', hair: ['buzzed', 'beard'], hairColor: 0x3a2a20, skin: 0xa77a5a, shirt: 0x3d4a5a, pants: 0x3a3330, boots: 0x2a2420, rim: RIM }],
   },
   thrower: {
-    hp: 45, speed: 1.05, attack: 'throw', dmg: 8, knock: 1.1, grab: true,
-    looks: [{ body: 'female', hair: ['simpleparted'], hairColor: 0x9a6ad0, shirt: 0x8a3a8a, pants: 0x2c2c3a, boots: 0x1d1b22, rim: RIM }],
+    hp: 45, speed: 1.05, attack: 'throw', dmg: 8, knock: 1.1, grab: true, weapon: 'bottle', card: ['LANCEUSE', 'change de couloir pour éviter ses bouteilles'],
+    looks: [{ body: 'female', hair: ['simpleparted'], hairColor: 0x9a6ad0, shirt: 0x8a3a8a, pants: 0x2c2c3a, boots: 0x1d1b22, rim: 0x5aff8a, rimK: 0.8, rimPow: 3 }],
   },
   // punk au couteau : rapide, deux entailles enchaînées (la 2e une fois sur deux), ne renverse pas
   knife: {
-    hp: 55, speed: 1.2, attack: 'swing', dmg: 8, knock: 1, grab: true, weapon: 'knife',
+    hp: 55, speed: 1.2, attack: 'swing', dmg: 8, knock: 1, grab: true, weapon: 'knife', tele: 0.28, card: ['COUTEAU', 'rapide : frappe-le avant qu\'il rougisse'],
     swing: [{ clip: 'Sword_Regular_A', active: [0.14, 0.28], end: 0.6, speed: 0.95, reach: 0.8, heavy: false },
       { clip: 'Sword_Regular_B', active: [0.15, 0.3], end: 0.62, speed: 1.05, reach: 0.8, heavy: false }],
     looks: [
-      { body: 'male', hair: ['simpleparted'], hairColor: 0x2a2a30, shirt: 0x2a2f38, pants: 0x1c1c22, boots: 0x7a2a2a, rim: RIM },
-      { body: 'female', hair: ['long'], hairColor: 0xd8d8e0, shirt: 0x4a2a3a, pants: 0x22222a, boots: 0x1d1b22, rim: RIM },
+      { body: 'male', hair: ['simpleparted'], hairColor: 0x2a2a30, shirt: 0x2a2f38, pants: 0x1c1c22, boots: 0x7a2a2a, rim: 0xff4fd8, rimK: 0.8, rimPow: 3 },
+      { body: 'female', hair: ['long'], hairColor: 0xd8d8e0, shirt: 0x4a2a3a, pants: 0x22222a, boots: 0x1d1b22, rim: 0xff4fd8, rimK: 0.8, rimPow: 3 },
     ],
   },
   // boss du métro : plus rapide et moins robuste qu'ONI, charge plus longue
   boss2: {
-    hp: 460, speed: 1.15, scale: 1.22, attack: 'boss', dmg: 9, knock: 0.55, grab: 'stun', boss: true, chargeV: 11.5, name: 'KAGE',
+    hp: 480, speed: 1.15, scale: 1.22, attack: 'boss', dmg: 9, knock: 0.55, grab: 'stun', boss: true, chargeV: 11.5, name: 'KAGE', tele: 0.28, card: ['KAGE', 'plus rapide qu\'ONI · frappe quand il est sonné'],
     looks: [{ body: 'female', hair: ['long'], hairColor: 0x101014, skin: 0xd0a68a, shirt: 0x1a1a24, pants: 0x101016, boots: 0x3a1a4a, rim: 0x9a6aff, rimK: 0.9, rimPow: 2.6 }],
   },
   boss: {
-    hp: 520, speed: 0.95, scale: 1.3, attack: 'boss', dmg: 9, knock: 0.5, grab: 'stun', boss: true, chargeV: 10, name: 'ONI',
+    hp: 440, speed: 0.95, scale: 1.3, attack: 'boss', dmg: 9, knock: 0.5, grab: 'stun', boss: true, chargeV: 10, name: 'ONI', tele: 0.32, card: ['ONI', 'il encaisse tout · frappe quand il est sonné'],
     looks: [{ body: 'male', hair: ['long', 'beard'], hairColor: 0xd8d8d8, skin: 0xc29a7a, shirt: 0x6e1e2a, pants: 0x1a1a22, boots: 0x111114, tattoo: true, rim: 0xff3d6e, rimK: 0.9, rimPow: 2.6 }],
   },
 };
 
 // Coups ennemis, temps en secondes de clip
 const PUNCH = { clip: 'Punch_Cross', active: [0.22, 0.34], end: 0.8 };
-const SWING = { clip: 'Sword_Regular_A', active: [0.14, 0.3], end: 0.75, speed: 0.55, reach: 1.05 };
+const SWING = { clip: 'Sword_Regular_A', active: [0.14, 0.3], end: 0.42, speed: 0.55, reach: 1.05 };
 const THROW_AT = 0.36;
 const BOSS_COMBO = [
   { clip: 'Punch_Jab', speed: 0.8, active: [0.16, 0.27], end: 0.5, dmg: 8 },
@@ -153,8 +153,9 @@ export class Enemy extends Character {
   // le boss encaisse tout sans broncher, sauf sonné (5 coups max) ou sur un smash.
   resists(A, heavy) {
     if (this.T.boss) return !A.smash && !(['stun', 'hitstun'].includes(this.state) && this.stunHits < 5);
+    if (A.breakArmor) return false; // coup de pied : passe l'armure (il fait chanceler)
     if (this.T.armor) return !heavy && !A.weapon;
-    return !heavy && !A.weapon && ARMORED.includes(this.state);
+    return !heavy && !A.weapon && ARMORED.includes(this.state) && !(this.state === 'attack' && this.recovering);
   }
 
   grabbable() {
@@ -195,14 +196,22 @@ export class Enemy extends Character {
     this.game.tokens.delete(this);
   }
 
-  lightHit(dir) {
+  // mult : chancellement plus fort (coup de pied). Une boucle de coups légers (4 en 1,6 s) n'enferme plus :
+  // l'ennemi sort de son hitstun deux fois plus vite et peut riposter (toujours avec sa télégraphie).
+  lightHit(dir, mult = 1) {
     this.releaseToken();
     this.hitDir = dir;
-    this.kx = dir * CFG.knockLight * this.T.knock;
+    this.kx = dir * CFG.knockLight * this.T.knock * mult;
+    const now = this.game.time.game;
+    this.lightT = (this.lightT || []).filter((t) => now - t < 1.6);
+    this.lightT.push(now);
+    const loop = this.lightT.length >= 4;
     if (this.T.boss) this.stunHits++;
     const clip = Math.random() < 0.5 ? 'Hit_Chest' : 'Hit_Head';
     this.anim(clip, { fade: 0.04, restart: true, speed: 1.1 });
     this.stunDur = this.model.actions[clip].getClip().duration / 1.1 + 0.08;
+    this.loopBreak = loop;
+    if (loop) { this.stunDur *= 0.5; this.lightT.length = 0; }
     this.setState('hitstun');
   }
 
@@ -255,8 +264,12 @@ export class Enemy extends Character {
     return -Math.sign(mz) * Math.min(0.5, Math.abs(mz / dt));
   }
 
+  // tele : pose figée sur la 1re image le temps que le joueur lise l'attaque (rougeoiement + bip), puis le coup part
   startAttack(clip, speed) {
-    this.anim(clip, { fade: 0.08, restart: true, speed: speed * CFG.enemyAggro });
+    this.atkSpeed = speed * CFG.enemyAggro;
+    this.teleT = this.T.tele || 0;
+    this.recovering = false;
+    this.anim(clip, { fade: 0.08, restart: true, speed: this.teleT > 0 ? 0 : this.atkSpeed });
     this.struck = false;
     this.whoosh = false;
     sfx.warn();
@@ -273,6 +286,7 @@ export class Enemy extends Character {
   }
 
   stun(d) {
+    if (this.T.grab) this.game.ui.tip('grab', 'ENNEMI SONNÉ · POUSSE VERS LUI POUR LE SAISIR');
     this.stunT = d;
     this.stunHits = 0;
     this.anim('Idle_Shield_Break', { fade: 0.1, restart: true, speed: 1 });
@@ -391,6 +405,13 @@ export class Enemy extends Character {
         break;
       }
       case 'attack': {
+        if (this.teleT > 0) {
+          this.teleT -= dt;
+          this.facing = toHero;
+          this.warnK = 0.3 + 0.6 * (1 - this.teleT / T.tele);
+          if (this.teleT <= 0) this.model.actions[this.clip].timeScale = this.atkSpeed;
+          break;
+        }
         if (T.attack === 'boss') { this.bossCombo(dt, toHero, adz); break; }
         if (T.attack === 'throw') {
           const ct = this.model.actions.OverhandThrow.time;
@@ -403,6 +424,7 @@ export class Enemy extends Character {
         const A = T.attack === 'swing' ? (T.swing ? T.swing[this.swingN] : SWING) : PUNCH;
         const ct = this.model.actions[A.clip].time;
         if (ct < A.active[0]) { this.facing = toHero; this.warnK = 0.25 + 0.5 * (ct / A.active[0]); }
+        else if (ct >= A.active[1]) this.recovering = true; // fin de l'actif : plus d'armure, punissable au jab
         else if (ct < A.active[1]) {
           this.x += this.facing * 1.0 * dt;
           if (!this.whoosh) { sfx.whoosh(T.attack === 'swing'); this.whoosh = true; }
@@ -424,7 +446,8 @@ export class Enemy extends Character {
         return;
       case 'hitstun': {
         if (this.t >= this.stunDur) {
-          this.cooldown = Math.max(this.cooldown, T.boss ? 0.2 : 0.4);
+          this.cooldown = this.loopBreak ? 0 : Math.max(this.cooldown, T.boss ? 0.2 : 0.4);
+          this.loopBreak = false;
           if (T.boss && this.stunHits < 5 && this.stunT > 0) { const n = this.stunHits; this.stun(0.4); this.stunHits = n; }
           else { this.stunT = 0; this.setState('approach'); }
         }
@@ -471,7 +494,10 @@ export class Enemy extends Character {
     if (!this.active) return;
 
     // télégraphie : il rougit pendant ses préparations
-    if (this.warnK > 0) { this.model.setFlash(this.warnK, WARN); this.warned = true; }
+    if (this.warnK > 0) {
+      if (!this.warned && game.ui.tip('red', 'ROUGE = IL VA FRAPPER · KICK OU ESQ', 'btn-kick')) game.time.slowmo(0.6);
+      this.model.setFlash(this.warnK, WARN); this.warned = true;
+    }
     else if (this.warned) { this.warned = false; this.model.setFlash(0); }
 
     this.kx *= Math.exp(-7 * dt);
@@ -510,7 +536,9 @@ export class Enemy extends Character {
 
   bossStep() {
     const s = BOSS_COMBO[this.comboStep];
-    this.anim(s.clip, { fade: 0.06, restart: true, speed: s.speed * (this.phase2 ? 1.15 : 1) });
+    this.atkSpeed = s.speed * (this.phase2 ? 1.15 : 1);
+    this.teleT = this.comboStep === 0 ? this.T.tele * (this.phase2 ? 0.8 : 1) : 0;
+    this.anim(s.clip, { fade: 0.06, restart: true, speed: this.teleT > 0 ? 0 : this.atkSpeed });
     this.struck = false;
     this.whoosh = false;
     if (this.comboStep === 0) sfx.warn();

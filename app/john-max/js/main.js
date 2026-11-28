@@ -77,9 +77,11 @@ async function boot() {
     enemy.ko = true;
     enemy.die();
     game.ui.ko();
+    const flashy = enemy.y > 0.3 || Math.abs(enemy.vx) > 4; // en l'air, projeté, renversé par un autre
+    game.ui.addScore(enemy.T.boss ? 5000 : flashy ? 600 : 300);
     if (enemy.T.boss) { game.stage.bossDown(); game.ui.message('K.O.', 2); return; }
     const standing = game.enemies.filter((e) => e !== enemy && !e.ko);
-    if (standing.length === 0 && !game.stage.queue.length) {
+    if (standing.length === 0 && !game.stage.queue.length && game.stage.lastWave()) {
       game.time.slowmo(CFG.slowmoDuration);
       game.juice.camPunch(CFG.camPunch * 1.6);
       game.ui.message('K.O.', 1.2);
@@ -89,7 +91,7 @@ async function boot() {
   const gui = buildGui(GUI, game);
   let guiOn = false;
   const toggleGui = () => { guiOn = !guiOn; gui.show(guiOn); if (guiOn) gui.open(); document.body.classList.toggle('gui-open', guiOn); };
-  document.getElementById('btn-gui').addEventListener('click', toggleGui);
+  // réglages avancés : pause › OPTIONS, ou G / Select (plus de bouton dans le HUD)
   game.input.onMenu = toggleGui;
 
   // Pause (bouton ❚❚, P / Échap, Start) et écran K.O. : la boucle ne fait plus avancer le jeu
@@ -97,7 +99,9 @@ async function boot() {
   const pauseTitle = document.getElementById('pause-title'), pauseSub = document.getElementById('pause-sub');
   const resumeBtn = document.getElementById('pause-resume');
   game.paused = true; // gelé derrière l'écran titre, lancé par JOUER
-  let gameOver = false, continues = 0;
+  let gameOver = false, continues = 0, gameOvers = 0;
+  const rankEl = document.getElementById('rank');
+  const record = (key, v) => { let b = 0; try { b = +localStorage.getItem(key) || 0; if (v > b) { localStorage.setItem(key, String(v)); b = v; } } catch (e) { /* idem */ } return b; };
   const setPause = (on) => {
     if (gameOver && !on) return;
     game.paused = on;
@@ -117,36 +121,51 @@ async function boot() {
   // John à 0 PV : il tombe, puis CONTINUER ? (vie pleine, les ennemis proches sont repoussés)
   game.onHeroDown = () => {
     gameOver = true;
-    pauseTitle.textContent = 'K.O.';
-    pauseSub.textContent = continues ? `CONTINUES UTILISÉS : ${continues}` : 'JOHN EST À TERRE';
-    resumeBtn.textContent = 'CONTINUER';
+    const h = game.hero;
+    h.lives--;
+    game.ui.lives(h.lives);
+    zoneReset = h.lives <= 0;
+    pauseTitle.textContent = zoneReset ? 'GAME OVER' : 'K.O.';
+    pauseSub.textContent = zoneReset ? 'SCORE REMIS À ZÉRO · LA ZONE RECOMMENCE' : `VIES RESTANTES : ${h.lives}`;
+    resumeBtn.textContent = zoneReset ? 'RECOMMENCER LA ZONE' : 'CONTINUER';
     game.paused = true;
     music.pause(true);
     pauseEl.classList.add('on');
     game.input.clear();
   };
   // Boss vaincu : bilan et rejouer
-  let won = false, nextStage = 1;
+  let won = false, nextStage = 1, zoneReset = false, run = null;
   game.onStageClear = ({ time, kos, stage }) => {
     won = gameOver = true;
     const m = Math.floor(time / 60), sec = String(Math.floor(time % 60)).padStart(2, '0'), last = stage >= 2;
     try { localStorage.setItem('jmUnlocked', String(Math.max(+localStorage.getItem('jmUnlocked') || 1, stage + 1))); } catch (e) { /* stockage indisponible */ }
+    const h = game.hero, ui = game.ui;
+    const bonus = Math.max(0, Math.round(300 - time)) * 20 + Math.round(Math.max(0, h.hp)) * 20 + h.lives * 1500;
+    const final = Math.round((ui.score + bonus) * 0.5 ** gameOvers);
+    const [sA, sB, sC] = S.rank, grade = final >= sA ? 'S' : final >= sB ? 'A' : final >= sC ? 'B' : 'C';
+    ui.setScore(final);
+    const best = record('jmBest' + stage, final);
+    const arcade = run && last ? record('jmBestArcade', final) : 0;
     pauseTitle.textContent = 'STAGE CLEAR';
-    pauseSub.textContent = `KO ${kos} · TEMPS ${m}:${sec} · CONTINUES ${continues}${last ? ' · À SUIVRE…' : ''}`;
+    pauseSub.textContent = `SCORE ${final}${best === final ? ' · RECORD !' : ''} · KO ${kos} · ${m}:${sec}${arcade === final && run ? ' · RECORD ARCADE !' : ''}${last ? ' · À SUIVRE…' : ''}`;
+    rankEl.textContent = grade;
+    rankEl.className = 'on r' + grade;
     resumeBtn.textContent = last ? 'REJOUER' : 'STAGE ' + (stage + 1);
     nextStage = last ? 1 : stage + 1;
+    try { if (!last) sessionStorage.setItem('jmRun', JSON.stringify({ score: final, lives: Math.max(1, h.lives), hp: Math.max(30, h.hp) })); } catch (e) { /* idem */ }
     game.paused = true;
     music.finish();
     pauseEl.classList.add('on');
   };
   resumeBtn.addEventListener('click', () => {
-    if (won) { location.search = '?stage=' + nextStage; return; } // stage suivant : nouveau chargement
+    if (won) { location.search = '?stage=' + nextStage + (nextStage > 1 ? '&run=1' : ''); return; } // stage suivant : nouveau chargement, la partie continue
     if (gameOver) {
       gameOver = false;
       continues++;
       const h = game.hero;
       h.hp = h.maxHp;
       h.invuln = 2;
+      if (zoneReset) { gameOvers++; h.lives = 3; game.ui.lives(3); game.ui.setScore(0); game.stage.restartZone(); }
       for (const e of game.enemies) {
         if (!e.hittable()) continue;
         const d = e.x - h.x;
@@ -208,6 +227,7 @@ async function boot() {
   function bowlHit(a, b, p, v) {
     a.bowled.add(b);
     b.hp -= 12 * CFG.damageMult;
+    game.ui.addScore(400); // bowling : bonus de style
     const ko = b.hp <= 0;
     b.heavyHit({ x: v.x * 0.75, y: Math.max(2.5, v.y * 0.4 + 2.5) });
     game.juice.flash(b.rig);
@@ -293,7 +313,7 @@ async function boot() {
     scene.children.forEach((o, i) => { o.visible = shown[i]; });
   }
 
-  let last = performance.now();
+  let last = performance.now(), jit = 0.028;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -304,6 +324,7 @@ async function boot() {
       return;
     }
     game.time.advance(dt, tick);
+    if (game.time.hitstopT > 0) { jit = -jit; for (const f of game.juice.flashes) f.rig.root.position.x += jit; }
     game.juice.update(dt);
     game.ui.update(dt);
     for (const e of game.enemies) e.updateBar();
@@ -353,6 +374,15 @@ async function boot() {
     document.getElementById('stage2-btn').addEventListener('click', () => { location.search = '?stage=2'; });
   }
   if (STAGE_N > 1) document.getElementById('stage-tag').textContent = `STAGE ${STAGE_N} · ${S.place}`;
+  if (new URLSearchParams(location.search).get('run')) {
+    try { run = JSON.parse(sessionStorage.getItem('jmRun') || 'null'); } catch (e) { /* idem */ }
+    if (run) { game.ui.setScore(run.score); game.hero.lives = run.lives; game.hero.hp = run.hp; game.ui.lives(run.lives); }
+  }
+  {
+    const g = (k) => { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } };
+    const parts = [['S1', g('jmBest1')], ['S2', g('jmBest2')], ['ARCADE', g('jmBestArcade')]].filter((p) => p[1]);
+    if (parts.length) document.getElementById('records').textContent = 'RECORDS  ' + parts.map(([n, v]) => `${n} ${v}`).join('  ·  ');
+  }
 
   // démarrage uniquement par le bouton (clic, toucher, Entrée/Espace quand il a le focus)
   const play = document.getElementById('play');

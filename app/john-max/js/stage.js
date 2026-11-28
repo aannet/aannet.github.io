@@ -48,6 +48,8 @@ export class Stage {
     this.locEl.textContent = S.place + ' // ' + Z.name;
     this.stageEl.textContent = `${STAGE_N}-${i + 1}`;
     if (Z.boss) { this.game.ui.message(S.bossName, 1.4); music.setLevel(2); }
+    if (i === 0 && STAGE_N === 1) setTimeout(() => this.game.ui.tip('paf', 'PAF ×3 : JAB, CROSS, CROCHET · KICK POUR FINIR', 'btn-attack'), 1200);
+    if (i === 1) this.game.ui.tip('charge', 'MAINTIENS PAF : CHARGED PUNCH', 'btn-attack');
     this.queueWave(1);
   }
 
@@ -61,6 +63,7 @@ export class Stage {
     const cx = g.camX;
     let enterX = Math.max(ARENA.minX + 0.6, Math.min(ARENA.maxX - 0.6, cx + side * (2.6 + Math.random() * 1.6)));
     for (const gl of g.level.breakables.glass) if (Math.abs(enterX - gl.x) < 0.7) enterX = gl.x - side * 0.7; // pas d'arrivée contre une vitrine
+    if (e.T.card && g.ui.card(type, e.T.card[0], e.T.card[1])) g.time.hitstop(0.5);
     e.waitSlot = g.enemies.length;
     e.spawn(cx + side * 6.8, ARENA.minZ + 0.3 + Math.random() * (ARENA.maxZ - ARENA.minZ - 0.6), enterX);
     g.enemies.push(e);
@@ -75,6 +78,22 @@ export class Stage {
     const i = g.enemies.indexOf(e);
     if (i >= 0) g.enemies.splice(i, 1);
     if (e === this.boss) this.win();
+  }
+
+  lastWave() {
+    return this.zone >= 0 && this.wave >= ZONES[this.zone].waves.length - 1;
+  }
+
+  // GAME OVER : la zone repart de sa première vague (ennemis rangés, héros replacé en début de zone)
+  restartZone() {
+    const g = this.game;
+    for (const e of [...g.enemies]) { e.deactivate(); g.enemies.splice(g.enemies.indexOf(e), 1); }
+    g.tokens.clear();
+    this.queue.length = 0;
+    if (this.boss) { this.boss = null; this.bossEl.classList.remove('on'); }
+    g.hero.x = ZONES[this.zone].x0 + 3;
+    g.hero.setState('free');
+    this.enterZone(this.zone);
   }
 
   zoneClear() {

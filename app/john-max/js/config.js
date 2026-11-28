@@ -37,12 +37,13 @@ export const CFG = {
   bowling: true,
 
   // Jauge de spécial (débloque le smash, sur le bouton UP)
-  specialHit: 6,
-  specialHeavy: 10,
+  specialHit: 3,
+  specialHeavy: 6,
   specialHurt: 10,
   smashRadius: 3,
   smashKnock: 10,
   smashDmg: 40,
+  bossArmorDmg: 0.3, // part des dégâts qu'un boss prend quand il encaisse sans broncher
   vibration: true,
 
   // Uppercut & juggle
@@ -63,7 +64,7 @@ export const CFG = {
 
   // Saisie et projection
   grabTime: 2.5,
-  grabDelay: 0.3, // stick poussé contre l'ennemi avant la saisie (s)
+  grabDelay: 0.12, // stick poussé contre l'ennemi avant la saisie (s)
   throwV: 7,
   throwUp: 4,
   throwDmg: 18,

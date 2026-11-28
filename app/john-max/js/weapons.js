@@ -38,6 +38,13 @@ export const TYPES = {
       return { mesh: m, mat, r: 0.035 };
     },
   },
+  bottle: { // tenue par la lanceuse (pas ramassable)
+    label: 'BOUTEILLE', len: 0.26, uses: 99, idle: 'Sword_Idle', combo: [],
+    build(g) {
+      const m = toonMesh(new THREE.CylinderGeometry(0.045, 0.06, this.len, 8), toon(0x3f8a5a), g);
+      return { mesh: m, mat: m.material, r: 0.05 };
+    },
+  },
   knife: { // porté par le punk du métro (pas ramassable)
     label: 'COUTEAU', len: 0.34, uses: 99, idle: 'Sword_Idle', combo: [],
     build(g) {
@@ -284,6 +291,7 @@ export class Weapons {
         if (Math.abs(e.x - t.x) < 0.6 && Math.abs(e.z - t.z) < 0.5 && t.y < 1.9 + e.y) {
           f.hit.add(e);
           e.hp -= 20 * CFG.damageMult;
+          game.ui.addScore(500);
           e.bowled.clear();
           e.releaseToken();
           if (!(e.T.boss && e.hp > 0)) e.knock(f.dir * CFG.knockHeavy * 1.3, CFG.knockUp); // le boss encaisse

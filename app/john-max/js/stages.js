@@ -17,9 +17,9 @@ export const STAGES = {
     theme: 'street',
     place: 'NEO-TOKYO',
     zones: [
-      { x0: -9, x1: 9, name: 'SEC-01', waves: [['thug', 'thug'], ['thug', 'thrower', 'thug']] },
-      { x0: 9, x1: 27, name: 'SEC-02', waves: [['rusher', 'thug'], ['thug', 'rusher', 'thrower']] },
-      { x0: 27, x1: 45, name: 'SEC-03', waves: [['brute', 'thug'], ['thrower', 'thug', 'rusher']] },
+      { x0: -9, x1: 9, name: 'SEC-01', waves: [['thug', 'thug'], ['thug', 'thrower']] },
+      { x0: 9, x1: 27, name: 'SEC-02', waves: [['rusher', 'thug'], ['thug', 'rusher', 'thrower'], ['thug', 'rusher', 'thug', 'thrower']] },
+      { x0: 27, x1: 45, name: 'SEC-03', waves: [['brute', 'thug'], ['thrower', 'thug', 'rusher'], ['brute', 'thug', 'rusher', 'thug']] },
       { x0: 45, x1: 63, name: 'SEC-04', boss: true, waves: [['boss']] },
     ],
     pool: { thug: 3, rusher: 1, brute: 1, thrower: 1, boss: 1 },
@@ -36,14 +36,15 @@ export const STAGES = {
     ],
     weapons: [{ type: 'bat', x: -6.8, z: 0.3 }, { type: 'pipe', x: 14, z: 1.0 }, { type: 'sign', x: 34.5, z: -0.6 }],
     music: { transpose: 0, bpm: 120 },
+    rank: [32000, 24000, 16000], // seuils S, A, B (en dessous : C)
   },
   2: {
     theme: 'metro',
     place: 'MÉTRO KYŪ-SHINJUKU',
     zones: [
-      { x0: -9, x1: 9, name: 'QUAI 1', waves: [['knife', 'thug'], ['thug', 'knife', 'thrower']] },
-      { x0: 9, x1: 27, name: 'QUAI 2', waves: [['rusher', 'knife'], ['brute', 'thug', 'knife']] },
-      { x0: 27, x1: 45, name: 'QUAI 3', waves: [['thrower', 'rusher', 'knife'], ['brute', 'knife', 'thug']] },
+      { x0: -9, x1: 9, name: 'QUAI 1', waves: [['knife', 'thug'], ['thug', 'knife']] },
+      { x0: 9, x1: 27, name: 'QUAI 2', waves: [['rusher', 'knife'], ['brute', 'thug', 'knife'], ['knife', 'rusher', 'thug', 'thrower']] },
+      { x0: 27, x1: 45, name: 'QUAI 3', waves: [['thrower', 'rusher', 'knife'], ['brute', 'knife', 'thug'], ['brute', 'knife', 'rusher', 'knife']] },
       { x0: 45, x1: 63, name: 'TUNNEL', boss: true, waves: [['boss2']] },
     ],
     pool: { thug: 2, knife: 2, rusher: 1, brute: 1, thrower: 1, boss2: 1 },
@@ -59,6 +60,7 @@ export const STAGES = {
     ],
     weapons: [{ type: 'pipe', x: -6.5, z: 0.6 }, { type: 'bat', x: 20, z: -0.8 }, { type: 'sign', x: 38, z: 0.9 }],
     music: { transpose: -5, bpm: 112 },
+    rank: [36000, 27000, 18000],
   },
 };
 export const S = STAGES[STAGE_N];

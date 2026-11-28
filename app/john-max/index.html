@@ -52,6 +52,9 @@
   #status .loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10px var(--mono); color: #cfe9f5; opacity: .85; letter-spacing: .12em; }
   #status .body { display: flex; gap: 6px; margin-top: 4px; }
   #portrait { --k: 8px; flex: none; width: 56px; height: 56px; padding: 2px; }
+  #portrait { position: relative; }
+  #lives { position: absolute; right: 3px; bottom: 1px; font: 400 13px/1 'Russo One', sans-serif; color: #fff; text-shadow: 0 0 4px #000, 0 0 6px var(--neon); }
+  #status .tab i { font-family: var(--mono); letter-spacing: .08em; }
   #portrait canvas { display: block; width: 100%; height: 100%; image-rendering: auto; }
   #status .rows { flex: 1; display: grid; gap: 4px; }
   #status .row { --k: 8px; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; font: 600 12px/1 'Oswald', sans-serif; letter-spacing: .12em; }
@@ -73,8 +76,9 @@
 
   /* haut droit : stage + KO, pause, réglages */
   #topright { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 6px; z-index: 20; pointer-events: none; }
-  #stage { --k: 16px; --fc: var(--cyan); display: flex; align-items: center; gap: .3em; height: 50px; padding: 0 22px; white-space: nowrap; font: 400 clamp(17px, 3vw, 26px)/1 'Russo One', sans-serif; letter-spacing: .06em; color: #eafcff; text-shadow: 0 0 8px rgba(63,224,255,.7); }
-  .tbtn { --k: 9px; --fc: var(--cyan); width: 50px; height: 50px; border: 0; padding: 0; pointer-events: auto; display: grid; place-items: center; align-content: center; gap: 3px;
+  #stage { --k: 16px; --fc: var(--cyan); display: flex; align-items: center; gap: .3em; height: 42px; padding: 0 18px; white-space: nowrap; font: 400 clamp(14px, 2.3vw, 20px)/1 'Russo One', sans-serif; letter-spacing: .06em; color: #eafcff; text-shadow: 0 0 8px rgba(63,224,255,.7); }
+  #btn-gui { display: none; }
+  .tbtn { --k: 9px; --fc: var(--cyan); width: 44px; height: 42px; border: 0; padding: 0; pointer-events: auto; display: grid; place-items: center; align-content: center; gap: 3px;
     color: #bdf3ff; font: 18px/1 system-ui, sans-serif; cursor: pointer; }
   .tbtn small { font: 600 8px/1 'Oswald', sans-serif; letter-spacing: .12em; }
   .tbtn:active { filter: brightness(1.6); }
@@ -102,6 +106,15 @@
   #boss b { font: 400 16px/1 'Russo One', sans-serif; letter-spacing: .1em; color: #ffd0dc; }
   #boss .seg { height: 12px; }
   #boss-fill { background: linear-gradient(90deg, #a01838, var(--hot) 60%, #ff9ab0); box-shadow: 0 0 8px var(--hot); }
+  #tip { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); max-width: 70vw; padding: 8px 16px; display: none; text-align: center;
+    font: 600 clamp(13px, 2.2vw, 18px)/1.25 'Oswald', sans-serif; letter-spacing: .1em; color: #fff; background: rgba(8,7,14,.82); border: 1px solid var(--cyan); box-shadow: 0 0 12px rgba(63,224,255,.4); }
+  #tip.on { display: block; animation: pop .25s cubic-bezier(.2, 2.2, .4, 1); }
+  #card { position: absolute; left: 0; top: 40%; padding: 8px 26px 8px max(16px, env(safe-area-inset-left)); display: none; background: linear-gradient(90deg, rgba(8,7,14,.92), rgba(8,7,14,.6) 80%, transparent);
+    border-left: 4px solid var(--hot); }
+  #card.on { display: block; animation: cardIn 2.6s ease-out forwards; }
+  #card b { display: block; font: 400 clamp(24px, 5vw, 40px)/1 'Russo One', sans-serif; letter-spacing: .08em; color: #fff; text-shadow: 3px 0 var(--hot); }
+  #card span { font: 600 clamp(12px, 2vw, 16px)/1.3 'Oswald', sans-serif; letter-spacing: .1em; color: #ffd0dc; }
+  @keyframes cardIn { 0% { transform: translateX(-100%); } 12%, 85% { transform: none; opacity: 1; } 100% { transform: translateX(-30%); opacity: 0; } }
   #msg { position: absolute; top: 33%; left: 0; right: 0; text-align: center; font: 400 clamp(34px, 8vw, 76px)/1 'Russo One', sans-serif; color: #fff; letter-spacing: .06em;
     text-shadow: 3px 0 var(--hot), -3px 0 var(--cyan), 0 0 24px rgba(255,138,60,.7); opacity: 0; }
   #msg.on { opacity: 1; }
@@ -118,9 +131,9 @@
   /* ---- Contrôles tactiles ---- */
   #controls { position: fixed; inset: 0; pointer-events: none; }
   body.no-touch #controls { display: none; }
-  #stick-zone { position: absolute; left: 0; top: 25%; bottom: 0; width: 48%; pointer-events: auto; touch-action: none; }
+  #stick-zone { position: absolute; left: 0; top: 45%; bottom: 0; width: 48%; pointer-events: auto; touch-action: none; }
   /* croix directionnelle fixe : l'appui n'importe où à gauche se lit par rapport à son centre */
-  #dpad { position: absolute; left: max(3%, env(safe-area-inset-left)); bottom: 4%; width: 168px; height: 168px; pointer-events: none; }
+  #dpad { position: absolute; left: max(3%, env(safe-area-inset-left)); bottom: 4%; width: 168px; height: 168px; pointer-events: none; transform: scale(.84); transform-origin: left bottom; opacity: .85; }
   #dpad .ring { position: absolute; inset: 6px; border-radius: 50%; border: 1px solid rgba(63,224,255,.45);
     background: radial-gradient(circle, rgba(63,224,255,.07), rgba(8,7,14,.25) 70%);
     box-shadow: 0 0 12px rgba(63,224,255,.25), inset 0 0 0 9px rgba(8,7,14,.15), inset 0 0 0 10px rgba(63,224,255,.18); }
@@ -151,18 +164,22 @@
   .hex::after { content: ''; position: absolute; inset: 6px; z-index: -1; background: var(--c); opacity: .5;
     clip-path: polygon(evenodd, 25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%, 25% 3%,
       calc(25% + .6px) calc(3% + 1px), calc(75% - .6px) calc(3% + 1px), calc(100% - 1.2px) 50%, calc(75% - .6px) calc(97% - 1px), calc(25% + .6px) calc(97% - 1px), 1.2px 50%, calc(25% + .6px) calc(3% + 1px)); }
-  .hex.down { transform: scale(.92); filter: brightness(1.6); }
+  .hex { opacity: .82; }
+  .hex.down { transform: scale(.92); filter: brightness(1.6); opacity: 1; }
+  /* bouton désigné par un conseil */
+  .hex.hint { opacity: 1; animation: hint .5s infinite alternate; }
+  @keyframes hint { to { transform: scale(1.1); } }
   .hexwrap { position: absolute; inset: 0; pointer-events: none; }
   #controls > .hexwrap { inset: auto; right: max(2.5%, env(safe-area-inset-right)); bottom: 0; width: 292px; height: calc(9vh + 210px); }
   .hexwrap.o { filter: drop-shadow(0 0 6px rgba(255,138,60,.6)); }
   .hexwrap.c { filter: drop-shadow(0 0 6px rgba(63,224,255,.55)); }
   #btn-attack { --c: var(--neon); right: 0; bottom: 9vh; width: 124px; height: 108px; font-size: 30px; }
-  #btn-upper { --c: #8a5a3c; right: 116px; bottom: calc(9vh + 86px); width: 84px; height: 74px; font-size: 20px; color: #b89a86; text-shadow: none; }
+  #btn-upper { --c: #8a5a3c; right: 222px; bottom: max(10px, calc(9vh + 30px)); width: 70px; height: 62px; font-size: 16px; color: #b89a86; text-shadow: none; }
   #btn-upper.ready { --c: var(--neon); color: #fff; text-shadow: 0 0 8px var(--neon); animation: upReady .7s infinite alternate; }
   @keyframes upReady { to { opacity: .72; } }
   #btn-dodge { --c: var(--cyan); right: 20px; bottom: calc(9vh + 124px); width: 84px; height: 74px; font-size: 18px; }
   #btn-kick { --c: var(--cyan); right: 128px; bottom: max(6px, calc(9vh - 26px)); width: 84px; height: 74px; font-size: 17px; }
-  #btn-jump { --c: var(--cyan); right: 222px; bottom: max(10px, calc(9vh + 30px)); width: 66px; height: 58px; font-size: 13px; }
+  #btn-jump { --c: var(--cyan); right: 116px; bottom: calc(9vh + 86px); width: 84px; height: 74px; font-size: 16px; }
   /* liserés techniques décoratifs autour du pavé d'action */
   #controls .deco { position: absolute; right: max(2.5%, env(safe-area-inset-right)); bottom: calc(9% + 214px); width: 150px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,138,60,.6)); }
   #controls .deco::after { content: ''; position: absolute; right: 0; top: -3px; width: 7px; height: 7px; border: solid rgba(255,138,60,.7); border-width: 1px 1px 0 0; }
@@ -173,6 +190,11 @@
   body.gui-open #pause { background: rgba(6,5,10,.18); justify-items: start; padding-left: 4vw; }
   body.gui-open #pause h2, body.gui-open #pause p { display: none; }
   #pause h2 { margin: 0 0 6px; font: 400 clamp(38px, 8vw, 72px)/1 'Russo One', 'Impact', sans-serif; letter-spacing: .06em; color: #fff; text-shadow: 0 0 .3em rgba(255,110,30,.7), 3px 0 0 rgba(255,61,110,.6), -3px 0 0 rgba(63,224,255,.5); }
+  /* note de fin de stage */
+  #rank { display: none; margin: -6px 0 2px; font: 400 clamp(48px, 11vw, 96px)/1 'Russo One', sans-serif; text-align: center; }
+  #rank.on { display: block; animation: pop .35s cubic-bezier(.2, 2.2, .4, 1); }
+  #rank.rS { color: #ffd23a; text-shadow: 0 0 .3em #ff8a3c, 3px 0 var(--hot); } #rank.rA { color: #3fe0ff; text-shadow: 0 0 .3em #3fe0ff; }
+  #rank.rB { color: #cbbfd6; } #rank.rC { color: #8d879a; }
   #pause p { margin: -4px 0 6px; font: 600 15px/1 'Oswald', sans-serif; letter-spacing: .2em; color: #cbbfd6; text-align: center; }
   #pause .pwrap { min-width: 250px; }
   #pause .plate { padding: 12px 24px; }
@@ -245,6 +267,7 @@
   .plate:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
   #play { min-width: 230px; min-height: 58px; padding: 12px 40px; font-size: 26px; animation: pulse 1.8s infinite; }
   #stage2-btn { min-height: 44px; margin-top: 6px; padding: 8px 30px; font-size: 16px; letter-spacing: .2em; }
+  #records { margin: .4em 0 0; font: 600 12px/1 var(--mono); letter-spacing: .12em; color: #ffd8b8; text-shadow: 0 0 6px #000; }
   #stage-tag { margin: .5em 0 0; font: 600 clamp(12px, 1.8vw, 18px)/1 'Oswald', sans-serif; letter-spacing: .2em; color: #8fe8ff; text-shadow: 0 0 .5em rgba(63,224,255,.6); }
   #help-btn { min-height: 44px; margin-top: 6px; padding: 8px 30px; font-size: 16px; letter-spacing: .24em; }
   #loader .pwrap { display: none; }
@@ -298,9 +321,9 @@
 
 <div id="hud">
   <div id="status" class="glow-o">
-    <div class="head"><div class="tab frame"><b>JOHN MAX</b><i>LVL 01</i></div><span class="loc">NEO-TOKYO // SEC-01</span></div>
+    <div class="head"><div class="tab frame"><b>JOHN MAX</b><i id="score">0000000</i></div><span class="loc">NEO-TOKYO // SEC-01</span></div>
     <div class="body">
-      <div id="portrait" class="frame"><canvas width="96" height="96"></canvas></div>
+      <div id="portrait" class="frame"><canvas width="96" height="96"></canvas><b id="lives">×3</b></div>
       <div class="rows">
         <div class="row hp frame"><span>PV</span><div class="seg"><div id="hp-fill"></div></div><em id="hp-pct">HP 100%</em></div>
         <div class="row sp frame"><span>SPÉCIAL</span><div class="seg"><div id="sp-fill"></div></div><em id="sp-lbl">0%</em></div>
@@ -309,6 +332,8 @@
   </div>
   <div id="combo"><b id="combo-n">X2 COMBO</b><div class="seg"><div id="combo-fill"></div></div></div>
   <div id="msg"></div>
+  <div id="tip"></div>
+  <div id="card"></div>
   <div id="go">GO<i></i></div>
   <div id="boss" class="glow-h"><div class="frame"><b>ONI</b><div class="seg"><div id="boss-fill"></div></div></div></div>
   <div id="fps"></div>
@@ -324,10 +349,10 @@
 <div id="topright" class="glow-c">
   <div id="stage" class="frame"><span>STAGE <span id="stage-n">01</span> / KO</span><span id="ko-count">00</span></div>
   <button id="btn-pause" class="tbtn frame" aria-label="Pause">❚❚<small>PAUSE</small></button>
-  <button id="btn-gui" class="tbtn frame" aria-label="Réglages">⚙<small>SETTINGS</small></button>
 </div>
 <div id="pause" role="dialog" aria-modal="true">
   <h2 id="pause-title">PAUSE</h2>
+  <div id="rank"></div>
   <p id="pause-sub"></p>
   <span class="pwrap"><button id="pause-resume" class="plate" type="button">REPRENDRE</button></span>
   <span class="pwrap c"><button id="pause-options" class="plate" type="button">OPTIONS</button></span>
@@ -355,6 +380,7 @@
     <h1 data-t="JOHN MAX">JOHN MAX</h1>
     <p data-t="NO PAST. NO LIMIT.">NO PAST. NO LIMIT.</p>
     <div id="stage-tag"></div>
+    <div id="records"></div>
     <div class="panel">
       <div id="load-bar"><div id="load-fill"></div></div>
       <div id="load-txt">Chargement…</div>
@@ -401,26 +427,14 @@
         <dt><kbd>G</kbd></dt><dd>réglages</dd>
       </dl></section>
     </div>
-    <div class="moves"><h3>Techniques</h3><dl>
-      <dt>Combo</dt><dd>frapper ×3 : jab, cross, crochet qui projette ; ou finir par un KICK après le jab ou le cross</dd>
-      <dt>Coup de pied</dt><dd>plus de portée que les poings, repousse, passe l'armure du costaud</dd>
-      <dt>Attaque ennemie</dt><dd>un ennemi qui rougit va frapper : jab et cross ne l'arrêtent plus, il faut un coup lourd, une saisie ou esquiver</dd>
-      <dt>Stages</dt><dd>stage 1 la rue, stage 2 le métro désaffecté (débloqué à la fin du 1) ; 4 zones par stage : la caméra se bloque jusqu'à la fin des vagues, puis GO ouvre la suivante ; le boss ONI attend dans la dernière</dd>
-      <dt>Ennemis</dt><dd>voyou ; punk au couteau (rapide, deux entailles) ; fonceur (charge en ligne : roulade ou saut, puis il est sonné) ; costaud à la barre (insensible aux coups légers, impossible à saisir) ; lanceuse de bouteilles (change de couloir)</dd>
-      <dt>Boss</dt><dd>ONI (rue) puis KAGE (métro, plus rapide) : combo de 3 coups, charge, saut avec onde de choc au sol (sauter au passage de l'anneau) ; sonné après chaque attaque, c'est le moment de frapper ou de le saisir ; le smash le met à terre</dd>
-      <dt>Nourriture</dt><dd>certaines caisses cachent un bol de ramen : +30 PV</dd>
-      <dt>Mise à terre</dt><dd>trois coups encaissés en peu de temps et John tombe (il lâche son arme), invincible une seconde au relevé</dd>
-      <dt>Charged Punch</dt><dd>maintenir frapper, relâcher : plus c'est chargé, plus ça projette ; onde de choc à distance au-delà de 60 %</dd>
-      <dt>Jauge spéciale</dt><dd>se remplit en frappant et en encaissant ; pleine, elle débloque le smash</dd>
-      <dt>Smash</dt><dd>uppercut électrique (éclair cyan et violet à l'impact), invincible pendant l'élan : flash, vibration, casse tout le décor dans un rayon de 3 m et projette loin les ennemis proches</dd>
-      <dt>Juggle</dt><dd>frapper un ennemi en l'air le relance</dd>
-      <dt>Coup aérien</dt><dd>frapper pendant un saut, une fois par saut : fait tomber</dd>
-      <dt>Saisie</dt><dd>pousser le stick un instant contre un ennemi sonné ou immobile : John l'attrape ; on peut avancer avec lui</dd>
-      <dt>Projection</dt><dd>pendant la saisie : frapper le lance devant, UP (ou frapper + stick arrière) derrière ; il renverse ceux qu'il percute</dd>
-      <dt>Décor</dt><dd>les caisses cassent (coup fort ou deux coups), les poubelles valsent, un ennemi projeté traverse les vitrines des abribus</dd>
-      <dt>Roulade</dt><dd>invincible, dans la direction du stick ; annule la fin d'un coup ou la charge</dd>
-      <dt>Armes</dt><dd>marcher dessus pour les prendre : batte (lourde), barre de fer (rapide), panneau (large, balaie plusieurs ennemis) ; elles cassent à l'usure</dd>
-      <dt>Poubelle</dt><dd>frapper à côté d'une poubelle la soulève ; frapper la lance devant, UP derrière ; elle renverse et casse tout sur son passage</dd>
+    <div class="moves"><h3>L'essentiel</h3><dl>
+      <dt>Combo</dt><dd>PAF ×3 (jab, cross, crochet) ; KICK après un jab ou un cross pour finir et renverser</dd>
+      <dt>Rouge</dt><dd>un ennemi qui rougit va frapper : KICK l'interrompt, ESQ (roulade invincible) l'évite ; un coup raté se punit</dd>
+      <dt>Charge</dt><dd>maintenir PAF puis relâcher : gros coup, onde de choc à pleine charge</dd>
+      <dt>Smash</dt><dd>jauge pleine : UP, invincible, casse tout autour et met même les boss à terre</dd>
+      <dt>Saisie</dt><dd>pousser vers un ennemi sonné : PAF le lance devant, UP derrière, il renverse les autres</dd>
+      <dt>Boss</dt><dd>il encaisse tout sans broncher : frappe quand il est sonné, après chacune de ses attaques ; saute son onde au sol</dd>
+      <dt>Score</dt><dd>combo = multiplicateur ; KO en l'air ou par projection = bonus ; note S à C en fin de stage ; 3 vies, puis la zone recommence</dd>
     </dl></div>
     <p class="tip">Plein écran direct : menu du navigateur → « Ajouter à l'écran d'accueil ». Une manette Bluetooth est reconnue dès qu'on appuie sur un bouton.</p>
   </div>

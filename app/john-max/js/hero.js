@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Character } from './character.js';
-import { FIST_COMBO, KICK, SMASH, CHARGED, AIR_STRIKE, resolveHit, resolveJuggle, resolveThrow } from './combat.js';
+import { FIST_COMBO, KICK, KICK_FIN, SMASH, CHARGED, AIR_STRIKE, resolveHit, resolveJuggle, resolveThrow } from './combat.js';
 import { sfx } from './audio.js';
 
 const _p = new THREE.Vector3();
@@ -13,7 +13,7 @@ const THROW_RELEASE = 0.36; // instant du clip OverhandThrow où la main lâche
 // Pantalon plus clair que le trottoir et liseré orange plus large : John reste lisible sur le décor sombre.
 const LOOK = {
   body: 'male', hair: ['buzzed', 'beard'], saltPepper: true, spikes: { count: 60, len: 0.075 },
-  shirt: 0x26272e, pants: 0x3a3d47, boots: 0x2a2c33, hands: 0x121212, tattoo: true, rim: 0xff8a3c, rimK: 1, rimPow: 2.6,
+  shirt: 0x26272e, pants: 0x3a3d47, boots: 0x2a2c33, hands: 0x121212, tattoo: true, tank: true, rim: 0xff8a3c, rimK: 1, rimPow: 2.6,
 };
 
 export class Hero extends Character {
@@ -35,6 +35,7 @@ export class Hero extends Character {
     this.special = 0; // jauge 0..100 : pleine, elle débloque le smash
     this.grabT = 0;
     this.hits = []; // instants des derniers coups encaissés (mise à terre au 3e)
+    this.lives = 3;
   }
 
   combo() {
@@ -59,7 +60,7 @@ export class Hero extends Character {
   gainSpecial(n) {
     if (this.special >= 100) return;
     this.special = Math.min(100, this.special + n);
-    if (this.special >= 100) { this.game.ui.message('SPÉCIAL PRÊT', 0.9); sfx.ready(); this.game.input.rumble(80, 0.4); }
+    if (this.special >= 100) { this.game.ui.tip('smash', 'JAUGE PLEINE · UP = SMASH (INVINCIBLE)', 'btn-upper'); this.game.ui.message('SPÉCIAL PRÊT', 0.9); sfx.ready(); this.game.input.rumble(80, 0.4); }
   }
 
   // UP : smash si la jauge est pleine, sinon refus (signal visuel + sonore)
@@ -92,6 +93,7 @@ export class Hero extends Character {
       const near = 1 - Math.min(1, Math.abs(e.x - this.x) / R) * 0.4; // plus fort au contact
       this.hitSet.add(e);
       e.hp -= CFG.smashDmg * CFG.damageMult;
+      game.ui.addScore(CFG.smashDmg * 15);
       e.bowled.clear();
       e.releaseToken();
       e.knock(dir * CFG.smashKnock * near, CFG.upperUp * 1.25);
@@ -275,7 +277,7 @@ export class Hero extends Character {
       else if (input.take('jump', CFG.inputBuffer)) this.startJump();
       else if (input.take('dodge', CFG.inputBuffer)) this.startDodge();
       else if (input.take('upper', CFG.inputBuffer)) this.tryUpper();
-      else if (input.take('kick', CFG.inputBuffer)) this.startAttack(0, KICK);
+      else if (input.take('kick', CFG.inputBuffer) && !this.weapon) this.startAttack(0, KICK);
       else if (input.take('attack', CFG.inputBuffer)) {
         // à côté d'une poubelle, sans ennemi juste devant : on la soulève
         const can = !this.weapon && this.game.weapons.canNear(this);
@@ -450,7 +452,13 @@ export class Hero extends Character {
     if (canCancel && input.take('dodge', CFG.inputBuffer)) return this.startDodge();
     if (canCancel && input.take('jump', CFG.inputBuffer)) return this.startJump();
     if (canCancel && !A.smash && input.take('upper', CFG.inputBuffer) && this.tryUpper()) return;
-    if (canCancel && !A.weapon && A !== KICK && input.take('kick', CFG.inputBuffer)) return this.startAttack(0, KICK); // finisseur
+    if (canCancel && !A.weapon && !A.kick && input.take('kick', CFG.inputBuffer)) return this.startAttack(0, A.name === 'jab' || A.name === 'cross' ? KICK_FIN : KICK); // finisseur
+    // saisie depuis la fin d'un coup : pousser vers un ennemi sonné
+    if (canCancel && !A.weapon) {
+      const g = this.grabCandidate(input.move.x);
+      this.grabT = g ? this.grabT + dt : 0;
+      if (g && this.grabT > CFG.grabDelay) { this.grabT = 0; return this.startGrab(g); }
+    }
     if (canCancel && input.take('attack', CFG.inputBuffer)) return this.startAttack(this.comboStep + 1);
     if (this.phase === 'main') {
       const done = A.end ? ct >= A.end : !act.isRunning() || ct >= act.getClip().duration - 1e-3;
@@ -464,7 +472,7 @@ export class Hero extends Character {
   // Ennemi debout, juste devant, vers qui on pousse le stick
   // Uniquement un ennemi sonné ou immobile, et pas juste après un PAF (on voulait frapper, pas saisir)
   grabCandidate(mx) {
-    if (this.weapon || this.carrying || Math.abs(mx) < 0.5 || this.game.input.pressedWithin('attack', 0.25)) return null;
+    if (this.weapon || this.carrying || Math.abs(mx) < 0.5 || this.game.input.pressedWithin('attack', 0.12)) return null;
     for (const e of this.game.enemies) {
       if (!e.grabbable() || !(e.state === 'hitstun' || e.state === 'stun' || (e.state === 'approach' && e.speed < 0.3))) continue;
       const dx = e.x - this.x;

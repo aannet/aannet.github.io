@@ -36,6 +36,14 @@ Atlas `assets/fx/fx.webp` (130 Ko) découpé dans la planche « attaque normale 
 - Roulade et charge du fonceur : traînée de vitesse. Ennemi KO qui disparaît : dissipation numérique.
 - Le smash garde son éclair cyan-violet plein écran.
 
+## Boucle de jeu (revue game design + gameplay)
+
+- Score : dégâts × 10 × multiplicateur de combo (+10 % par coup, ×3 max) ; KO 300, KO spectaculaire (en l'air, projeté, bowling) 600, boss 5000. Fin de stage : bonus temps, PV et vies restantes, ×0,5 par GAME OVER ; note S/A/B/C (seuils dans `stages.js`), record par stage et record arcade sur l'accueil.
+- 3 vies par stage. À 0 : GAME OVER, score remis à zéro, la zone recommence.
+- Partie arcade : STAGE CLEAR → STAGE 2 garde score, vies et PV.
+- Combat : télégraphie minimale par type (couteau 0,28 s, costaud 0,45 s, boss 0,28-0,32 s, pose figée + rougeoiement), armure seulement jusqu'à la fin du coup ennemi, boss qui encaisse = 30 % des dégâts (sa fenêtre de punition compte), kick seul = chancellement (passe l'armure), kick finisseur = chute, le costaud ne tombe pas au pied, boucle de coups légers cassée, saisie possible en fin de coup, jauge spéciale deux fois plus lente.
+- Lisibilité : conseils contextuels (une fois chacun), carte de présentation de chaque ennemi à sa 1re apparition, liseré par rôle (fonceur jaune, couteau magenta, lanceuse verte), bouteille en main, débardeur qui couvre la poitrine et poches cargo, HUD allégé (score à la place de LVL, réglages dans pause › options), SAUT agrandi à la place d'UP.
+
 ## Stage 2 : métro Kyū-Shinjuku désaffecté
 
 `?stage=2` dans l'URL (ou bouton STAGE 2 sur l'accueil une fois le stage 1 terminé ; STAGE CLEAR propose la suite). Données de chaque stage dans `js/stages.js` (thème, zones, vagues, pool, props, vitrines, armes, musique).

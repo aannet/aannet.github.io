@@ -21,6 +21,9 @@ export class UI {
     this.comboNEl = document.getElementById('combo-n');
     this.comboFill = document.getElementById('combo-fill');
     this.lastHp = -1;
+    this.score = 0;
+    this.scoreEl = document.getElementById('score');
+    this.livesEl = document.getElementById('lives');
     this.lastSp = -1;
     this.comboN = 0;
     this.comboT = 0;
@@ -39,6 +42,48 @@ export class UI {
       this.comboEl.classList.add('on');
     }
   }
+
+  // Conseil contextuel : bandeau + bouton concerné qui pulse ; une seule fois par conseil (jmTips)
+  tip(id, text, btn = null) {
+    let seen = {};
+    try { seen = JSON.parse(localStorage.getItem('jmTips') || '{}'); } catch (e) { /* idem */ }
+    if (seen[id]) return false;
+    seen[id] = 1;
+    try { localStorage.setItem('jmTips', JSON.stringify(seen)); } catch (e) { /* idem */ }
+    const el = document.getElementById('tip');
+    el.textContent = text;
+    el.classList.add('on');
+    clearTimeout(this.tipTO);
+    document.querySelectorAll('.hex.hint').forEach((b) => b.classList.remove('hint'));
+    const b = btn && document.getElementById(btn);
+    if (b) b.classList.add('hint');
+    this.tipTO = setTimeout(() => { el.classList.remove('on'); if (b) b.classList.remove('hint'); }, 4200);
+    return true;
+  }
+
+  // Carte de présentation d'un type d'ennemi à sa première apparition (jmSeen)
+  card(type, name, hint) {
+    let seen = {};
+    try { seen = JSON.parse(localStorage.getItem('jmSeen') || '{}'); } catch (e) { /* idem */ }
+    if (seen[type]) return false;
+    seen[type] = 1;
+    try { localStorage.setItem('jmSeen', JSON.stringify(seen)); } catch (e) { /* idem */ }
+    const el = document.getElementById('card');
+    el.innerHTML = `<b>${name}</b><span>${hint}</span>`;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(this.cardTO);
+    this.cardTO = setTimeout(() => el.classList.remove('on'), 2600);
+    return true;
+  }
+
+  addScore(n) { this.setScore(this.score + n); }
+
+  setScore(v) {
+    this.score = v;
+    this.scoreEl.textContent = String(v).padStart(7, '0');
+  }
+
+  lives(n) { this.livesEl.textContent = '×' + Math.max(0, n); }
 
   ko() {
     this.kos++;
@@ -179,16 +224,16 @@ export function buildGui(GUI, game) {
     for (const e of [...game.enemies]) { e.deactivate(); game.enemies.splice(game.enemies.indexOf(e), 1); }
     if (s.zone >= 0) { s.queue.length = 0; s.state = 'fight'; s.wave = 0; s.queueWave(); }
   } }, 'go').name('relancer la vague');
-  d.add({ go: () => { try { localStorage.setItem('btaCfg3', JSON.stringify(CFG)); game.ui.message('Réglages gardés', 0.8); } catch (e) {} } }, 'go').name('garder ces réglages');
+  d.add({ go: () => { try { localStorage.setItem('btaCfg4', JSON.stringify(CFG)); game.ui.message('Réglages gardés', 0.8); } catch (e) {} } }, 'go').name('garder ces réglages');
   d.add({ go: () => { navigator.clipboard?.writeText(JSON.stringify(CFG, null, 2)).then(() => game.ui.message('Copié', 0.8)).catch(() => {}); } }, 'go').name('copier les réglages (JSON)');
-  d.add({ go: () => { try { localStorage.removeItem('btaCfg3'); } catch (e) {} location.reload(); } }, 'go').name('réglages par défaut');
+  d.add({ go: () => { try { localStorage.removeItem('btaCfg4'); } catch (e) {} location.reload(); } }, 'go').name('réglages par défaut');
   for (const folder of gui.folders) folder.close();
   return gui;
 }
 
 export function loadSavedCfg() {
   try {
-    const s = localStorage.getItem('btaCfg3');
+    const s = localStorage.getItem('btaCfg4');
     if (s) Object.assign(CFG, JSON.parse(s));
   } catch (e) { /* stockage indisponible */ }
 }

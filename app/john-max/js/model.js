@@ -64,6 +64,7 @@ function clothAttribute(geo, skeleton, look) {
   const pal = {
     shirt: look.shirt != null ? C(look.shirt) : null, pants: C(look.pants), boots: C(look.boots),
     belt: C(look.belt ?? 0x3a3c44), hands: look.hands != null ? C(look.hands) : null, ink: C(0x1c1416),
+    pocket: C(look.pants).multiplyScalar(0.62),
   };
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -79,9 +80,14 @@ function clothAttribute(geo, skeleton, look) {
     }
     let c = null;
     if (footW > 0.2 || t < 0.12) c = pal.boots;
-    else if (/^(thigh|calf)/.test(best) || (best === 'pelvis' && t < 0.57)) c = pal.pants;
+    else if (/^(thigh|calf)/.test(best) || (best === 'pelvis' && t < 0.57)) {
+      // cargo : poches latérales sur les cuisses (casse l'effet collant)
+      c = look.tank && /^thigh/.test(best) && t > 0.33 && t < 0.45 && Math.abs(v.x - cx) > H * 0.055 ? pal.pocket : pal.pants;
+    }
     else if (best === 'pelvis' || (/^spine_01/.test(best) && t < 0.585)) c = t > 0.55 ? pal.belt : pal.pants;
     else if (/^spine/.test(best) && pal.shirt) c = pal.shirt;
+    // débardeur : couvre aussi la poitrine (os des clavicules), les épaules et les bras restent nus
+    else if (look.tank && pal.shirt && /^clavicle/.test(best) && Math.abs(v.x - cx) < H * 0.062 && t < 0.815) c = pal.shirt;
     else if (handW > 0.35 && pal.hands) c = pal.hands;
     else if (look.tattoo && /^(upperarm_r|clavicle_r)/.test(best) && v.x < cx) {
       // motif d'encre procédural (irezumi stylisé) sur le bras droit

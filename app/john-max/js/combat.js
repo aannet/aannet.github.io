@@ -9,14 +9,16 @@ import { sfx } from './audio.js';
 export const FIST_COMBO = [
   { name: 'jab', clip: 'Punch_Jab', speed: 1.3, active: [0.16, 0.27], cancel: 0.27, end: 0.6, tip: 'fistL', r: 0.24, dmg: 8, heavy: false, lunge: 0.9 },
   { name: 'cross', clip: 'Punch_Cross', speed: 1.3, active: [0.22, 0.34], cancel: 0.36, end: 0.72, tip: 'fistR', r: 0.24, dmg: 10, heavy: false, lunge: 1.1 },
-  { name: 'hook', clip: 'Melee_Hook', rec: 'Melee_Hook_Rec', speed: 1.0, active: [0.17, 0.3], cancel: 0.47, tip: 'fistR', r: 0.3, dmg: 24, heavy: true, lunge: 0 },
+  { name: 'hook', clip: 'Melee_Hook', rec: 'Melee_Hook_Rec', speed: 1.0, active: [0.17, 0.3], cancel: 0.4, tip: 'fistR', r: 0.3, dmg: 24, heavy: true, lunge: 0 },
 ];
 // Lanceur vertical. Pas d'uppercut dans les packs gratuits : le crochet, plus rapide, en tient lieu.
-export const UPPERCUT = { name: 'upper', clip: 'Melee_Hook', rec: 'Melee_Hook_Rec', speed: 1.2, active: [0.15, 0.3], cancel: 0.47, tip: 'fistR', r: 0.32, dmg: 14, heavy: true, launcher: true, lunge: 0.3 };
+export const UPPERCUT = { name: 'upper', clip: 'Melee_Hook', rec: 'Melee_Hook_Rec', speed: 1.2, active: [0.15, 0.3], cancel: 0.4, tip: 'fistR', r: 0.32, dmg: 14, heavy: true, launcher: true, lunge: 0.3 };
 
 // Coup de pied (clip généré, kick.js) : plus de portée que les poings, coup lourd qui repousse sans envoyer trop loin.
 // Il casse l'armure du costaud et sert de finisseur après un jab ou un cross.
-export const KICK = { name: 'kick', clip: 'Kick', speed: 1.15, active: [0.14, 0.28], cancel: 0.34, end: 0.48, tip: 'footR', r: 0.34, dmg: 15, heavy: true, wk: 0.75, lunge: 0.7 };
+// Seul, il fait chanceler (et casse l'armure d'un ennemi qui prépare son coup) ; en finisseur après jab / cross, il renverse.
+export const KICK = { name: 'kick', clip: 'Kick', speed: 1.0, active: [0.14, 0.28], cancel: 0.34, end: 0.48, tip: 'footR', r: 0.34, dmg: 13, heavy: false, kick: true, breakArmor: true, stagger: 2.5, lunge: 0.6 };
+export const KICK_FIN = { ...KICK, name: 'kickFin', speed: 1.15, dmg: 15, heavy: true, breakArmor: false, wk: 0.75, lunge: 0.7 };
 
 // Coup aérien : le cross part de sa préparation puis reste tendu (hold) et actif jusqu'à la réception.
 export const AIR_STRIKE = { name: 'air', clip: 'Punch_Cross', from: 0.1, speed: 1.7, active: [0.18, 0.4], hold: 0.3, cancel: 9, tip: 'fistR', r: 0.36, dmg: 14, heavy: true, lunge: 0 };
@@ -36,16 +38,19 @@ export function resolveHit(game, A, enemy, point, k = 1) {
   const dir = Math.sign(enemy.x - hero.x) || hero.facing;
   if (A.charged) return resolveCharged(game, enemy, point, dir, hero.chargeK * k);
   hero.gainSpecial(A.heavy ? CFG.specialHeavy : CFG.specialHit);
-  enemy.hp -= A.dmg * CFG.damageMult;
+  // armure évaluée avant les dégâts : un boss qui encaisse sans broncher n'en prend qu'une part (sa fenêtre de punition compte)
+  const armored = enemy.resists(A, A.heavy);
+  const dmg = A.dmg * CFG.damageMult * (armored && enemy.T.boss ? CFG.bossArmorDmg : 1);
+  enemy.hp -= dmg;
+  award(game, dmg);
   const ko = enemy.hp <= 0;
   const heavy = A.heavy || ko;
 
   // ennemi en pleine attaque : un coup léger le blesse sans l'interrompre (il faut un coup lourd, une arme, une saisie)
-  if (!ko && enemy.resists(A, heavy)) {
+  if (!ko && armored) {
     time.hitstop(heavy ? CFG.hitstopHeavy * 0.6 : CFG.hitstopLight * 0.6);
     juice.shake(heavy ? CFG.shakeHeavy * 0.5 : CFG.shakeLight * 0.5);
     juice.flash(enemy.rig);
-    if (heavy) hero.gainSpecial(CFG.specialHeavy);
     juice.sparks(point, dir, 6 * CFG.particles, 0, [1, 0.35, 0.24]);
     if (A.weapon) sfx[A.sfx](); else sfx.punch(heavy);
     game.ui.combo();
@@ -62,24 +67,34 @@ export function resolveHit(game, A, enemy, point, k = 1) {
   if (A.weapon) sfx[A.sfx](); else sfx.punch(heavy);
   game.ui.combo();
 
+  // le costaud ne tombe pas sur un coup de pied (il chancelle) : crochet, charge, arme, projection ou smash
+  const down = heavy && !(enemy.T.armor && A.kick && !ko);
   if (A.launcher) {
     enemy.heavyHit({ x: dir * CFG.upperX, y: CFG.upperUp });
-  } else if (heavy) {
+  } else if (down) {
     const m = A.wk || 1;
     enemy.heavyHit({ x: dir * CFG.knockHeavy * m, y: CFG.knockUp * (A.weapon ? 1.2 : 1) * (ko ? 1.15 : 1) });
   } else {
-    enemy.lightHit(dir);
+    enemy.lightHit(dir, heavy ? 2.5 : A.stagger || 1);
   }
   if (ko) game.onKO(enemy);
+}
+
+// Score : dégâts × 10, multipliés par le combo en cours (+10 % par coup, plafonné à ×3)
+export function award(game, dmg) {
+  game.ui.addScore(Math.round(dmg * 10 * (1 + Math.min(game.ui.comboN, 20) * 0.1)));
 }
 
 // Charged Punch : dégâts et projection selon la charge (k de 0 à 1), énergie orange, onde de choc.
 function resolveCharged(game, enemy, point, dir, k) {
   const { juice, time } = game;
-  enemy.hp -= (CHARGED.dmg + 30 * k) * CFG.damageMult;
+  const armored = enemy.resists(CHARGED, true);
+  const dmg = (CHARGED.dmg + 30 * k) * CFG.damageMult * (armored && enemy.T.boss ? CFG.bossArmorDmg : 1);
+  enemy.hp -= dmg;
+  award(game, dmg);
   game.hero.gainSpecial(CFG.specialHeavy * (1 + k));
   const ko = enemy.hp <= 0;
-  if (!ko && enemy.resists(CHARGED, true)) { // boss : encaisse sans tomber
+  if (!ko && armored) { // boss : encaisse sans tomber
     time.hitstop(CFG.hitstopHeavy); juice.shake(CFG.shakeHeavy); juice.flash(enemy.rig); juice.energyBurst(point, 0.6 + k); sfx.charged(k); game.ui.combo();
     return;
   }
@@ -100,6 +115,7 @@ function resolveCharged(game, enemy, point, dir, k) {
 // Projection d'un ennemi saisi : dégâts immédiats, puis chute animée (renverse ceux qu'il percute)
 export function resolveThrow(game, enemy, dir) {
   enemy.hp -= CFG.throwDmg * CFG.damageMult;
+  award(game, CFG.throwDmg * CFG.damageMult);
   game.hero.gainSpecial(CFG.specialHeavy);
   enemy.bowled.clear();
   enemy.knock(dir * CFG.throwV, CFG.throwUp);
@@ -121,6 +137,7 @@ export function resolveJuggle(game, A, enemy, point) {
   enemy.t = 0; // relance le délai de relevé / respawn tant qu'on le garde en l'air
   if (!enemy.ko) {
     enemy.hp -= A.dmg * CFG.damageMult * 0.6;
+    award(game, A.dmg * CFG.damageMult * 0.6 * 1.5); // bonus aérien
     if (enemy.hp <= 0) game.onKO(enemy);
   }
   time.hitstop((A.heavy ? CFG.hitstopHeavy : CFG.hitstopLight) * 0.8);
