@@ -13,7 +13,7 @@ const THROW_RELEASE = 0.36; // instant du clip OverhandThrow où la main lâche
 // Pantalon plus clair que le trottoir et liseré orange plus large : John reste lisible sur le décor sombre.
 const LOOK = {
   body: 'male', hair: ['buzzed', 'beard'], saltPepper: true, spikes: { count: 60, len: 0.075 },
-  shirt: 0x26272e, pants: 0x3a3d47, boots: 0x2a2c33, hands: 0x121212, tattoo: true, tank: true, rim: 0xff8a3c, rimK: 1, rimPow: 2.6,
+  shirt: 0x121216, pants: 0x48536a, boots: 0x22242a, hands: 0x121212, tattoo: true, tank: true, rim: 0xff8a3c, rimK: 1, rimPow: 2.6,
 };
 
 export class Hero extends Character {
@@ -60,7 +60,7 @@ export class Hero extends Character {
   gainSpecial(n) {
     if (this.special >= 100) return;
     this.special = Math.min(100, this.special + n);
-    if (this.special >= 100) { this.game.ui.tip('smash', 'JAUGE PLEINE · UP = SMASH (INVINCIBLE)', 'btn-upper'); this.game.ui.message('SPÉCIAL PRÊT', 0.9); sfx.ready(); this.game.input.rumble(80, 0.4); }
+    if (this.special >= 100) { this.game.ui.tip('smash', 'GAUGE FULL · UP = SMASH (INVINCIBLE)', 'btn-upper'); this.game.ui.message('SPECIAL READY', 0.9); sfx.ready(); this.game.input.rumble(80, 0.4); }
   }
 
   // UP : smash si la jauge est pleine, sinon refus (signal visuel + sonore)

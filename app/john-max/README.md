@@ -1,144 +1,121 @@
-# John Max — Jalon 0 « ça tape »
+# John Max
 
-*NO PAST. NO LIMIT.* Beat'em up 2.5D jouable sur mobile dans le navigateur, direction artistique inspirée de *Replaced* (pixel art, nuit pluvieuse, néons). Fiche du héros : [`docs/john-max.md`](docs/john-max.md). Three.js + Rapier, modules ES natifs, pas de build.
+*NO PAST. NO LIMIT.* A 2.5D beat'em up playable in a mobile browser. Art direction inspired by *Replaced* (pixel art, rainy night, neon). Hero sheet: [`docs/john-max.md`](docs/john-max.md). Three.js + Rapier, native ES modules, no build step.
 
-## Lancer
+## Running
 
-- Démarrage par le bouton JOUER (ou Entrée). Plein écran au premier toucher. Pour un plein écran direct dès l'ouverture, menu du navigateur → « Ajouter à l'écran d'accueil » (manifeste `display: fullscreen`, paysage).
+- Start with the PLAY button (or Enter). Fullscreen on first tap. For instant fullscreen, browser menu → "Add to Home screen" (manifest `display: fullscreen`, landscape).
+- Online: push the folder to `aannet.github.io/app/<name>/` and open the URL on the phone.
+- Locally: `npx serve .` (or `python3 -m http.server`), then open `http://localhost:3000`. `file://` does not work (ES modules).
+- `?stage=2` opens the metro stage directly.
 
-- En ligne : pousser le dossier dans `aannet.github.io/app/<nom>/`, ouvrir l'URL sur le téléphone.
-- En local : `npx serve .` (ou `python3 -m http.server`) puis ouvrir `http://localhost:3000`. Le `file://` ne marche pas (modules ES).
+## Controls
 
-## Stage 1 (Jalon 3)
+The HELP button on the title screen lists everything.
 
-Une rue de 72 m en 4 zones. La caméra se verrouille sur chaque zone tant que ses vagues ne sont pas vaincues ; « GO » ouvre la suivante (pas de retour hors champ). Vagues décrites dans `js/stage.js` (`ZONES`), entrées alternées droite / gauche.
+- **Touch:** fixed D-pad bottom left (a touch anywhere on the left half is read relative to its center), PUNCH (hold: Charged Punch), KICK, JUMP, DODGE (invincible roll), UP (smash, full gauge), ❚❚ pause.
+- **Gamepad:** left stick or D-pad, X punch (hold: charge), LB / RT kick, A jump, B / RB roll, Y smash, Start pause, Select settings.
+- **Keyboard:** arrows or WASD / ZQSD, J punch (hold: charge), H / B kick, Space jump, L / Shift roll, K smash, P / Esc pause, G settings.
 
-- Voyou : coup de poing télégraphié (il rougit).
-- Fonceur : s'aligne, rougit, charge en ligne et renverse John. Esquive par roulade ou saut ; après la charge il est sonné ~0,9 s.
-- Costaud : plus grand, barre de fer à la main, insensible aux coups légers, impossible à saisir, son coup renverse. Coup lourd, arme, charge ou smash.
-- Lanceuse : garde ses distances, change de couloir, lance des bouteilles visées là où est John.
-- Boss ONI (520 PV, barre dédiée) : combo de 3 coups, charge, saut avec onde de choc au sol (sauter au passage de l'anneau). Il encaisse tout sans broncher sauf quand il est sonné (après chacune de ses attaques, 5 coups max) ; saisissable seulement sonné ; le smash le met à terre. À mi-vie il s'énerve (plus rapide, plus de sauts) et appelle deux voyous.
-- Jetons d'attaque : 1 au corps à corps, 2 à partir de 3 ennemis.
-- Nourriture : une caisse par zone cache un bol de ramen (+30 PV).
-- Boss KO : ralenti, ses sbires tombent avec lui, écran STAGE CLEAR (KO, temps, continues) et REJOUER.
+## Combat
 
-## Coup de pied
+- **Combo:** jab, cross, hook (the hook knocks down). KICK after a jab or cross is a finisher that knocks down; a standalone kick staggers and breaks through an attacking enemy's armor. With the bat: 2 heavy swings.
+- **Telegraphs:** every enemy glows red (with a beep) before striking, for a minimum time per type (thug ~0.38 s, knife 0.28 s, brute 0.45 s, bosses 0.28-0.32 s). Light hits do not interrupt an enemy mid-attack, but a whiffed attack (recovery) can be punished with a jab.
+- **Charged Punch:** hold PUNCH (0.35 s), John freezes shoulder back while orange energy builds, the cross fires on release. Damage, knockback and a ranged shockwave scale with the charge; slow-mo at full charge.
+- **Smash:** full special gauge → UP. Invincible windup, 40 damage, cyan/violet lightning on impact, breaks every breakable within 3 m and launches nearby enemies; it even floors bosses. The gauge fills twice as slowly as before: one smash every couple of waves.
+- **Grab:** push toward a stunned (or idle) enemy, including right after a hit. PUNCH throws forward, UP throws behind; a thrown enemy bowls over others.
+- **Air:** reduced air control, one air strike per jump (knocks down, catches airborne enemies — juggle).
+- **Roll:** stick direction, invincible for 75 % of its duration, cancels the end of an attack or a charge.
+- **Knockdown:** three hits taken within 4 s (or a heavy hit) floors John; he drops his weapon and gets up with 1 s of invincibility.
+- **Weapons:** walk over them: bat (heavy), iron pipe (fast), road sign (wide, slow). They break with use and respawn later. **Trash can:** PUNCH next to one lifts it, PUNCH throws it forward, UP behind.
+- Input buffer runs in game time: presses during hitstop or slow-mo are not lost.
 
-Aucun pack gratuit n'en a : `js/kick.js` génère le clip au chargement. Il pose le squelette en garde puis oriente cuisse, mollet, pied et buste vers des directions voulues (chambrage, extension, tenue, repli) ; les autres os restent sur la garde. Bouton KICK, H/B au clavier, LB/RT à la manette. Finisseur possible après jab ou cross.
+## Enemies
 
-## Effets d'impact
+Data-driven in `js/enemy.js` (`TYPES`), each role with its own rim color; an intro card shows the first time a type appears.
 
-Atlas `assets/fx/fx.webp` (130 Ko) découpé dans la planche « attaque normale » fournie (`tools/fx/sheet.jpg`, script `tools/fx/make_atlas.py`). Fond rendu transparent, sprites en pools (`juice.js`, `FxPool`) qui grossissent et s'effacent.
+- **Thug:** telegraphed punch.
+- **Rusher** (yellow): lines up, glows, charges and knocks John down. Roll or jump; stunned ~0.9 s afterwards.
+- **Brute:** bigger, iron pipe, immune to light hits, cannot be grabbed, his swing knocks down. Use the hook, a weapon, a charge or the smash (a kick only staggers him).
+- **Thrower** (green): keeps her distance, changes lanes, throws bottles at where John is.
+- **Knife punk** (magenta, metro): fast, two slashes chained half the time, does not knock down.
+- **Bosses ONI and KAGE:** 3-hit combo, charge, jump with a ground shockwave (jump over the ring). While shrugging off hits they only take 30 % damage: strike when they are stunned (after each of their attacks, 5 hits max). Grabbable only when stunned. At half health they enrage and call in two adds. KAGE (metro) is faster and tougher than ONI.
+- Attack tokens: 1 in melee, 2 from 3 enemies on.
 
-- Coup léger (jab, cross) : éclair en X bleu, gerbe et halo bleus, pixels qui se dissipent, traînée du poing.
-- Coup lourd (crochet, Charged Punch, projections) : étoile et flamme orange, fumée ; charge pleine = brûlure au sol. Pendant la charge, le poing s'entoure d'anneaux de feu.
-- Arme : arc en croissant cyan pendant le coup, étoile à 4 branches à l'impact, dissipation « circuit » ; reflet au ramassage.
-- Roulade et charge du fonceur : traînée de vitesse. Ennemi KO qui disparaît : dissipation numérique.
-- Le smash garde son éclair cyan-violet plein écran.
+## Game loop
 
-## Décor vivant
+- **Score:** damage × 10 × combo multiplier (+10 % per hit, ×3 max); KO 300, flashy KO (airborne, thrown, bowled) 600, boss 5000, bowling and trash-can hits give style bonuses. End of stage: time, HP and remaining-lives bonuses, ×0.5 per GAME OVER; S/A/B/C grade (thresholds in `stages.js`), per-stage and arcade records on the title screen.
+- **Lives:** 3 per stage. At 0: GAME OVER, score reset, the zone restarts.
+- **Arcade run:** STAGE CLEAR → STAGE 2 carries score, lives and HP over.
+- **Food:** one crate per zone hides a ramen bowl (+30 HP).
+- **Tips:** five contextual tips the first time (combo, red = about to strike, smash, charge, grab), with the relevant button pulsing.
 
-- Répétition cassée : 3 variantes de façade (rue) et de mur (métro), d'usure croissante (fissures, rouille, suie, crépi qui pèle, carreaux tombés), tournent par tranche de 30 m ; une lumière d'accent change de teinte à chaque zone (`moods` dans `stages.js`).
-- Mobilier unique par zone (`js/dressing.js`), fusionné en 1 mesh toon à couleurs par sommet + 1 mesh d'écrans + 1 mesh de halos : rue (distributeurs éclairés, stand de ramen avec rideau, lanternes et vapeur, sacs-poubelle, climatiseurs, scooters couchés, barrières de chantier qui clignotent, écrans de pub qui défilent, câbles tendus), métro (bancs dont un cassé, tourniquets, distributeurs morts qui grésillent, flaques qui reflètent les néons, tableaux des départs LED, câbles arrachés qui crachent des étincelles).
-- Vie de fond : drone à feux clignotants, chat (rue) ou rats (métro) qui traversent, gyrophare rouge/bleu sur la façade, éclaboussures de pluie, poussière en suspension.
+## Stages
 
-## Boucle de jeu (revue game design + gameplay)
+Each stage is data in `js/stages.js` (theme, zones, waves, pool, props, glass, weapons, music, grades, zone moods). 4 zones of 18 m: the camera locks on a zone until its waves are beaten, then GO opens the next one.
 
-- Score : dégâts × 10 × multiplicateur de combo (+10 % par coup, ×3 max) ; KO 300, KO spectaculaire (en l'air, projeté, bowling) 600, boss 5000. Fin de stage : bonus temps, PV et vies restantes, ×0,5 par GAME OVER ; note S/A/B/C (seuils dans `stages.js`), record par stage et record arcade sur l'accueil.
-- 3 vies par stage. À 0 : GAME OVER, score remis à zéro, la zone recommence.
-- Partie arcade : STAGE CLEAR → STAGE 2 garde score, vies et PV.
-- Combat : télégraphie minimale par type (couteau 0,28 s, costaud 0,45 s, boss 0,28-0,32 s, pose figée + rougeoiement), armure seulement jusqu'à la fin du coup ennemi, boss qui encaisse = 30 % des dégâts (sa fenêtre de punition compte), kick seul = chancellement (passe l'armure), kick finisseur = chute, le costaud ne tombe pas au pied, boucle de coups légers cassée, saisie possible en fin de coup, jauge spéciale deux fois plus lente.
-- Lisibilité : conseils contextuels (une fois chacun), carte de présentation de chaque ennemi à sa 1re apparition, liseré par rôle (fonceur jaune, couteau magenta, lanceuse verte), bouteille en main, débardeur qui couvre la poitrine et poches cargo, HUD allégé (score à la place de LVL, réglages dans pause › options), SAUT agrandi à la place d'UP.
+- **Stage 1 — Neo-Tokyo street:** night, rain, neon. Boss ONI.
+- **Stage 2 — abandoned Kyū-Shinjuku metro:** grimy tiled walls (line stripe, 旧新宿 signs, torn posters, tags), 3D pillars, failing fluorescent tubes, red emergency lights, sunken track, dripping ceiling. A ghost train rushes past at each GO. Boss KAGE. Music transposed to E minor at 112 BPM.
 
-## Stage 2 : métro Kyū-Shinjuku désaffecté
+## Living decor
 
-`?stage=2` dans l'URL (ou bouton STAGE 2 sur l'accueil une fois le stage 1 terminé ; STAGE CLEAR propose la suite). Données de chaque stage dans `js/stages.js` (thème, zones, vagues, pool, props, vitrines, armes, musique).
+- **No repetition:** 3 facade (street) / wall (metro) variants with increasing wear (cracks, rust, soot, peeling plaster, fallen tiles) rotate every 30 m; a front accent light changes hue each zone.
+- **Unique props per zone** (`js/dressing.js`): street — glowing vending machines, ramen stall with curtain, lanterns and steam, trash bags, AC units, blinking roadwork barriers, scrolling ad screens, overhead cables; metro — benches (one broken), turnstiles, dead flickering vending machines, puddles reflecting the neon, LED departure boards, torn cables spitting sparks.
+- **Background life:** a drone with blinking lights, a cat (street) or rats (metro) crossing, red/blue police lights sweeping the facade, rain splashes, floating dust.
 
-- Décor `js/metro.js` : mur carrelé crasseux peint en canvas (bande de ligne, panneaux 旧新宿, affiches déchirées, tags), piliers en relief fusionnés, néons fluorescents dont deux clignotent et deux sont morts, flaques de lumière verte, lampes de secours rouges, voie en contrebas, gouttes du plafond (shader de pluie réglé).
-- À chaque GO, une rame fantôme traverse la voie (grondement, crissement, secousse).
-- Punk au couteau : rapide, deux entailles enchaînées une fois sur deux, ne renverse pas.
-- Boss KAGE : plus rapide et moins robuste qu'ONI, charge plus longue, appelle deux couteaux à mi-vie.
-- Musique transposée (mi mineur) et ralentie (112 BPM).
+## Kick
 
-## Contrôles
+No free pack has one: `js/kick.js` generates the clip at load time from the guard pose — the whole body works (pelvis shifts back and down, torso leans back across 3 vertebrae with the neck compensating, arms counterbalance, and the support leg bends with its foot kept planted by two-bone IK).
 
-- Toutes les commandes sont listées dans le bouton AIDE de l'accueil.
-- Tactile : stick virtuel n'importe où sur la moitié gauche, bouton PAF à droite, SAUT (vert).
-- Tactile : croix directionnelle fixe en bas à gauche (un appui n'importe où sur la moitié gauche se lit par rapport à son centre), bouton UP pour le smash (jauge pleine), ESQ pour la roulade, ❚❚ en haut à droite pour la pause. PAF maintenu : Charged Punch.
-- Manette Bluetooth : reconnue au premier bouton. Stick gauche ou croix, X frapper (maintenu : Charged Punch), Y smash, A saut, B ou RB roulade, Start pause, Select réglages.
-- Clavier : flèches ou ZQSD/WASD, J frapper (maintenu : Charged Punch), K smash, Espace saut, L ou Maj roulade, P ou Échap pause, G réglages.
-- Combo : jab, cross, crochet (le 3e coup projette l'ennemi). Avec la batte : 2 swings lourds.
-- Charged Punch : PAF maintenu. John se fige épaule en arrière, l'énergie orange monte au poing (halo, étincelles aspirées, zoom), puis le cross part au relâchement. Dégâts, projection et onde de choc à distance selon la charge ; ralenti à pleine charge.
-- Saut : contrôle réduit en l'air, un coup aérien par saut (fait tomber, rattrape les ennemis en l'air).
-- Saisie : pousser le stick 0,3 s contre un ennemi sonné ou immobile (pas juste après un PAF) ; John le tient au col et peut avancer avec lui. Frapper le lance devant, UP (ou frapper + stick arrière) le lance derrière, par-dessus l'épaule (`OverhandThrow`). Il se libère après 2,5 s ; un coup reçu, un saut ou une roulade le relâchent.
-- Décor : un coup fort, la batte ou un ennemi projeté casse les caisses (deux coups légers aussi) ; les poubelles valsent ; un ennemi projeté traverse les vitrines des abribus, qui bloquent le passage tant qu'elles sont intactes. Tout réapparaît après 18 s, quand John est loin.
-- Roulade : direction du stick, invincible sur 75 % de la durée, annule la fin d'un coup ou la charge.
-- Jauge spéciale : se remplit à chaque coup donné (plus avec les coups forts, lancers, Charged Punch) et reçu. Pleine, elle débloque le smash sur UP ; avant, UP est éteint.
-- Smash : uppercut (crochet en lanceur) avec flash plein écran, ralenti, vibration du téléphone ou de la manette, onde de choc ; casse tout le décor cassable dans un rayon de 3 m et projette loin les ennemis proches (6 à 7 m, plus fort au contact).
-- Smash : invincible 0,6 s pendant l'élan, 40 dégâts ; il doit battre le Charged Punch. L'éclair (cyan/violet, distinct de l'orange du Charged Punch) part au contact du poing.
-- Ennemi tué : animation de mort `Death01` (recule, tombe à la renverse, reste étendu bras en croix), clignote puis disparaît. Un ennemi simplement mis au sol garde `Hit_Knockback` puis se relève.
-- Pause › OPTIONS : son, vibrations, qualité (360/540/720 lignes), compteur FPS ; gardés dans le navigateur.
-- Attaque ennemie télégraphiée : l'ennemi rougit pendant la préparation (bip d'annonce). Pendant son attaque, jab et cross le blessent sans l'interrompre ; il faut un coup lourd, une arme, une saisie, ou esquiver.
-- John peut tomber : trois coups encaissés en 4 s, ou plus de vie. Il lâche son arme, se relève invincible 1 s. À 0 PV : écran K.O. et CONTINUER.
-- Charged Punch : ne se déclenche plus qu'aux fenêtres d'annulation d'un coup ; appui 0,35 s ; onde de choc 1,8 m.
-- Le buffer d'input compte en temps de jeu : un appui pendant le hitstop ou le ralenti n'est plus perdu.
-- Armes : marcher dessus pour les prendre. Batte (au fond à gauche, lourde), barre de fer (près du départ, rapide, 10 coups), panneau de signalisation (à droite, lent, très large, projette fort, 5 coups). Elles cassent à l'usure ; une du même type retombe 6 s plus tard.
-- Poubelle : frapper à côté d'une poubelle (sans ennemi tout près) la soulève ; frapper la lance devant, UP derrière. En vol, elle renverse les ennemis et casse caisses et vitrines, puis redevient un objet du décor.
+## Impact effects
 
-## Panneau de réglages (⚙)
+Atlas `assets/fx/fx.webp` (130 KB) cut from the provided "normal attack" sheet (`tools/fx/sheet.jpg`, script `tools/fx/make_atlas.py`), sprites in pools (`juice.js`, `FxPool`). Light hits: blue electric X, sparks, glow, dissolving pixels, fist trail. Heavy hits: orange star and flame, smoke; full charge scorches the ground; fire rings around the fist while charging. Weapons: cyan crescent arc, 4-point star, "circuit" dissolve. Roll and rusher charge: speed streak. Defeated enemies dissolve digitally. Size and duration adjustable in settings.
 
-Tout le game feel est réglable en direct : vitesse des animations, hitstop, shake, punch caméra, impulsions, frottement au sol, buffer d'input, slow-mo du dernier KO, durabilité de la batte. « Garder ces réglages » les stocke dans le navigateur, « Copier » les met en JSON dans le presse-papiers (à recoller dans `js/config.js` pour en faire les valeurs par défaut).
+## Music
+
+`js/music.js`: original WebAudio soundtrack in the spirit of 16-bit beat'em ups (Streets of Rage), dark and deep: 4-on-the-floor drums, sub bass, 4-voice low pads (slow LFO filter, reverb), soft echoing arpeggio, FM lead. Boss section switches to a phrygian progression with a constant lead. No audio files.
+
+## Settings
+
+Pause › OPTIONS: sound, music, vibration, quality (360/540/720 lines), FPS counter. ADVANCED SETTINGS (or G / Select) opens the live game-feel panel (animation speed, hitstop, shake, knockback, buffer, effects…); "save settings" keeps them in the browser, "copy" exports JSON to paste into `js/config.js`.
 
 ## Architecture
 
-| Module | Rôle |
+| Module | Role |
 |---|---|
-| `config.js` | Tous les paramètres de game feel, groupes de collision |
-| `time.js` | Boucle à pas fixe 60 Hz, `timeScale` global (hitstop = 0, slow-mo) |
-| `input.js` | Couche d'actions : tactile, manette, clavier |
-| `assets.js` | Chargement des GLB (meshopt) et des clips |
-| `model.js` | Personnage riggé Quaternius : toon, contour skinné, liseré, habillage par sommet selon l'os dominant, AnimationMixer |
-| `toon.js` | Dégradé toon et contour des objets statiques |
-| `character.js` | Base héros/ennemis : modèle, clips, capsule cinématique, hauteur en l'air |
-| `hero.js` / `enemy.js` | Combo + buffer ; types d'ennemis (voyou, fonceur, costaud, lanceuse, boss) en table, IA à jetons, télégraphie, bouteilles et onde de choc (`Hazards`) |
-| `stage.js` | Zones, vagues, verrouillage caméra, GO, pool d'ennemis, boss, nourriture, fin de stage |
-| `combat.js` | Coups calés sur les clips (fenêtres en secondes de clip), résolution des coups, juggle |
-| `juice.js` / `audio.js` | Shake, punch, flash, étincelles, étoiles d'impact, sons synthétisés |
-| `level.js` | Rue jouable : physique statique, décor poussable, éclairage |
-| `decor.js` | Habillage Neo-Tokyo : façade peinte, néons en atlas, halos et reflets fusionnés, pluie GPU, vapeur |
-| `blobs.js` | Ombres « blob » instanciées (remplace la shadow map) |
-| `breakables.js` | Décor qui casse : caisses en planches physiques, poubelles qui valsent, vitrines d'abribus qui éclatent, respawn hors champ |
-| `weapons.js` | Armes ramassables (batte, barre de fer, panneau : forme, combo, durabilité), poubelle à soulever et lancer |
+| `config.js` | All game-feel parameters, collision groups |
+| `time.js` | Fixed 60 Hz step, global `timeScale` (hitstop = 0, slow-mo) |
+| `input.js` | Action layer: touch, gamepad, keyboard |
+| `assets.js` / `kick.js` | GLB loading (meshopt), clips, generated kick |
+| `model.js` | Quaternius rigged character: toon, skinned outline, rim, per-vertex outfit by dominant bone, AnimationMixer |
+| `character.js` | Hero/enemy base: model, clips, kinematic capsule |
+| `hero.js` / `enemy.js` | Combo + buffer; enemy types, token AI, telegraphs, bosses, bottles and shockwave (`Hazards`) |
+| `combat.js` | Moves timed on clips, hit resolution, armor, score |
+| `stage.js` / `stages.js` | Zones, waves, camera lock, GO, enemy pool, bosses, food, stage end; per-stage data |
+| `level.js` / `decor.js` / `metro.js` / `dressing.js` | Playable street, physics, decor themes, unique props and background life |
+| `juice.js` / `audio.js` / `music.js` | Shake, flash, impact effects; synthesized SFX; generated music |
+| `breakables.js` / `weapons.js` | Crates, cans, glass panels; pickup weapons, throwable trash can |
+| `ui.js` / `blobs.js` | DOM HUD, tips, cards, debug panel; instanced blob shadows |
 
-## Choix d'optimisation (feintes assumées)
+## Optimization choices (deliberate tricks)
 
-- Rue infinie à coût fixe : le décor fait 30 m ; deux copies (mêmes géométries et matériaux) se relaient autour de la caméra. Le stage de 72 m ne coûte pas un draw call de plus qu'une rue de 60 m.
-- Matériaux transparents double face en une passe (`forceSinglePass`) : sinon three reconstruit leur clé de programme à chaque frame.
-- Portrait du HUD rendu au chargement dans un coin du canvas principal (mêmes shaders, aucune compilation en plus), puis copié.
-- Props : on ne lit Rapier que pour les corps éveillés ; géométries partagées (plus de fuite au respawn) ; CCD réservé à la poubelle lancée.
-- Persos : culling sur une sphère fixe ; ennemis inactifs retirés de la scène ; enfants statiques du décor à matrices figées.
-- HUD : barres en `scaleX` (compositeur), pulsations en opacité, zones de lueur (drop-shadow) limitées aux boutons, écran titre en `display:none` après le fondu.
-- Pool d'ennemis fixe (7 modèles chargés au démarrage, 4 à l'écran au maximum) : aucun modèle créé pendant la partie ; les inactifs sont masqués et ne sont pas mis à jour.
+- Endless street at fixed cost: the decor is 30 m; two copies (same geometry and materials) leapfrog around the camera.
+- Unique props merged into 1 vertex-colored toon mesh + 1 screen mesh + 1 additive glow mesh.
+- Fixed enemy pool loaded at startup (≤4 on screen), inactive ones removed from the scene; characters culled on a fixed sphere.
+- Rendered at 540 lines with MSAA, upscaled (2-3× fewer pixels than native); `pixelated` look at ≤360 lines.
+- No shadow map (instanced blob shadows), no post-process (neon, glows, reflections are merged additive quads), rain fully in the vertex shader, facades painted in canvas textures.
+- Double-sided transparent materials in a single pass (`forceSinglePass`), HUD portrait rendered once at load in a corner of the main canvas.
+- Rapier only read for awake bodies, shared geometries, CCD only on the thrown trash can.
+- HUD bars use `scaleX`, pulses use opacity, glow filters limited to the buttons, title screen set to `display:none` after fading.
 
-- Rendu à 540 lignes avec MSAA, agrandi en douceur : 2 à 3× moins de pixels qu'en natif. À 360 lignes ou moins, agrandissement `pixelated` pour un look pixel art (⚙ > Rendu).
-- Vignettage qui vacille en CSS, par-dessus le canvas : aucun coût de rendu 3D.
-- Pas de shadow map : ombres blob en 1 draw call.
-- Pas de post-process : néons, halos, reflets de flaques et cônes de lumière sont des quads additifs fusionnés.
-- Rim light par patch du shader toon (un seul programme GPU) plutôt que des lumières en plus.
-- Pluie entièrement dans le vertex shader. Façade et détails peints dans une texture canvas.
+## Characters and animations
 
-Coup fort : chute animée (`Hit_Knockback` + trajectoire balistique, puis `LayToIdle` qui s'enchaîne sans saut). Un ennemi projeté renverse ceux qu'il percute (« bowling », désactivable). Rapier ne sert plus qu'au décor physique (caisses, poubelles, batte).
-
-## Personnages et animations
-
-Modèles et clips Quaternius (CC0), squelette commun de 65 os au nommage Unreal. Pour ajouter des clips :
+Quaternius models and clips (CC0), shared 65-bone skeleton with Unreal naming. To add clips:
 
 ```
 npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer sharp fbx2gltf
 npx FBX2glTF --binary --input "Animation Library[Standard]/Unreal Engine/AL_Standard.fbx" --output ual1_ue
-node tools/convert-assets.mjs <dossier UBC> ual1_ue.glb <UAL2_Standard.glb> assets/chars
+node tools/convert-assets.mjs <UBC folder> ual1_ue.glb <UAL2_Standard.glb> assets/chars
 ```
 
-Pour la Library 1, il faut le FBX « Unreal Engine » : le GLB Godot utilise un rig Rigify incompatible. Le script reporte l'échelle ×100 et la rotation du nœud `Rig` du FBX sur l'os `root`. Les listes `KEEP1` / `KEEP` du script choisissent les clips.
-
-Absents des packs gratuits : coup de pied et uppercut (le bouton UP réutilise le crochet en lanceur).
+Library 1 needs the "Unreal Engine" FBX (the Godot GLB uses an incompatible Rigify rig). The script bakes the FBX `Rig` node's ×100 scale and rotation onto the `root` bone. The `KEEP1` / `KEEP` lists pick the clips.

@@ -33,14 +33,14 @@ window.addEventListener('pointerdown', goFullscreen);
 
 async function boot() {
   loadSavedCfg();
-  progress(0.25, 'Physique…');
+  progress(0.25, 'Physics…');
   const { default: R } = await import('@dimforge/rapier3d-compat');
   await R.init();
-  progress(0.45, 'Panneau de debug…');
+  progress(0.45, 'Debug panel…');
   const { default: GUI } = await import('lil-gui');
-  progress(0.5, 'Personnages…');
-  const lib = await loadLibrary((k) => progress(0.5 + 0.4 * k, 'Personnages…'));
-  progress(0.92, 'Rue…');
+  progress(0.5, 'Characters…');
+  const lib = await loadLibrary((k) => progress(0.5 + 0.4 * k, 'Characters…'));
+  progress(0.92, 'Street…');
 
   // Rendu en résolution réduite (CFG.renderLines) puis agrandi : 2 à 4 fois moins de pixels qu'en natif.
   // MSAA actif ; à 360 lignes ou moins, agrandissement « pixelated » pour un look pixel art assumé.
@@ -128,8 +128,8 @@ async function boot() {
     game.ui.lives(h.lives);
     zoneReset = h.lives <= 0;
     pauseTitle.textContent = zoneReset ? 'GAME OVER' : 'K.O.';
-    pauseSub.textContent = zoneReset ? 'SCORE REMIS À ZÉRO · LA ZONE RECOMMENCE' : `VIES RESTANTES : ${h.lives}`;
-    resumeBtn.textContent = zoneReset ? 'RECOMMENCER LA ZONE' : 'CONTINUER';
+    pauseSub.textContent = zoneReset ? 'SCORE RESET · THE ZONE RESTARTS' : `LIVES LEFT: ${h.lives}`;
+    resumeBtn.textContent = zoneReset ? 'RESTART ZONE' : 'CONTINUE';
     game.paused = true;
     music.pause(true);
     pauseEl.classList.add('on');
@@ -149,10 +149,10 @@ async function boot() {
     const best = record('jmBest' + stage, final);
     const arcade = run && last ? record('jmBestArcade', final) : 0;
     pauseTitle.textContent = 'STAGE CLEAR';
-    pauseSub.textContent = `SCORE ${final}${best === final ? ' · RECORD !' : ''} · KO ${kos} · ${m}:${sec}${arcade === final && run ? ' · RECORD ARCADE !' : ''}${last ? ' · À SUIVRE…' : ''}`;
+    pauseSub.textContent = `SCORE ${final}${best === final ? ' · NEW RECORD!' : ''} · KO ${kos} · ${m}:${sec}${arcade === final && run ? ' · ARCADE RECORD!' : ''}${last ? ' · TO BE CONTINUED…' : ''}`;
     rankEl.textContent = grade;
     rankEl.className = 'on r' + grade;
-    resumeBtn.textContent = last ? 'REJOUER' : 'STAGE ' + (stage + 1);
+    resumeBtn.textContent = last ? 'PLAY AGAIN' : 'STAGE ' + (stage + 1);
     nextStage = last ? 1 : stage + 1;
     try { if (!last) sessionStorage.setItem('jmRun', JSON.stringify({ score: final, lives: Math.max(1, h.lives), hp: Math.max(30, h.hp) })); } catch (e) { /* idem */ }
     game.paused = true;
@@ -176,7 +176,7 @@ async function boot() {
       game.ui.message('CONTINUE', 1);
       pauseTitle.textContent = 'PAUSE';
       pauseSub.textContent = '';
-      resumeBtn.textContent = 'REPRENDRE';
+      resumeBtn.textContent = 'RESUME';
     }
     setPause(false);
   });
@@ -347,7 +347,7 @@ async function boot() {
   for (let i = 0; i < 20; i++) game.hero.step(1 / 60);
   snapshotPortrait();
   renderer.render(scene, camera); // compile les shaders pendant l'écran titre
-  progress(1, 'Prêt');
+  progress(1, 'Ready');
   const loader = document.getElementById('loader');
   loader.classList.add('ready');
   const start = () => {
@@ -406,7 +406,7 @@ async function boot() {
 boot().catch((e) => {
   console.error(e);
   const msg = String(e && e.message || e).slice(0, 120);
-  loadTxt.textContent = `Chargement impossible (${msg}). Touche pour réessayer.`;
+  loadTxt.textContent = `Loading failed (${msg}). Tap to retry.`;
   loadTxt.classList.add('err');
   document.getElementById('loader').addEventListener('pointerdown', () => location.reload(), { once: true });
 });

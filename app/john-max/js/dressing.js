@@ -108,11 +108,6 @@ export class Dressing {
       for (const dx of [-0.6, 0.6]) solid.push(cyl(0.12, 0.38, x + dx * 2.2, 0.19, 1.7, 0xe06a1a));
     }
     this.hazards([16, 50].flatMap((x) => [[x - 0.8, 0.6, 1.66], [x + 0.8, 0.6, 1.66]]));
-    // scooters couchés
-    for (const x of [31, -4.8]) {
-      solid.push(box(1.4, 0.35, 0.4, x, 0.35, 1.48, 0x9a2a3a, 0.08), box(0.5, 0.5, 0.36, x + 0.55, 0.5, 1.48, 0x9a2a3a, -0.3));
-      solid.push(cyl(0.24, 0.12, x - 0.55, 0.24, 1.48, 0x0c0c10, Math.PI / 2), cyl(0.24, 0.12, x + 0.6, 0.24, 1.48, 0x0c0c10, Math.PI / 2));
-    }
     // écrans publicitaires qui défilent
     const ad = scroller('NEO COLA ★ 夜の街 ★ NO PAST NO LIMIT ★ ネオ東京 ★ ', '#ff4fa0', '#12061a', 'bold 34px "Russo One", sans-serif');
     for (const x of [1.9, 37.6]) { this.board(ad, 1.5, 0.75, x, 1.4, -1.97, 0.06); glow.push(quad(2.6, 1.6, x, 1.4, -1.95, '#ff4fa0', 0.3)); }

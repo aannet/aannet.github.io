@@ -64,7 +64,7 @@ function clothAttribute(geo, skeleton, look) {
   const pal = {
     shirt: look.shirt != null ? C(look.shirt) : null, pants: C(look.pants), boots: C(look.boots),
     belt: C(look.belt ?? 0x3a3c44), hands: look.hands != null ? C(look.hands) : null, ink: C(0x1c1416),
-    pocket: C(look.pants).multiplyScalar(0.62),
+    pocket: C(look.pants).multiplyScalar(1.6), flap: C(look.pants).multiplyScalar(0.45), red: C(0x6a1414),
   };
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -82,21 +82,25 @@ function clothAttribute(geo, skeleton, look) {
     if (footW > 0.2 || t < 0.12) c = pal.boots;
     else if (/^(thigh|calf)/.test(best) || (best === 'pelvis' && t < 0.57)) {
       // cargo : poches latérales sur les cuisses (casse l'effet collant)
-      c = look.tank && /^thigh/.test(best) && t > 0.33 && t < 0.45 && Math.abs(v.x - cx) > H * 0.055 ? pal.pocket : pal.pants;
+      // poche cargo sur le côté de la cuisse : plus claire, rabat sombre en haut
+      const side = look.tank && /^thigh/.test(best) && Math.abs(v.x - cx) > H * 0.04;
+      c = side && t > 0.31 && t < 0.43 ? (t > 0.405 ? pal.flap : pal.pocket) : pal.pants;
     }
     else if (best === 'pelvis' || (/^spine_01/.test(best) && t < 0.585)) c = t > 0.55 ? pal.belt : pal.pants;
     else if (/^spine/.test(best) && pal.shirt) c = pal.shirt;
     // débardeur : couvre aussi la poitrine (os des clavicules), les épaules et les bras restent nus
     else if (look.tank && pal.shirt && /^clavicle/.test(best) && Math.abs(v.x - cx) < H * 0.062 && t < 0.815) c = pal.shirt;
     else if (handW > 0.35 && pal.hands) c = pal.hands;
-    else if (look.tattoo && /^(upperarm_r|clavicle_r)/.test(best) && v.x < cx) {
-      // motif d'encre procédural (irezumi stylisé) sur le bras droit
-      const a = Math.sin(v.y * 55 + Math.sin(v.z * 70) * 2.5) + Math.sin(v.x * 48 + v.y * 20);
-      if (a > 0.35) c = pal.ink;
-    } else if (look.tattoo && best === 'neck_01' && v.x < cx - 0.02 && t < 0.86) {
-      if (Math.sin(v.y * 60 + v.z * 40) > 0.2) c = pal.ink;
+    else if (look.tattoo && /^(upperarm|clavicle|lowerarm)_/.test(best) && !(/^lowerarm/.test(best) && t < 0.66)) {
+      // tatouage Oni (irezumi) épaules + bras, des deux côtés (comme sur l'écran titre) : visible quel que soit
+      // le sens où John regarde ; grandes volutes d'encre noire, aplats rouge sombre
+      const a = Math.sin(v.y * 24 + Math.sin(v.z * 22 + v.x * 16) * 2.2);
+      const r = Math.sin(v.y * 13 - v.z * 18 + 1.3) * Math.cos(v.x * 14);
+      c = a > 0.15 ? pal.ink : r > 0.35 ? pal.red : null;
+    } else if (look.tattoo && best === 'neck_01' && Math.abs(v.x - cx) > 0.015 && t < 0.875) {
+      if (Math.sin(v.y * 30 + v.z * 26) > 0) c = pal.ink; // remonte sur le côté du cou
     }
-    if (c) { out[i * 4] = c.r; out[i * 4 + 1] = c.g; out[i * 4 + 2] = c.b; out[i * 4 + 3] = c === pal.ink ? 0.6 : 1; }
+    if (c) { out[i * 4] = c.r; out[i * 4 + 1] = c.g; out[i * 4 + 2] = c.b; out[i * 4 + 3] = c === pal.red ? 0.9 : 1; }
   }
   geo.setAttribute('aCloth', new THREE.BufferAttribute(out, 4));
 }
@@ -110,7 +114,7 @@ function patchToon(mat, rim, k = 0.55, pw = 4) {
     sh.vertexShader = 'attribute vec4 aCloth;\nvarying vec4 vCloth;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth;');
     sh.fragmentShader = 'uniform vec3 uRim;\nuniform float uRimPow;\nvarying vec4 vCloth;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vCloth.rgb, vCloth.a);')
-      .replace('#include <opaque_fragment>', 'outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), uRimPow);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), uRimPow) * (1.0 - 0.65 * vCloth.a);\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => 'cloth-rim';
 }

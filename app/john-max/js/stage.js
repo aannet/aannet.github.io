@@ -49,8 +49,8 @@ export class Stage {
     this.game.level.setMood(i);
     this.stageEl.textContent = `${STAGE_N}-${i + 1}`;
     if (Z.boss) { this.game.ui.message(S.bossName, 1.4); music.setLevel(2); }
-    if (i === 0 && STAGE_N === 1) setTimeout(() => this.game.ui.tip('paf', 'PAF ×3 : JAB, CROSS, CROCHET · KICK POUR FINIR', 'btn-attack'), 1200);
-    if (i === 1) this.game.ui.tip('charge', 'MAINTIENS PAF : CHARGED PUNCH', 'btn-attack');
+    if (i === 0 && STAGE_N === 1) setTimeout(() => this.game.ui.tip('paf', 'PUNCH ×3: JAB, CROSS, HOOK · KICK TO FINISH', 'btn-attack'), 1200);
+    if (i === 1) this.game.ui.tip('charge', 'HOLD PUNCH: CHARGED PUNCH', 'btn-attack');
     this.queueWave(1);
   }
 
@@ -102,14 +102,14 @@ export class Stage {
     this.state = 'go';
     ARENA.maxX = ZONES[this.zone + 1].x1;
     this.goEl.classList.add('on');
-    this.game.ui.message('GO !', 0.9);
+    this.game.ui.message('GO!', 0.9);
     this.game.level.decor.pass?.(this.game.camX, this.game.juice); // métro : une rame fantôme traverse
     sfx.ready();
   }
 
   // Boss à mi-vie : il s'énerve et appelle deux voyous
   bossRage(boss) {
-    this.game.ui.message(S.bossName + ' EN RAGE', 1.2);
+    this.game.ui.message(S.bossName + ' ENRAGED', 1.2);
     this.game.juice.shake(0.5);
     sfx.smash();
     S.rageAdds.forEach((type, k) => this.queue.push({ type, t: 0.6 + k * 0.6, side: k % 2 ? -1 : 1 }));
@@ -173,7 +173,7 @@ export class Stage {
       f.m.rotation.y += dt * 1.5;
       if (f.t > 0.3 && hero.y < 0.3 && Math.hypot(hero.x - f.m.position.x, hero.z - f.m.position.z) < 0.55) {
         hero.hp = Math.min(hero.maxHp, hero.hp + 30);
-        g.ui.message('+30 PV', 0.8);
+        g.ui.message('+30 HP', 0.8);
         g.juice.sparks(f.m.position, 1, 10, 0.5, [0.5, 1, 0.6]);
         sfx.pickup();
         g.scene.remove(f.m);

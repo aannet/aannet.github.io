@@ -13,7 +13,7 @@ const swing = (clip, rec, o) => ({ clip, rec, active: [0.14, 0.3], cancel: 0.45,
 
 export const TYPES = {
   bat: {
-    label: 'BATTE', len: 0.86, uses: 6, idle: 'Sword_Idle',
+    label: 'BAT', len: 0.86, uses: 6, idle: 'Sword_Idle',
     combo: [
       swing('Sword_Regular_A', 'Sword_Regular_A_Rec', { name: 'bat1', speed: 0.9, r: 0.26, dmg: 30, heavy: true, wk: 1.2, wh: 0.14, ws: 1.3, sfx: 'bat' }),
       swing('Sword_Regular_B', 'Sword_Regular_B_Rec', { name: 'bat2', speed: 0.9, active: [0.15, 0.32], cancel: 0.53, r: 0.26, dmg: 30, heavy: true, wk: 1.2, wh: 0.14, ws: 1.3, sfx: 'bat' }),
@@ -26,7 +26,7 @@ export const TYPES = {
     },
   },
   pipe: {
-    label: 'BARRE', len: 0.95, uses: 10, idle: 'Sword_Idle',
+    label: 'PIPE', len: 0.95, uses: 10, idle: 'Sword_Idle',
     combo: [
       swing('Sword_Regular_A', 'Sword_Regular_A_Rec', { name: 'pipe1', speed: 1.3, r: 0.22, dmg: 14, heavy: false, wk: 1, wh: 0.07, ws: 1, sfx: 'metal' }),
       swing('Sword_Regular_B', 'Sword_Regular_B_Rec', { name: 'pipe2', speed: 1.3, active: [0.15, 0.32], cancel: 0.5, r: 0.22, dmg: 18, heavy: true, wk: 0.9, wh: 0.1, ws: 1.1, sfx: 'metal' }),
@@ -39,14 +39,14 @@ export const TYPES = {
     },
   },
   bottle: { // tenue par la lanceuse (pas ramassable)
-    label: 'BOUTEILLE', len: 0.26, uses: 99, idle: 'Sword_Idle', combo: [],
+    label: 'BOTTLE', len: 0.26, uses: 99, idle: 'Sword_Idle', combo: [],
     build(g) {
       const m = toonMesh(new THREE.CylinderGeometry(0.045, 0.06, this.len, 8), toon(0x3f8a5a), g);
       return { mesh: m, mat: m.material, r: 0.05 };
     },
   },
   knife: { // porté par le punk du métro (pas ramassable)
-    label: 'COUTEAU', len: 0.34, uses: 99, idle: 'Sword_Idle', combo: [],
+    label: 'KNIFE', len: 0.34, uses: 99, idle: 'Sword_Idle', combo: [],
     build(g) {
       const m = toonMesh(new THREE.BoxGeometry(0.03, this.len * 0.6, 0.012).translate(0, -this.len * 0.2, 0), toon(0xc8ccd4), g);
       toonMesh(new THREE.CylinderGeometry(0.02, 0.02, this.len * 0.4, 6).translate(0, this.len * 0.3, 0), toon(0x2a2228), m);
@@ -54,7 +54,7 @@ export const TYPES = {
     },
   },
   sign: {
-    label: 'PANNEAU', len: 1.25, uses: 5, idle: 'Sword_Idle',
+    label: 'SIGN', len: 1.25, uses: 5, idle: 'Sword_Idle',
     combo: [
       swing('Sword_Regular_A', 'Sword_Regular_A_Rec', { name: 'sign1', speed: 0.75, r: 0.5, dmg: 24, heavy: true, wk: 1.5, wh: 0.16, ws: 1.5, sfx: 'sign' }),
       swing('Sword_Regular_B', 'Sword_Regular_B_Rec', { name: 'sign2', speed: 0.75, active: [0.15, 0.32], cancel: 0.53, r: 0.5, dmg: 24, heavy: true, wk: 1.5, wh: 0.16, ws: 1.5, sfx: 'sign' }),
@@ -118,7 +118,7 @@ class Weapon {
     this.group.position.set(0.02, 0.08, 0);
     this.group.rotation.set(0, 0, Math.PI / 2);
     this.mesh.position.set(0, -this.def.len / 2 + 0.08, 0);
-    this.game.ui.message(this.def.label + ' !', 0.8);
+    this.game.ui.message(this.def.label + '!', 0.8);
     this.game.juice.glint(this.group.getWorldPosition(_p).setY(1.2));
     sfx.pickup();
   }
@@ -146,7 +146,7 @@ class Weapon {
     sfx.crack();
     juice.hit(_p, hero.facing, 2, null, 'blade');
     juice.dissolve(_p);
-    this.game.ui.message('CRAC !', 0.8);
+    this.game.ui.message('CRACK!', 0.8);
     const half = this.def.len / 2;
     for (let i = 0; i < 2; i++) {
       const m = toonMesh(new THREE.CylinderGeometry(this.radius * 0.9, this.radius, half, 8), this.mat, scene);

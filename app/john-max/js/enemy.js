@@ -15,7 +15,7 @@ const RIM = 0x4fb8ff;
 //  grab   : true, false, ou 'stun' (seulement quand il est sonné)
 export const TYPES = {
   thug: {
-    hp: 60, speed: 1, attack: 'punch', dmg: 7, knock: 1, grab: true, card: ['VOYOU', 'il rougit avant de frapper'],
+    hp: 60, speed: 1, attack: 'punch', dmg: 7, knock: 1, grab: true, card: ['THUG', 'glows red before he strikes'],
     looks: [
       { body: 'male', hair: ['simpleparted'], hairColor: 0x6fae55, shirt: 0xa8445a, pants: 0x33303d, boots: 0x1d1b22, rim: RIM },
       { body: 'male', hair: ['buzzed'], hairColor: 0x7a2e24, skin: 0xb98a6a, shirt: 0x6a57a8, pants: 0x4f5b3a, boots: 0xe8e2d0, rim: RIM },
@@ -23,20 +23,20 @@ export const TYPES = {
     ],
   },
   rusher: {
-    hp: 50, speed: 1.2, attack: 'charge', dmg: 12, knock: 1, grab: true, chargeV: 8.5, stun: 0.9, card: ['FONCEUR', 'esquive sa charge, puis frappe-le'],
+    hp: 50, speed: 1.2, attack: 'charge', dmg: 12, knock: 1, grab: true, chargeV: 8.5, stun: 0.9, card: ['RUSHER', 'dodge his charge, then hit him'],
     looks: [{ body: 'male', hair: ['buzzed'], hairColor: 0xdedede, shirt: 0xb8902e, pants: 0x2a2a33, boots: 0x1d1b22, rim: 0xffd23a, rimK: 0.8, rimPow: 3 }],
   },
   brute: {
-    hp: 150, speed: 0.75, scale: 1.18, attack: 'swing', dmg: 14, knock: 0.55, grab: false, armor: true, weapon: 'pipe', tele: 0.45, card: ['COSTAUD', 'insensible aux petits coups : crochet, arme, charge'],
+    hp: 150, speed: 0.75, scale: 1.18, attack: 'swing', dmg: 14, knock: 0.55, grab: false, armor: true, weapon: 'pipe', tele: 0.45, card: ['BRUTE', 'ignores light hits: hook, weapon, charge'],
     looks: [{ body: 'male', hair: ['buzzed', 'beard'], hairColor: 0x3a2a20, skin: 0xa77a5a, shirt: 0x3d4a5a, pants: 0x3a3330, boots: 0x2a2420, rim: RIM }],
   },
   thrower: {
-    hp: 45, speed: 1.05, attack: 'throw', dmg: 8, knock: 1.1, grab: true, weapon: 'bottle', card: ['LANCEUSE', 'change de couloir pour éviter ses bouteilles'],
+    hp: 45, speed: 1.05, attack: 'throw', dmg: 8, knock: 1.1, grab: true, weapon: 'bottle', card: ['THROWER', 'change lanes to dodge her bottles'],
     looks: [{ body: 'female', hair: ['simpleparted'], hairColor: 0x9a6ad0, shirt: 0x8a3a8a, pants: 0x2c2c3a, boots: 0x1d1b22, rim: 0x5aff8a, rimK: 0.8, rimPow: 3 }],
   },
   // punk au couteau : rapide, deux entailles enchaînées (la 2e une fois sur deux), ne renverse pas
   knife: {
-    hp: 55, speed: 1.2, attack: 'swing', dmg: 8, knock: 1, grab: true, weapon: 'knife', tele: 0.28, card: ['COUTEAU', 'rapide : frappe-le avant qu\'il rougisse'],
+    hp: 55, speed: 1.2, attack: 'swing', dmg: 8, knock: 1, grab: true, weapon: 'knife', tele: 0.28, card: ['KNIFE', 'fast: hit him before he glows red'],
     swing: [{ clip: 'Sword_Regular_A', active: [0.14, 0.28], end: 0.6, speed: 0.95, reach: 0.8, heavy: false },
       { clip: 'Sword_Regular_B', active: [0.15, 0.3], end: 0.62, speed: 1.05, reach: 0.8, heavy: false }],
     looks: [
@@ -46,11 +46,11 @@ export const TYPES = {
   },
   // boss du métro : plus rapide et moins robuste qu'ONI, charge plus longue
   boss2: {
-    hp: 480, speed: 1.15, scale: 1.22, attack: 'boss', dmg: 9, knock: 0.55, grab: 'stun', boss: true, chargeV: 11.5, name: 'KAGE', tele: 0.28, card: ['KAGE', 'plus rapide qu\'ONI · frappe quand il est sonné'],
+    hp: 480, speed: 1.15, scale: 1.22, attack: 'boss', dmg: 9, knock: 0.55, grab: 'stun', boss: true, chargeV: 11.5, name: 'KAGE', tele: 0.28, card: ['KAGE', 'faster than ONI · strike when he is stunned'],
     looks: [{ body: 'female', hair: ['long'], hairColor: 0x101014, skin: 0xd0a68a, shirt: 0x1a1a24, pants: 0x101016, boots: 0x3a1a4a, rim: 0x9a6aff, rimK: 0.9, rimPow: 2.6 }],
   },
   boss: {
-    hp: 440, speed: 0.95, scale: 1.3, attack: 'boss', dmg: 9, knock: 0.5, grab: 'stun', boss: true, chargeV: 10, name: 'ONI', tele: 0.32, card: ['ONI', 'il encaisse tout · frappe quand il est sonné'],
+    hp: 440, speed: 0.95, scale: 1.3, attack: 'boss', dmg: 9, knock: 0.5, grab: 'stun', boss: true, chargeV: 10, name: 'ONI', tele: 0.32, card: ['ONI', 'shrugs off hits · strike when he is stunned'],
     looks: [{ body: 'male', hair: ['long', 'beard'], hairColor: 0xd8d8d8, skin: 0xc29a7a, shirt: 0x6e1e2a, pants: 0x1a1a22, boots: 0x111114, tattoo: true, rim: 0xff3d6e, rimK: 0.9, rimPow: 2.6 }],
   },
 };
@@ -286,7 +286,7 @@ export class Enemy extends Character {
   }
 
   stun(d) {
-    if (this.T.grab) this.game.ui.tip('grab', 'ENNEMI SONNÉ · POUSSE VERS LUI POUR LE SAISIR');
+    if (this.T.grab) this.game.ui.tip('grab', 'ENEMY STUNNED · PUSH TOWARD HIM TO GRAB');
     this.stunT = d;
     this.stunHits = 0;
     this.anim('Idle_Shield_Break', { fade: 0.1, restart: true, speed: 1 });
@@ -495,7 +495,7 @@ export class Enemy extends Character {
 
     // télégraphie : il rougit pendant ses préparations
     if (this.warnK > 0) {
-      if (!this.warned && game.ui.tip('red', 'ROUGE = IL VA FRAPPER · KICK OU ESQ', 'btn-kick')) game.time.slowmo(0.6);
+      if (!this.warned && game.ui.tip('red', 'RED = ABOUT TO STRIKE · KICK OR DODGE', 'btn-kick')) game.time.slowmo(0.6);
       this.model.setFlash(this.warnK, WARN); this.warned = true;
     }
     else if (this.warned) { this.warned = false; this.model.setFlash(0); }

@@ -41,11 +41,11 @@ export const STAGES = {
   },
   2: {
     theme: 'metro',
-    place: 'MÉTRO KYŪ-SHINJUKU',
+    place: 'KYŪ-SHINJUKU METRO',
     zones: [
-      { x0: -9, x1: 9, name: 'QUAI 1', waves: [['knife', 'thug'], ['thug', 'knife']] },
-      { x0: 9, x1: 27, name: 'QUAI 2', waves: [['rusher', 'knife'], ['brute', 'thug', 'knife'], ['knife', 'rusher', 'thug', 'thrower']] },
-      { x0: 27, x1: 45, name: 'QUAI 3', waves: [['thrower', 'rusher', 'knife'], ['brute', 'knife', 'thug'], ['brute', 'knife', 'rusher', 'knife']] },
+      { x0: -9, x1: 9, name: 'PLATFORM 1', waves: [['knife', 'thug'], ['thug', 'knife']] },
+      { x0: 9, x1: 27, name: 'PLATFORM 2', waves: [['rusher', 'knife'], ['brute', 'thug', 'knife'], ['knife', 'rusher', 'thug', 'thrower']] },
+      { x0: 27, x1: 45, name: 'PLATFORM 3', waves: [['thrower', 'rusher', 'knife'], ['brute', 'knife', 'thug'], ['brute', 'knife', 'rusher', 'knife']] },
       { x0: 45, x1: 63, name: 'TUNNEL', boss: true, waves: [['boss2']] },
     ],
     pool: { thug: 2, knife: 2, rusher: 1, brute: 1, thrower: 1, boss2: 1 },

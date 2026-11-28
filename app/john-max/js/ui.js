@@ -140,93 +140,93 @@ export function buildGui(GUI, game) {
   gui.hide();
   const f = (name) => gui.addFolder(name);
 
-  const n = f('Nervosité');
-  n.add(CFG, 'animSpeed', 0.6, 1.6, 0.01).name('vitesse des animations');
-  n.add(CFG, 'heroSpeed', 1, 7, 0.1).name('vitesse héros');
-  n.add(CFG, 'enemySpeed', 0.5, 4, 0.1).name('vitesse ennemis');
+  const n = f('Snappiness');
+  n.add(CFG, 'animSpeed', 0.6, 1.6, 0.01).name('animation speed');
+  n.add(CFG, 'heroSpeed', 1, 7, 0.1).name('hero speed');
+  n.add(CFG, 'enemySpeed', 0.5, 4, 0.1).name('enemy speed');
 
-  const r = f('Rendu');
-  r.add(CFG, 'renderLines', { '240 (gros pixels)': 240, '360 (pixel art)': 360, '540': 540, '720': 720, 'natif': 0 }).name('résolution').onChange(() => game.applyRes());
+  const r = f('Rendering');
+  r.add(CFG, 'renderLines', { '240 (gros pixels)': 240, '360 (pixel art)': 360, '540': 540, '720': 720, 'natif': 0 }).name('resolution').onChange(() => game.applyRes());
 
-  const t = f('Temps');
-  t.add(CFG, 'timeScale', 0.1, 1.5, 0.05).name('vitesse globale');
-  t.add(CFG, 'hitstopLight', 0, 0.2, 0.005).name('hitstop léger (s)');
-  t.add(CFG, 'hitstopHeavy', 0, 0.3, 0.005).name('hitstop fort (s)');
-  t.add(CFG, 'slowmoScale', 0.05, 1, 0.05).name('slow-mo dernier KO');
-  t.add(CFG, 'slowmoDuration', 0, 2, 0.05).name('durée slow-mo (s)');
+  const t = f('Time');
+  t.add(CFG, 'timeScale', 0.1, 1.5, 0.05).name('global speed');
+  t.add(CFG, 'hitstopLight', 0, 0.2, 0.005).name('light hitstop (s)');
+  t.add(CFG, 'hitstopHeavy', 0, 0.3, 0.005).name('heavy hitstop (s)');
+  t.add(CFG, 'slowmoScale', 0.05, 1, 0.05).name('last-KO slow-mo');
+  t.add(CFG, 'slowmoDuration', 0, 2, 0.05).name('slow-mo duration (s)');
 
-  const c = f('Caméra');
-  c.add(CFG, 'shakeLight', 0, 1, 0.01).name('shake léger');
-  c.add(CFG, 'shakeHeavy', 0, 1, 0.01).name('shake fort');
-  c.add(CFG, 'shakeMax', 0, 1, 0.01).name('amplitude max (m)');
-  c.add(CFG, 'shakeDecay', 0.5, 8, 0.1).name('amortissement');
+  const c = f('Camera');
+  c.add(CFG, 'shakeLight', 0, 1, 0.01).name('light shake');
+  c.add(CFG, 'shakeHeavy', 0, 1, 0.01).name('heavy shake');
+  c.add(CFG, 'shakeMax', 0, 1, 0.01).name('max amplitude (m)');
+  c.add(CFG, 'shakeDecay', 0.5, 8, 0.1).name('damping');
   c.add(CFG, 'camPunch', 0, 0.3, 0.01).name('punch zoom');
 
   const k = f('Impact');
-  k.add(CFG, 'fxScale', 0.5, 2.5, 0.05).name('taille des effets ×');
-  k.add(CFG, 'fxTime', 0.5, 2.5, 0.05).name('durée des effets ×');
-  k.add(CFG, 'knockLight', 0, 6, 0.1).name('recul coup léger');
-  k.add(CFG, 'knockHeavy', 0, 20, 0.1).name('impulsion coup fort');
-  k.add(CFG, 'knockUp', 0, 10, 0.1).name('impulsion verticale');
-  k.add(CFG, 'groundDrag', 0, 15, 0.5).name('frottement au sol');
-  k.add(CFG, 'gravity', 5, 25, 0.5).name('gravité').onChange((v) => { game.world.gravity = { x: 0, y: -v, z: 0 }; });
-  k.add(CFG, 'bowling').name('un projeté renverse les autres');
+  k.add(CFG, 'fxScale', 0.5, 2.5, 0.05).name('effect size ×');
+  k.add(CFG, 'fxTime', 0.5, 2.5, 0.05).name('effect duration ×');
+  k.add(CFG, 'knockLight', 0, 6, 0.1).name('light-hit pushback');
+  k.add(CFG, 'knockHeavy', 0, 20, 0.1).name('heavy-hit impulse');
+  k.add(CFG, 'knockUp', 0, 10, 0.1).name('vertical impulse');
+  k.add(CFG, 'groundDrag', 0, 15, 0.5).name('ground friction');
+  k.add(CFG, 'gravity', 5, 25, 0.5).name('gravity').onChange((v) => { game.world.gravity = { x: 0, y: -v, z: 0 }; });
+  k.add(CFG, 'bowling').name('thrown enemies bowl others over');
   k.add(CFG, 'flashTime', 0, 0.2, 0.005).name('flash (s)');
-  k.add(CFG, 'particles', 0, 3, 0.1).name('quantité de particules');
+  k.add(CFG, 'particles', 0, 3, 0.1).name('particle amount');
 
   const u = f('Uppercut & juggle');
   u.add(CFG, 'upperUp', 2, 14, 0.1).name('uppercut vertical');
   u.add(CFG, 'upperX', 0, 6, 0.1).name('uppercut horizontal');
-  u.add(CFG, 'juggleUp', 0, 10, 0.1).name('relance en l\'air');
-  u.add(CFG, 'juggleX', 0, 6, 0.1).name('poussée en l\'air');
+  u.add(CFG, 'juggleUp', 0, 10, 0.1).name('air relaunch');
+  u.add(CFG, 'juggleX', 0, 6, 0.1).name('air push');
 
-  const sp = f('Jauge spéciale & smash');
-  sp.add(CFG, 'specialHit', 0, 30, 1).name('gain par coup');
-  sp.add(CFG, 'specialHeavy', 0, 40, 1).name('gain coup fort');
-  sp.add(CFG, 'specialHurt', 0, 40, 1).name('gain coup reçu');
-  sp.add(CFG, 'smashRadius', 1, 6, 0.1).name('rayon du smash (m)');
-  sp.add(CFG, 'smashKnock', 2, 20, 0.5).name('projection du smash');
-  sp.add(CFG, 'smashDmg', 0, 100, 1).name('dégâts du smash');
-  sp.add(CFG, 'vibration').name('vibrations');
-  sp.add({ go: () => { game.hero.special = 100; } }, 'go').name('remplir la jauge');
+  const sp = f('Special gauge & smash');
+  sp.add(CFG, 'specialHit', 0, 30, 1).name('gain per hit');
+  sp.add(CFG, 'specialHeavy', 0, 40, 1).name('gain per heavy hit');
+  sp.add(CFG, 'specialHurt', 0, 40, 1).name('gain when hit');
+  sp.add(CFG, 'smashRadius', 1, 6, 0.1).name('smash radius (m)');
+  sp.add(CFG, 'smashKnock', 2, 20, 0.5).name('smash knockback');
+  sp.add(CFG, 'smashDmg', 0, 100, 1).name('smash damage');
+  sp.add(CFG, 'vibration').name('vibration');
+  sp.add({ go: () => { game.hero.special = 100; } }, 'go').name('fill gauge');
 
-  const ch = f('Charged Punch, saut, esquive');
-  ch.add(CFG, 'chargeDelay', 0.1, 0.6, 0.01).name('appui avant charge (s)');
-  ch.add(CFG, 'chargeFull', 0.3, 2, 0.05).name('durée charge pleine (s)');
-  ch.add(CFG, 'chargeKnock', 0, 5, 0.1).name('projection chargée ×');
-  ch.add(CFG, 'chargeWave', 0, 5, 0.1).name('portée onde de choc (m)');
-  ch.add(CFG, 'jumpV', 3, 10, 0.1).name('impulsion saut');
-  ch.add(CFG, 'airControl', 0, 1.2, 0.05).name('contrôle en l\'air');
-  ch.add(CFG, 'throwV', 2, 14, 0.5).name('force du lancer');
-  ch.add(CFG, 'grabTime', 0.5, 6, 0.1).name('durée de la prise (s)');
-  ch.add(CFG, 'grabDelay', 0, 1, 0.05).name('poussée avant saisie (s)');
-  ch.add(CFG, 'dodgeDist', 1, 5, 0.1).name('distance roulade (m)');
-  ch.add(CFG, 'dodgeInvuln', 0, 1, 0.05).name('part invincible');
+  const ch = f('Charged Punch, jump, dodge');
+  ch.add(CFG, 'chargeDelay', 0.1, 0.6, 0.01).name('hold before charge (s)');
+  ch.add(CFG, 'chargeFull', 0.3, 2, 0.05).name('full charge time (s)');
+  ch.add(CFG, 'chargeKnock', 0, 5, 0.1).name('charged knockback ×');
+  ch.add(CFG, 'chargeWave', 0, 5, 0.1).name('shockwave range (m)');
+  ch.add(CFG, 'jumpV', 3, 10, 0.1).name('jump impulse');
+  ch.add(CFG, 'airControl', 0, 1.2, 0.05).name('air control');
+  ch.add(CFG, 'throwV', 2, 14, 0.5).name('throw force');
+  ch.add(CFG, 'grabTime', 0.5, 6, 0.1).name('grab duration (s)');
+  ch.add(CFG, 'grabDelay', 0, 1, 0.05).name('push before grab (s)');
+  ch.add(CFG, 'dodgeDist', 1, 5, 0.1).name('roll distance (m)');
+  ch.add(CFG, 'dodgeInvuln', 0, 1, 0.05).name('invincible share');
 
   const cb = f('Combat');
-  cb.add(CFG, 'inputBuffer', 0, 0.5, 0.01).name('buffer input (s)');
-  cb.add(CFG, 'damageMult', 0.2, 5, 0.1).name('dégâts ×');
-  cb.add(CFG, 'enemyAggro', 0.3, 3, 0.1).name('agressivité');
-  cb.add(CFG, 'enemyWindup', 0.3, 1.2, 0.05).name('préparation ennemie (vitesse)');
-  cb.add(CFG, 'enemyDmg', 0, 30, 1).name('dégâts ennemis');
-  cb.add(CFG, 'knockWindow', 0, 10, 0.5).name('fenêtre mise à terre (s)');
-  cb.add(CFG, 'heroInvincible').name('héros invincible');
+  cb.add(CFG, 'inputBuffer', 0, 0.5, 0.01).name('input buffer (s)');
+  cb.add(CFG, 'damageMult', 0.2, 5, 0.1).name('damage ×');
+  cb.add(CFG, 'enemyAggro', 0.3, 3, 0.1).name('aggression');
+  cb.add(CFG, 'enemyWindup', 0.3, 1.2, 0.05).name('enemy windup (speed)');
+  cb.add(CFG, 'enemyDmg', 0, 30, 1).name('enemy damage');
+  cb.add(CFG, 'knockWindow', 0, 10, 0.5).name('knockdown window (s)');
+  cb.add(CFG, 'heroInvincible').name('invincible hero');
 
-  const b = f('Armes');
-  b.add(CFG, 'durabilityMult', 0.2, 5, 0.1).name('durabilité ×');
-  b.add(CFG, 'canThrowV', 4, 20, 0.5).name('force lancer poubelle');
-  for (const [t, n] of [['bat', 'batte'], ['pipe', 'barre de fer'], ['sign', 'panneau']]) b.add({ go: () => game.weapons.dropNear(t) }, 'go').name('faire tomber : ' + n);
+  const b = f('Weapons');
+  b.add(CFG, 'durabilityMult', 0.2, 5, 0.1).name('durability ×');
+  b.add(CFG, 'canThrowV', 4, 20, 0.5).name('trash can throw force');
+  for (const [t, n] of [['bat', 'bat'], ['pipe', 'iron pipe'], ['sign', 'road sign']]) b.add({ go: () => game.weapons.dropNear(t) }, 'go').name('drop: ' + n);
 
-  const d = f('Scène');
-  d.add({ go: () => game.level.resetProps() }, 'go').name('replacer le décor');
+  const d = f('Scene');
+  d.add({ go: () => game.level.resetProps() }, 'go').name('reset props');
   d.add({ go: () => { // relance la vague en cours (sans passer par la victoire si le boss est là)
     const s = game.stage;
     for (const e of [...game.enemies]) { e.deactivate(); game.enemies.splice(game.enemies.indexOf(e), 1); }
     if (s.zone >= 0) { s.queue.length = 0; s.state = 'fight'; s.wave = 0; s.queueWave(); }
-  } }, 'go').name('relancer la vague');
-  d.add({ go: () => { try { localStorage.setItem('btaCfg4', JSON.stringify(CFG)); game.ui.message('Réglages gardés', 0.8); } catch (e) {} } }, 'go').name('garder ces réglages');
-  d.add({ go: () => { navigator.clipboard?.writeText(JSON.stringify(CFG, null, 2)).then(() => game.ui.message('Copié', 0.8)).catch(() => {}); } }, 'go').name('copier les réglages (JSON)');
-  d.add({ go: () => { try { localStorage.removeItem('btaCfg4'); } catch (e) {} location.reload(); } }, 'go').name('réglages par défaut');
+  } }, 'go').name('restart wave');
+  d.add({ go: () => { try { localStorage.setItem('btaCfg4', JSON.stringify(CFG)); game.ui.message('Settings saved', 0.8); } catch (e) {} } }, 'go').name('save settings');
+  d.add({ go: () => { navigator.clipboard?.writeText(JSON.stringify(CFG, null, 2)).then(() => game.ui.message('Copied', 0.8)).catch(() => {}); } }, 'go').name('copy settings (JSON)');
+  d.add({ go: () => { try { localStorage.removeItem('btaCfg4'); } catch (e) {} location.reload(); } }, 'go').name('default settings');
   for (const folder of gui.folders) folder.close();
   return gui;
 }
