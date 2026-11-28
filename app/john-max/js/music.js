@@ -1,32 +1,34 @@
 import { audioOut } from './audio.js';
 
-// Bande-son générée en WebAudio, dans l'esprit des beat'em up 16 bits (house + synthé FM façon Streets of Rage) :
+// Bande-son générée en WebAudio, dans l'esprit des beat'em up 16 bits (Streets of Rage), version sombre et « deep » :
 // composition originale, aucun fichier. Séquenceur à la double-croche avec ordonnancement anticipé
 // (setInterval 25 ms, notes calées sur l'horloge audio : pas de dérive, pas de saccade).
-//  niveau 1 : batterie 4 temps, basse funky, nappes, arpège en écho ; un lead tous les 4 mesures.
-//  niveau 2 (boss) : autre grille, lead permanent, charleston à la double, roulement en fin de cycle.
-const BPM = 128, STEP = 60 / BPM / 4;
+//  niveau 1 : batterie 4 temps, sous-basse, nappes graves à 4 voix (filtre balayé par un LFO, réverbe),
+//             arpège discret en écho, lead FM grave 4 mesures sur 8.
+//  niveau 2 (boss) : grille phrygienne, lead permanent, charleston plus serré, roulement en fin de cycle.
+const BPM = 120, STEP = 60 / BPM / 4;
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 
 // grilles : [fondamentale MIDI, intervalles de l'accord]
+// thème sombre : mineur naturel, accords à 4 voix avec 9e ; le boss passe en phrygien (bII) avec une dominante tendue
 const PROG = {
-  1: [[57, [0, 3, 7, 10]], [53, [0, 4, 7, 11]], [55, [0, 4, 7, 14]], [52, [0, 3, 7, 10]]], // Am7 Fmaj7 Gadd9 Em7
-  2: [[50, [0, 3, 7, 10]], [46, [0, 4, 7, 11]], [48, [0, 4, 7, 14]], [45, [0, 4, 7, 10]]], // Dm7 Bbmaj7 Cadd9 A7
+  1: [[57, [0, 3, 7, 14]], [53, [0, 4, 7, 11]], [50, [0, 3, 7, 14]], [52, [0, 5, 7, 10]]], // Am(9) Fmaj7 Dm(9) E7sus4
+  2: [[50, [0, 3, 7, 10]], [51, [0, 4, 7, 11]], [43, [0, 3, 7, 10]], [45, [0, 4, 7, 10]]], // Dm7 Ebmaj7 Gm7 A7
 };
 // basse : demi-tons depuis la fondamentale, null = silence (16 pas)
-const BASS = [0, null, 12, 0, null, 0, 7, null, 0, null, 12, null, 10, 7, null, 5];
+const BASS = [0, null, null, 0, null, null, 12, null, 0, null, null, 0, 7, null, 10, null]; // plus espacée, plus lourde
 // leads : [pas, note MIDI, durée en pas] par mesure
 const LEAD = {
-  1: [
-    [[0, 76, 3], [3, 74, 1], [4, 72, 2], [6, 74, 2], [8, 76, 4], [12, 79, 2], [14, 81, 2]],
-    [[0, 81, 4], [4, 79, 2], [6, 76, 2], [8, 72, 6]],
-    [[0, 71, 2], [2, 74, 2], [4, 79, 4], [8, 77, 2], [10, 76, 2], [12, 74, 4]],
-    [[0, 76, 6], [6, 79, 2], [8, 83, 4], [12, 81, 2], [14, 79, 2]],
+  1: [ // phrases longues, une octave plus bas
+    [[0, 64, 6], [6, 62, 2], [8, 60, 4], [12, 59, 4]],
+    [[0, 57, 8], [8, 60, 4], [12, 64, 4]],
+    [[0, 65, 6], [6, 64, 2], [8, 62, 6], [14, 60, 2]],
+    [[0, 59, 8], [8, 62, 4], [12, 64, 4]],
   ],
   2: [
-    [[0, 74, 2], [2, 77, 2], [4, 81, 4], [8, 79, 2], [10, 77, 2], [12, 76, 2], [14, 77, 2]],
-    [[0, 74, 4], [4, 77, 2], [6, 82, 6], [12, 81, 4]],
-    [[0, 79, 2], [2, 76, 2], [4, 72, 4], [8, 74, 2], [10, 76, 2], [12, 79, 4]],
+    [[0, 74, 2], [2, 77, 2], [4, 81, 4], [8, 79, 2], [10, 77, 2], [12, 76, 2], [14, 74, 2]],
+    [[0, 75, 4], [4, 79, 2], [6, 82, 6], [12, 79, 4]],
+    [[0, 79, 2], [2, 77, 2], [4, 74, 4], [8, 70, 2], [10, 74, 2], [12, 77, 4]],
     [[0, 81, 6], [6, 80, 2], [8, 76, 4], [12, 73, 4]],
   ],
 };
@@ -53,6 +55,20 @@ class Music {
     const wet = ctx.createGain(); wet.gain.value = 0.3;
     this.echo.connect(fb).connect(this.echo);
     this.echo.connect(wet).connect(this.out);
+    // réverbe : bruit qui décroît sur 3,2 s, en stéréo (profondeur des nappes et du lead)
+    this.verb = ctx.createConvolver();
+    const ir = ctx.createBuffer(2, ctx.sampleRate * 3.2, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const dd = ir.getChannelData(ch); for (let i = 0; i < dd.length; i++) dd[i] = (Math.random() * 2 - 1) * (1 - i / dd.length) ** 2.6; }
+    this.verb.buffer = ir;
+    const vg = ctx.createGain(); vg.gain.value = 0.55;
+    this.verb.connect(vg).connect(this.out);
+    // nappes : un seul filtre passe-bas commun, balayé lentement par un LFO (mouvement « deep »)
+    this.padBus = ctx.createBiquadFilter();
+    this.padBus.type = 'lowpass'; this.padBus.frequency.value = 650; this.padBus.Q.value = 2;
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 0.07; lg.gain.value = 420;
+    lfo.connect(lg).connect(this.padBus.frequency); lfo.start();
+    this.padBus.connect(this.out); this.padBus.connect(this.verb);
     const len = ctx.sampleRate * 0.5;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -94,7 +110,7 @@ class Music {
     this.on = false;
     this.stopped = true;
     const t = this.ctx.currentTime + 0.05;
-    for (const m of [57, 64, 69, 72, 76]) this.pad(t, m, 2.6, 0.06);
+    for (const m of [45, 52, 57, 60, 64, 71]) this.pad(t, m, 4, 0.05);
     this.kick(t);
     this.crash(t);
   }
@@ -120,17 +136,17 @@ class Music {
     if (boss && end && s % 2 === 1) this.kick(t);
     if (s === 4 || s === 12) this.snare(t);
     if (end && boss) this.snare(t, 0.5);
-    if (s % 4 === 2) this.hat(t, 0.11, true);
-    else if (boss || s % 2 === 1) this.hat(t, 0.045);
+    if (s % 4 === 2) this.hat(t, 0.07, true);
+    else if (boss && s % 2 === 1) this.hat(t, 0.03);
     // basse
     const b = BASS[s];
     if (b !== null) this.bass(t, root - 24 + b);
-    // nappes : l'accord tenu une mesure
-    if (s === 0) for (const i of iv.slice(0, 3)) this.pad(t, root + i, STEP * 16, 0.028);
+    // nappes graves : l'accord complet tenu une mesure, avec un recouvrement sur la suivante
+    if (s === 0) for (const i of iv) this.pad(t, root - 12 + i, STEP * 16 + 0.8, 0.034);
     // arpège en écho
     const tones = [...iv, iv[0] + 12];
     const k = [0, 1, 2, 3, 4, 3, 2, 1][s % 8];
-    if (!boss || s % 2 === 0) this.arp(t, root + 12 + tones[k]);
+    if (s % 2 === 0) this.arp(t, root + tones[k]); // arpège discret, à la croche
     // lead : en permanence sur le boss, sinon une phrase de 4 mesures toutes les 8
     if (boss || bar % 8 >= 4) for (const [ls, m, len] of LEAD[L][bar % 4]) if (ls === s) this.lead(t, m, len * STEP);
   }
@@ -172,38 +188,38 @@ class Music {
   crash(t) { this.noiseHit(t, 'highpass', 5000, 0.3, 0.12, 1.2); }
 
   // basse « slap » : carré + scie, filtre qui claque
+  // basse : sous-basse sinus + scie au filtre sombre, plus longue
   bass(t, m) {
     const c = this.ctx, f = c.createBiquadFilter(), g = c.createGain();
-    f.type = 'lowpass'; f.Q.value = 6;
-    f.frequency.setValueAtTime(2200, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.14);
-    this.env(g, t, 0.003, 0.22, 0.17);
-    for (const type of ['square', 'sawtooth']) {
-      const o = c.createOscillator();
-      o.type = type; o.frequency.value = mtof(m); o.detune.value = type === 'square' ? -6 : 6;
-      o.connect(f); o.start(t); o.stop(t + 0.22);
+    f.type = 'lowpass'; f.Q.value = 4;
+    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(160, t + 0.25);
+    this.env(g, t, 0.004, 0.26, 0.32);
+    for (const [type, k] of [['sine', 1], ['sawtooth', 0.5]]) {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = type; o.frequency.value = mtof(m); og.gain.value = k;
+      o.connect(og).connect(f); o.start(t); o.stop(t + 0.4);
     }
     f.connect(g).connect(this.out);
   }
 
   pad(t, m, dur, peak) {
-    const c = this.ctx, f = c.createBiquadFilter(), g = c.createGain();
-    f.type = 'lowpass'; f.frequency.value = 1300;
+    const c = this.ctx, g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + 0.25);
-    g.gain.setValueAtTime(peak, t + dur - 0.2);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.9);
+    g.gain.setValueAtTime(peak, t + dur - 0.7);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    for (const dt of [-9, 9]) {
+    for (const dt of [-14, 0, 14]) {
       const o = c.createOscillator();
       o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = dt;
-      o.connect(f); o.start(t); o.stop(t + dur + 0.05);
+      o.connect(g); o.start(t); o.stop(t + dur + 0.05);
     }
-    f.connect(g).connect(this.out);
+    g.connect(this.padBus || this.out);
   }
 
   arp(t, m) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
-    o.type = 'square'; o.frequency.value = mtof(m);
-    this.env(g, t, 0.002, 0.045, 0.1);
+    o.type = 'triangle'; o.frequency.value = mtof(m);
+    this.env(g, t, 0.003, 0.05, 0.16);
     o.connect(g);
     g.connect(this.out); g.connect(this.echo);
     o.start(t); o.stop(t + 0.14);
@@ -215,14 +231,14 @@ class Music {
     const fq = mtof(m);
     car.type = 'triangle'; car.frequency.value = fq;
     mod.frequency.value = fq * 2;
-    mg.gain.setValueAtTime(fq * 3, t); mg.gain.exponentialRampToValueAtTime(fq * 0.6, t + 0.2);
+    mg.gain.setValueAtTime(fq * 1.6, t); mg.gain.exponentialRampToValueAtTime(fq * 0.35, t + 0.3); // FM plus douce, plus sombre
     mod.connect(mg).connect(car.frequency);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.085, t + 0.01);
     g.gain.setValueAtTime(0.07, t + Math.max(0.02, dur - 0.05));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
     car.connect(g);
-    g.connect(this.out); g.connect(this.echo);
+    g.connect(this.out); g.connect(this.echo); g.connect(this.verb);
     car.start(t); mod.start(t); car.stop(t + dur + 0.1); mod.stop(t + dur + 0.1);
   }
 }
