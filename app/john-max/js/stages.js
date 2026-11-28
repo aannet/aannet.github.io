@@ -37,6 +37,7 @@ export const STAGES = {
     weapons: [{ type: 'bat', x: -6.8, z: 0.3 }, { type: 'pipe', x: 14, z: 1.0 }, { type: 'sign', x: 34.5, z: -0.6 }],
     music: { transpose: 0, bpm: 120 },
     rank: [32000, 24000, 16000], // seuils S, A, B (en dessous : C)
+    moods: [0xff4fa0, 0x3fe0ff, 0xffa040, 0xff3040], // lumière d'ambiance par zone : on sent qu'on avance
   },
   2: {
     theme: 'metro',
@@ -61,6 +62,7 @@ export const STAGES = {
     weapons: [{ type: 'pipe', x: -6.5, z: 0.6 }, { type: 'bat', x: 20, z: -0.8 }, { type: 'sign', x: 38, z: 0.9 }],
     music: { transpose: -5, bpm: 112 },
     rank: [36000, 27000, 18000],
+    moods: [0x86ffd0, 0x6a9cff, 0xffb040, 0xb060ff],
   },
 };
 export const S = STAGES[STAGE_N];

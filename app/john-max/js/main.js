@@ -7,6 +7,7 @@ import { Level, ARENA } from './level.js';
 import { Hero } from './hero.js';
 import { Hazards } from './enemy.js';
 import { Stage } from './stage.js';
+import { Dressing } from './dressing.js';
 import { Weapons } from './weapons.js';
 import { Blobs } from './blobs.js';
 import { UI, buildGui, loadSavedCfg } from './ui.js';
@@ -71,6 +72,7 @@ async function boot() {
   game.bottles = new Hazards(game);
   game.stage = new Stage(game);
   game.weapons = new Weapons(game);
+  game.dressing = new Dressing(game);
   game.blobs = new Blobs(scene);
 
   game.onKO = (enemy) => {
@@ -220,6 +222,7 @@ async function boot() {
     const fov = BASE_FOV * (1 - game.juice.punch - game.juice.chargeZoom * 0.07);
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     game.level.update(camX.v, game.time.real, dt);
+    game.dressing.update(dt);
   }
 
   // « Bowling » : un ennemi projeté renverse ceux qu'il percute

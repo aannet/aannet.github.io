@@ -39,10 +39,18 @@ export class Level {
     // décor du thème du stage dans une tuile de 30 m (recyclée autour de la caméra)
     const tile = new THREE.Group();
     this.decor = S.theme === 'metro' ? new Metro(scene, tile) : this.buildStreet(scene, tile);
+    // lumière d'accent de face, teintée par zone (fondu lent quand on change de zone)
+    this.accent = new THREE.DirectionalLight(S.moods[0], 0.55);
+    this.accent.position.set(-5, 3, 7);
+    this.moodTarget = new THREE.Color(S.moods[0]);
+    scene.add(this.accent);
     // deuxième tuile : même géométrie et matériaux (clone léger), vapeur figée masquée
     tile.traverse((o) => { if (o !== tile && !o.isSprite) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
     this.tiles = [tile, tile.clone()];
     this.tiles[1].traverse((o) => { if (o.isSprite) o.visible = false; });
+    this.facades = this.tiles.map((t) => t.getObjectByName('facade'));
+    this.facades[1].material = this.facades[1].material.clone();
+    this.seg = [null, null];
     scene.add(...this.tiles);
 
     // Physique statique
@@ -172,11 +180,19 @@ export class Level {
   }
 
   // Appelé à chaque frame (temps réel) : pluie, vapeur, débris
+  setMood(i) { this.moodTarget.setHex(S.moods[Math.min(i, S.moods.length - 1)]); }
+
   update(camX, t, dt) {
+    this.accent.color.lerp(this.moodTarget, 1 - Math.exp(-1.2 * dt));
     // tuiles de rue : l'une centrée sur le multiple de 30 m le plus proche, l'autre du côté où regarde la caméra
     const base = Math.round(camX / TILE) * TILE;
     this.tiles[0].position.x = base;
     this.tiles[1].position.x = base + (camX >= base ? TILE : -TILE);
+    // 3 variantes (usure, boutiques) qui tournent : deux tranches voisines ne se ressemblent jamais
+    for (let i = 0; i < 2; i++) {
+      const seg = Math.round(this.tiles[i].position.x / TILE);
+      if (seg !== this.seg[i]) { this.seg[i] = seg; this.facades[i].material.map = this.decor.variants[((seg % 3) + 3) % 3]; }
+    }
     this.breakables.update(dt);
     this.decor.update(t, camX, dt);
   }

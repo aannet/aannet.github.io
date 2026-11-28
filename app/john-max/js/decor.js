@@ -51,8 +51,30 @@ function backdrop(scene) {
 }
 
 // Façade du rez-de-chaussée : une seule texture pour toute la rue
-function facade(scene) {
-  const tex = canvas(2048, 288, (g, w, h) => {
+// Usure peinte par-dessus une texture : fissures, rouille, suie, crépi qui pèle ; amount 0..2
+export function wearLayer(g, w, h, amount) {
+  if (!amount) return;
+  for (let i = 0; i < 18 * amount; i++) { // fissures
+    let x = rnd() * w, y = rnd() * h;
+    g.strokeStyle = `rgba(8,8,10,${0.35 + rnd() * 0.3})`; g.lineWidth = 1 + rnd() * 1.5;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 22; y += 4 + rnd() * 12; g.lineTo(x, y); }
+    g.stroke();
+  }
+  for (let i = 0; i < 26 * amount; i++) { // rouille et suie
+    g.fillStyle = rnd() < 0.5 ? `rgba(120,60,25,${rnd() * 0.25})` : `rgba(5,5,8,${rnd() * 0.35})`;
+    g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 8 + rnd() * 40, 6 + rnd() * 26, rnd() * 3, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 10 * amount; i++) { // crépi qui pèle
+    g.fillStyle = `rgba(150,140,130,${0.1 + rnd() * 0.15})`;
+    const x = rnd() * w, y = rnd() * h;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 10 + rnd() * 30, y + rnd() * 8); g.lineTo(x + 5 + rnd() * 20, y + 10 + rnd() * 20); g.fill();
+  }
+}
+
+// Façade du rez-de-chaussée ; wear = degré d'usure de la variante (3 variantes tournent sur la longueur du stage)
+function facadeTex(wear) {
+  return canvas(2048, 288, (g, w, h) => {
     const ppm = w / W;
     g.fillStyle = '#1b1a24'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * 0.25})`; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 6, 2 + rnd() * 10); }
@@ -94,10 +116,17 @@ function facade(scene) {
     for (let x = 120; x < w; x += 330 + rnd() * 200) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
     g.lineWidth = 2;
     for (let i = 0; i < 6; i++) { g.beginPath(); const y = 8 + rnd() * 30; g.moveTo(0, y); g.quadraticCurveTo(w / 2, y + 40, w, y + rnd() * 20); g.stroke(); }
+    wearLayer(g, w, h, wear);
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, 4.2), new THREE.MeshToonMaterial({ map: tex, gradientMap: toonGradient() }));
+}
+
+function facade(scene) {
+  const variants = [facadeTex(0), facadeTex(1), facadeTex(2)];
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, 4.2), new THREE.MeshToonMaterial({ map: variants[0], gradientMap: toonGradient() }));
+  m.name = 'facade';
   m.position.set(0, 2.1, -2.0);
   scene.add(m);
+  return variants;
 }
 
 // Enseignes au néon : atlas de 8 cellules verticales
@@ -247,7 +276,7 @@ function steam(scene) {
 export class Decor {
   constructor(scene, lampXs, tile) {
     backdrop(tile);
-    facade(tile);
+    this.variants = facade(tile);
     neons(tile, lampXs);
     this.rainU = rain(scene);
     this.steam = steam(tile);

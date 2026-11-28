@@ -36,6 +36,12 @@ Atlas `assets/fx/fx.webp` (130 Ko) découpé dans la planche « attaque normale 
 - Roulade et charge du fonceur : traînée de vitesse. Ennemi KO qui disparaît : dissipation numérique.
 - Le smash garde son éclair cyan-violet plein écran.
 
+## Décor vivant
+
+- Répétition cassée : 3 variantes de façade (rue) et de mur (métro), d'usure croissante (fissures, rouille, suie, crépi qui pèle, carreaux tombés), tournent par tranche de 30 m ; une lumière d'accent change de teinte à chaque zone (`moods` dans `stages.js`).
+- Mobilier unique par zone (`js/dressing.js`), fusionné en 1 mesh toon à couleurs par sommet + 1 mesh d'écrans + 1 mesh de halos : rue (distributeurs éclairés, stand de ramen avec rideau, lanternes et vapeur, sacs-poubelle, climatiseurs, scooters couchés, barrières de chantier qui clignotent, écrans de pub qui défilent, câbles tendus), métro (bancs dont un cassé, tourniquets, distributeurs morts qui grésillent, flaques qui reflètent les néons, tableaux des départs LED, câbles arrachés qui crachent des étincelles).
+- Vie de fond : drone à feux clignotants, chat (rue) ou rats (métro) qui traversent, gyrophare rouge/bleu sur la façade, éclaboussures de pluie, poussière en suspension.
+
 ## Boucle de jeu (revue game design + gameplay)
 
 - Score : dégâts × 10 × multiplicateur de combo (+10 % par coup, ×3 max) ; KO 300, KO spectaculaire (en l'air, projeté, bowling) 600, boss 5000. Fin de stage : bonus temps, PV et vies restantes, ×0,5 par GAME OVER ; note S/A/B/C (seuils dans `stages.js`), record par stage et record arcade sur l'accueil.

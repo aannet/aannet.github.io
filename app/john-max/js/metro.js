@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonGradient, toonMesh } from './toon.js';
-import { canvas, glowTex, additive, withColor, rain } from './decor.js';
+import { canvas, glowTex, additive, withColor, rain, wearLayer } from './decor.js';
 import { sfx } from './audio.js';
 
 // Stage 2 : quai de métro désaffecté. Mêmes feintes que la rue : un mur peint dans une texture canvas,
@@ -16,7 +16,7 @@ const DEAD = [-7.5, 10.5], FLICK = [-1.5, 13.5]; // néons morts / qui clignoten
 const PILLARS = [-12, -6, 0, 6, 12];
 
 // Mur carrelé : carreaux crème salis, bande de ligne, soubassement crasseux, panneaux de station, affiches, tags
-function wallTexture() {
+function wallTexture(wear = 0) {
   return canvas(2048, 320, (g, w, h) => {
     const ppm = w / W, py = (m) => h - m * (h / H); // mètres depuis le sol -> pixels
     g.fillStyle = '#8f8a7c'; g.fillRect(0, 0, w, h);
@@ -66,6 +66,13 @@ function wallTexture() {
     g.fillStyle = '#17171b'; g.fillRect(0, 0, w, py(4.25));
     g.strokeStyle = '#26262c'; g.lineWidth = 6;
     for (const y of [py(4.4), py(4.33)]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    // carreaux tombés (béton nu) et usure
+    for (let i = 0; i < 60 * wear; i++) {
+      const x = Math.floor(rnd() * w / 20) * 20, y = Math.floor((py(3.9) + rnd() * (py(0.7) - py(3.9))) / 10) * 10;
+      g.fillStyle = `rgb(${52 + rnd() * 14},${50 + rnd() * 12},${46 + rnd() * 10})`;
+      g.fillRect(x, y, 20 * (1 + Math.floor(rnd() * 3)), 10 * (1 + Math.floor(rnd() * 2)));
+    }
+    wearLayer(g, w, h, wear);
   });
 }
 
@@ -115,7 +122,9 @@ export class Metro {
 
     const M = new THREE.Matrix4();
     // mur
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H), toon({ map: wallTexture() }));
+    this.variants = [wallTexture(0), wallTexture(1), wallTexture(2)];
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H), toon({ map: this.variants[0] }));
+    wall.name = 'facade';
     wall.position.set(0, H / 2, -2.0);
     // quai, bande d'éveil, bord du quai, fosse avec la voie
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, 3.4).rotateX(-Math.PI / 2), toon({ map: floorTexture() }));

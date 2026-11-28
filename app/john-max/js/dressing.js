@@ -1,0 +1,308 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toonGradient, toonMesh } from './toon.js';
+import { canvas, glowTex, additive, withColor } from './decor.js';
+import { S } from './stages.js';
+
+// Mobilier unique par zone + vie de fond. Placé une fois sur toute la longueur du stage (pas dans les tuiles
+// recyclées : c'est ce qui casse la répétition). Feintes de budget :
+//  - tout le mobilier opaque = 1 mesh toon à couleurs par sommet (+ son contour) ;
+//  - écrans, voyants, ampoules = 1 mesh basique ; halos et flaques = 1 mesh additif ;
+//  - seuls les éléments animés (pubs qui défilent, feux de détresse, vapeur, drone, chat, gyrophare,
+//    éclaboussures, poussière) sont des objets à part, peu nombreux.
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+const tint = (geo, hex) => {
+  const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return geo;
+};
+const place = (geo, x, y, z, rz = 0, ry = 0) => geo.applyMatrix4(M4.compose(V.set(x, y, z), Q.setFromEuler(new THREE.Euler(0, ry, rz)), ONE));
+const box = (w, h, d, x, y, z, hex, rz = 0, ry = 0) => tint(place(new THREE.BoxGeometry(w, h, d), x, y, z, rz, ry), hex);
+const cyl = (r, h, x, y, z, hex, rx = 0) => tint(new THREE.CylinderGeometry(r, r, h, 10).applyMatrix4(M4.compose(V.set(x, y, z), Q.setFromEuler(new THREE.Euler(rx, 0, 0)), ONE)), hex);
+const blob = (r, x, y, z, hex) => tint(new THREE.SphereGeometry(r, 8, 6).scale(1, 0.75, 1).translate(x, y, z), hex);
+const quad = (w, h, x, y, z, hex, k, flat = false) => withColor(new THREE.PlaneGeometry(w, h), hex, k,
+  new THREE.Matrix4().makeTranslation(x, y, z).multiply(flat ? new THREE.Matrix4().makeRotationX(-Math.PI / 2) : new THREE.Matrix4()));
+
+// texture de texte qui défile (pubs, tableau des départs)
+function scroller(text, fg, bg, font) {
+  const t = canvas(512, 64, (g, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.font = font; g.textBaseline = 'middle'; g.fillStyle = fg; g.shadowColor = fg; g.shadowBlur = 8;
+    g.fillText(text, 8, h / 2);
+  });
+  t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+
+// silhouettes (chat, rat) dessinées en canvas
+function critter(kind) {
+  return canvas(64, 32, (g) => {
+    g.fillStyle = kind === 'rat' ? '#3a3a40' : '#08080a';
+    g.beginPath(); g.ellipse(30, 20, kind === 'rat' ? 12 : 16, kind === 'rat' ? 6 : 7, 0, 0, 7); g.fill(); // corps
+    g.beginPath(); g.arc(kind === 'rat' ? 44 : 48, kind === 'rat' ? 18 : 13, kind === 'rat' ? 5 : 6, 0, 7); g.fill(); // tête
+    if (kind === 'cat') { g.beginPath(); g.moveTo(44, 9); g.lineTo(46, 2); g.lineTo(49, 8); g.moveTo(50, 8); g.lineTo(53, 2); g.lineTo(54, 10); g.fill(); }
+    g.strokeStyle = g.fillStyle; g.lineWidth = kind === 'rat' ? 1.5 : 3;
+    g.beginPath(); g.moveTo(15, 18); g.quadraticCurveTo(4, kind === 'rat' ? 26 : 8, 2, kind === 'rat' ? 24 : 4); g.stroke(); // queue
+    g.lineWidth = 2.5; for (const x of [22, 38]) { g.beginPath(); g.moveTo(x, 24); g.lineTo(x + 2, 31); g.stroke(); }
+  });
+}
+
+export class Dressing {
+  constructor(game) {
+    this.game = game;
+    this.scene = game.scene;
+    this.solid = []; this.lit = []; this.glow = [];
+    this.anim = [];
+    this.t = 0;
+    if (S.theme === 'metro') this.metro(); else this.street();
+    const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
+    if (this.solid.length) toonMesh(mergeGeometries(this.solid), mat, this.scene);
+    if (this.lit.length) this.scene.add(new THREE.Mesh(mergeGeometries(this.lit), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    if (this.glow.length) { const g = new THREE.Mesh(mergeGeometries(this.glow), additive(glowTex())); g.renderOrder = 5; this.scene.add(g); }
+  }
+
+  // panneau animé (texture qui défile)
+  board(tex, w, h, x, y, z, speed) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+    m.position.set(x, y, z);
+    this.scene.add(m);
+    this.anim.push((dt) => { tex.offset.x = (tex.offset.x + speed * dt) % 1; });
+  }
+
+  // ---------------- Rue (stage 1)
+  street() {
+    const { solid, lit, glow } = this;
+    // distributeurs de boissons éclairés
+    for (const x of [-2.2, 19.5, 48.5]) {
+      solid.push(box(0.9, 1.9, 0.55, x, 0.95, -1.72, 0xb8202a));
+      lit.push(tint(place(new THREE.PlaneGeometry(0.62, 1.1), x - 0.08, 1.15, -1.44), 0xf4f0e0));
+      for (let r = 0; r < 4; r++) lit.push(tint(place(new THREE.PlaneGeometry(0.5, 0.06), x - 0.08, 0.75 + r * 0.26, -1.435), [0x3fe0ff, 0xff8a3c, 0x5aff8a, 0xff4fa0][r]));
+      glow.push(quad(1.8, 2.2, x, 1.2, -1.42, '#fff2d8', 0.25), quad(1.6, 1.4, x, 0.014, -1.1, '#ffd8b0', 0.18, true));
+    }
+    // stand de ramen : comptoir, toit, rideau (noren), lanternes rouges ; la vapeur est animée plus bas
+    const sx = 12.5;
+    solid.push(box(2.2, 1.0, 0.6, sx, 0.5, -1.7, 0x5a3a26), box(2.5, 0.12, 0.8, sx, 2.2, -1.62, 0x2a1a14));
+    for (const dx of [-1.15, 1.15]) solid.push(box(0.08, 2.2, 0.08, sx + dx, 1.1, -1.4, 0x2a1a14));
+    const noren = canvas(256, 64, (g, w, h) => {
+      g.fillStyle = '#7a1a22'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#0a0606'; for (let x = 51; x < w; x += 51) g.fillRect(x, 10, 3, h);
+      g.fillStyle = '#f4e8d8'; g.font = 'bold 34px "Noto Sans JP", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ラーメン', w / 2, h / 2 + 4);
+    });
+    const nm = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.55), new THREE.MeshToonMaterial({ map: noren, gradientMap: toonGradient() }));
+    nm.position.set(sx, 1.85, -1.27);
+    this.scene.add(nm);
+    for (const dx of [-1.0, 1.0]) { lit.push(blob(0.13, sx + dx, 1.95, -1.25, 0xff3a2a)); glow.push(quad(1.1, 1.1, sx + dx, 1.95, -1.22, '#ff4a30', 0.5)); }
+    glow.push(quad(3, 1.8, sx, 0.015, -0.9, '#ff9a60', 0.22, true));
+    this.steam(sx, 1.05, -1.6);
+    // sacs-poubelle
+    for (const x of [1.4, 22.6, 38.4, 56.8]) for (let k = 0; k < 3; k++) solid.push(blob(0.24 + (k % 2) * 0.06, x + k * 0.32 - 0.3, 0.2, -1.72 + (k % 2) * 0.1, k % 2 ? 0x17171c : 0x1f1f26));
+    // climatiseurs muraux
+    for (const x of [-8, -1, 7, 15, 26, 33, 44, 52, 60]) solid.push(box(0.7, 0.45, 0.3, x, 2.75, -1.85, 0x5c5e66));
+    // barrières de chantier basses au bord de la chaussée, lampes orange qui clignotent
+    // (rien de haut au premier plan : ça masquerait le couloir de combat avant)
+    for (const x of [16, 50]) {
+      for (const dx of [-0.8, 0.8]) solid.push(box(0.08, 0.5, 0.08, x + dx, 0.25, 1.62, 0x2a2a2e));
+      solid.push(box(1.9, 0.16, 0.05, x, 0.42, 1.62, 0xd8d8d0));
+      for (let k = 0; k < 4; k++) solid.push(box(0.22, 0.16, 0.055, x - 0.66 + k * 0.44, 0.42, 1.62, 0xc83a2a));
+      for (const dx of [-0.6, 0.6]) solid.push(cyl(0.12, 0.38, x + dx * 2.2, 0.19, 1.7, 0xe06a1a));
+    }
+    this.hazards([16, 50].flatMap((x) => [[x - 0.8, 0.6, 1.66], [x + 0.8, 0.6, 1.66]]));
+    // scooters couchés
+    for (const x of [31, -4.8]) {
+      solid.push(box(1.4, 0.35, 0.4, x, 0.35, 1.48, 0x9a2a3a, 0.08), box(0.5, 0.5, 0.36, x + 0.55, 0.5, 1.48, 0x9a2a3a, -0.3));
+      solid.push(cyl(0.24, 0.12, x - 0.55, 0.24, 1.48, 0x0c0c10, Math.PI / 2), cyl(0.24, 0.12, x + 0.6, 0.24, 1.48, 0x0c0c10, Math.PI / 2));
+    }
+    // écrans publicitaires qui défilent
+    const ad = scroller('NEO COLA ★ 夜の街 ★ NO PAST NO LIMIT ★ ネオ東京 ★ ', '#ff4fa0', '#12061a', 'bold 34px "Russo One", sans-serif');
+    for (const x of [1.9, 37.6]) { this.board(ad, 1.5, 0.75, x, 1.4, -1.97, 0.06); glow.push(quad(2.6, 1.6, x, 1.4, -1.95, '#ff4fa0', 0.3)); }
+    // câbles tendus au-dessus de la rue
+    const pts = [];
+    for (let x = -12; x < 66; x += 5.5) {
+      const x2 = x + 5.5, y = 3.7 + Math.sin(x) * 0.15;
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8, b = (k + 1) / 8;
+        pts.push(x + (x2 - x) * a, y - Math.sin(a * Math.PI) * 0.35, -1.6, x + (x2 - x) * b, y - Math.sin(b * Math.PI) * 0.35, -1.6);
+      }
+    }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.scene.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0x050507 })));
+    // vie : drone, chat, gyrophare, éclaboussures de pluie
+    this.drone();
+    this.critter('cat', 1.5, 0.11, 6.5);
+    this.police();
+    this.splashes();
+  }
+
+  // ---------------- Métro (stage 2)
+  metro() {
+    const { solid, lit, glow } = this;
+    // bancs (un cassé)
+    [-3.2, 21, 40.5, 58].forEach((x, i) => {
+      const r = i === 1 ? 0.25 : 0;
+      solid.push(box(1.6, 0.08, 0.42, x, 0.45 + r * 0.6, -1.66, 0x4a3a2c, r), box(1.6, 0.45, 0.06, x, 0.75 + r * 0.6, -1.86, 0x4a3a2c, r));
+      for (const dx of [-0.65, 0.65]) solid.push(box(0.06, 0.45, 0.4, x + dx, 0.22, -1.66, 0x2a2a2e));
+    });
+    // tourniquets hors service
+    for (const x of [7.6, 8.4, 9.2]) { solid.push(box(0.22, 1.0, 0.6, x, 0.5, -1.62, 0x6a6c72)); lit.push(tint(place(new THREE.PlaneGeometry(0.12, 0.08), x, 0.98, -1.31), x === 8.4 ? 0x5aff8a : 0xff3a2a)); }
+    // distributeurs morts (écran qui grésille, animé)
+    for (const x of [15, 52]) solid.push(box(0.9, 1.9, 0.55, x, 0.95, -1.72, 0x2a3a3c));
+    this.deadScreens = new THREE.Mesh(mergeGeometries([15, 52].map((x) => place(new THREE.PlaneGeometry(0.6, 0.9), x - 0.08, 1.2, -1.44))), new THREE.MeshBasicMaterial({ color: 0x6affd8 }));
+    this.scene.add(this.deadScreens);
+    // flaques qui reflètent les néons
+    for (const [x, z] of [[-6, 0.3], [1.5, -0.6], [10, 0.8], [18, -0.2], [26, 0.5], [33, -0.9], [41, 0.2], [48, -0.5], [55, 0.7], [61, -0.2]]) {
+      glow.push(quad(1.4 + (x % 3) * 0.3, 0.7, x, 0.012, z, (x | 0) % 2 ? '#7affd8' : '#ff4fa0', 0.16, true));
+    }
+    // sacs et gravats
+    for (const x of [-1, 12, 29, 45, 60]) for (let k = 0; k < 3; k++) solid.push(blob(0.2 + (k % 2) * 0.07, x + k * 0.3, 0.16, -1.74 + (k % 2) * 0.08, k ? 0x3a3a3e : 0x26262a));
+    // tableaux des départs (LED orange qui défilent)
+    const led = scroller('回送 · OUT OF SERVICE · 旧新宿 · 運休 · KYŪ-SHINJUKU · 回送 · ', '#ffaa30', '#0a0806', 'bold 30px monospace');
+    for (const x of [-6.5, 33.5]) { solid.push(box(2.2, 0.55, 0.12, x, 3.0, -1.92, 0x16161a)); this.board(led, 2.0, 0.42, x, 3.0, -1.855, 0.05); glow.push(quad(3, 1.2, x, 3.0, -1.84, '#ffaa30', 0.18)); }
+    // câbles qui pendent du plafond, près des piliers
+    const pts = [];
+    for (const x of [-11, -2, 7.5, 16, 25, 34.5, 43, 52, 61]) {
+      for (let k = 0; k < 6; k++) { const a = k / 6, b = (k + 1) / 6; pts.push(x + a * 1.6, 4.1 - Math.sin(a * Math.PI) * 0.9, -1.8, x + b * 1.6, 4.1 - Math.sin(b * Math.PI) * 0.9, -1.8); }
+      pts.push(x + 1.6, 4.1, -1.8, x + 1.75, 3.2, -1.8); // brin arraché
+    }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.scene.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0x0a0a0c })));
+    this.sparkAt = [-2 + 1.75, 25 + 1.75, 52 + 1.75]; // bouts de câbles arrachés qui crachent des étincelles
+    this.sparkT = 1;
+    // vie : rats, poussière dans la lumière
+    this.critter('rat', 0.9, 0.06, 4);
+    this.dust();
+  }
+
+  // ---------------- éléments animés
+  steam(x, y, z) {
+    const tex = glowTex();
+    for (let k = 0; k < 3; k++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xb8b0a8, transparent: true, depthWrite: false, opacity: 0 }));
+      this.scene.add(m);
+      const s = { m, t: k * 0.9 };
+      this.anim.push((dt) => {
+        s.t = (s.t + dt) % 2.7;
+        const k2 = s.t / 2.7;
+        m.position.set(x + Math.sin(s.t * 1.7) * 0.15, y + k2 * 1.4, z + k2 * 0.3);
+        const sc = 0.3 + k2 * 1.1; m.scale.set(sc, sc, 1);
+        m.material.opacity = Math.sin(k2 * Math.PI) * 0.22;
+      });
+    }
+  }
+
+  hazards(list) {
+    const m = new THREE.Mesh(mergeGeometries(list.map(([x, y, z]) => quad(0.5, 0.5, x, y, z, '#ffa020', 0.9))), additive(glowTex()));
+    m.renderOrder = 6;
+    this.scene.add(m);
+    this.anim.push(() => { m.visible = Math.floor(this.t * 1.6) % 2 === 0; });
+  }
+
+  drone() {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.35), new THREE.MeshBasicMaterial({ color: 0x0c0c10 })));
+    const red = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xff2a2a, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const wht = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xc8f0ff, blending: THREE.AdditiveBlending, depthWrite: false }));
+    red.position.x = -0.2; wht.position.x = 0.2; red.scale.setScalar(0.4); wht.scale.setScalar(0.5);
+    g.add(red, wht);
+    g.visible = false;
+    this.scene.add(g);
+    const d = { t: 6 };
+    this.anim.push((dt) => {
+      d.t -= dt;
+      if (d.t <= 0 && !g.visible) { g.visible = true; d.dir = Math.random() < 0.5 ? 1 : -1; d.x = this.game.camX - d.dir * 9; d.y = 3.3 + Math.random() * 0.4; }
+      if (!g.visible) return;
+      d.x += d.dir * 2.6 * dt;
+      g.position.set(d.x, d.y + Math.sin(this.t * 3) * 0.06, -0.8);
+      red.visible = Math.floor(this.t * 3) % 2 === 0;
+      if (Math.abs(d.x - this.game.camX) > 9.5 && d.t < -1) { g.visible = false; d.t = 14 + Math.random() * 10; }
+    });
+  }
+
+  // chat ou rat qui traverse le long du mur de temps en temps
+  critter(kind, size, y, every) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: critter(kind), transparent: true, depthWrite: false }));
+    m.scale.set(size, size / 2, 1);
+    m.visible = false;
+    this.scene.add(m);
+    const c = { t: every * 0.6 };
+    this.anim.push((dt) => {
+      c.t -= dt;
+      if (c.t <= 0 && !m.visible) { m.visible = true; c.dir = Math.random() < 0.5 ? 1 : -1; c.x = this.game.camX - c.dir * 7; m.scale.x = size * c.dir; }
+      if (!m.visible) return;
+      c.x += c.dir * (kind === 'rat' ? 4.5 : 3.4) * dt;
+      m.position.set(c.x, y + size / 4 + Math.abs(Math.sin(this.t * 14)) * 0.03, -1.55);
+      if (Math.abs(c.x - this.game.camX) > 7.5 && c.t < -1) { m.visible = false; c.t = every + Math.random() * every; }
+    });
+  }
+
+  // gyrophare : la façade clignote rouge / bleu quelques secondes, de temps en temps
+  police() {
+    const tex = glowTex();
+    const mk = (hex) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 4), new THREE.MeshBasicMaterial({ map: tex, color: hex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return m; };
+    const r = mk(0xff2030), b = mk(0x2050ff);
+    const p = { t: 12, on: 0 };
+    this.anim.push((dt) => {
+      p.t -= dt;
+      if (p.t <= 0) { p.on = 3.5; p.t = 25 + Math.random() * 15; p.x = this.game.camX + (Math.random() - 0.5) * 4; }
+      if (p.on > 0) {
+        p.on -= dt;
+        const ph = Math.floor(this.t * 5) % 2;
+        r.visible = ph === 0 && p.on > 0; b.visible = ph === 1 && p.on > 0;
+        r.position.set(p.x - 1.5, 2.2, -1.95); b.position.set(p.x + 1.5, 2.2, -1.95);
+      } else { r.visible = b.visible = false; }
+    });
+  }
+
+  // éclaboussures de pluie au sol autour de la caméra (anneaux plats qui s'élargissent)
+  splashes() {
+    const ring = canvas(64, 64, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.stroke(); });
+    const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const list = [];
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: ring, color: 0x9ab8e8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.renderOrder = 4;
+      this.scene.add(m);
+      list.push({ m, t: Math.random() * 0.5 });
+    }
+    this.anim.push((dt) => {
+      for (const s of list) {
+        s.t -= dt;
+        if (s.t <= 0) { s.t = 0.35 + Math.random() * 0.4; s.dur = s.t; s.m.position.set(this.game.camX + (Math.random() - 0.5) * 11, 0.02, -1.4 + Math.random() * 2.7); }
+        const k = 1 - s.t / s.dur, sc = 0.05 + k * 0.28;
+        s.m.scale.set(sc, 1, sc * 0.6);
+        s.m.material.opacity = (1 - k) * 0.5;
+      }
+    });
+  }
+
+  // poussière en suspension dans la lumière des néons (points qui dérivent autour de la caméra)
+  dust() {
+    const N = 140, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 16; pos[i * 3 + 1] = 0.3 + Math.random() * 3.2; pos[i * 3 + 2] = -1.8 + Math.random() * 3; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xcfe8d8, size: 0.025, transparent: true, opacity: 0.55, depthWrite: false }));
+    pts.frustumCulled = false;
+    this.scene.add(pts);
+    this.anim.push((dt) => {
+      pts.position.x = this.game.camX;
+      for (let i = 0; i < N; i++) {
+        pos[i * 3] += Math.sin(this.t * 0.3 + i) * 0.05 * dt;
+        pos[i * 3 + 1] += (Math.sin(this.t * 0.5 + i * 1.7) * 0.04 - 0.02) * dt;
+        if (pos[i * 3 + 1] < 0.2) pos[i * 3 + 1] = 3.5;
+      }
+      geo.attributes.position.needsUpdate = true;
+    });
+  }
+
+  update(dt) {
+    this.t += dt;
+    for (const f of this.anim) f(dt);
+    // métro : écrans morts qui grésillent, câbles arrachés qui crachent des étincelles près de la caméra
+    if (this.deadScreens) this.deadScreens.visible = Math.random() > 0.08;
+    if (this.sparkAt && (this.sparkT -= dt) <= 0) {
+      this.sparkT = 1.5 + Math.random() * 3;
+      const x = this.sparkAt.find((sx) => Math.abs(sx - this.game.camX) < 7);
+      if (x !== undefined) this.game.juice.sparks(V.set(x, 3.2, -1.8), Math.random() < 0.5 ? 1 : -1, 10, 0.4, [1, 0.85, 0.45]);
+    }
+  }
+}

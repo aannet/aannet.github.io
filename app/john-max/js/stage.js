@@ -46,6 +46,7 @@ export class Stage {
     this.state = 'fight';
     this.goEl.classList.remove('on');
     this.locEl.textContent = S.place + ' // ' + Z.name;
+    this.game.level.setMood(i);
     this.stageEl.textContent = `${STAGE_N}-${i + 1}`;
     if (Z.boss) { this.game.ui.message(S.bossName, 1.4); music.setLevel(2); }
     if (i === 0 && STAGE_N === 1) setTimeout(() => this.game.ui.tip('paf', 'PAF ×3 : JAB, CROSS, CROCHET · KICK POUR FINIR', 'btn-attack'), 1200);
