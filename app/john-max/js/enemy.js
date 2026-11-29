@@ -351,7 +351,10 @@ export class Enemy extends Character {
           break;
         }
         const reach = T.attack === 'swing' ? (T.swing ? 1.0 : 1.25) : 0.95;
-        lean = this.moveTo(hero.x + side * (mine ? reach : wait), mine ? hero.z : lane(this.waitSlot % 2 ? 0.55 : -0.55), dt);
+        // en attente : il ne recule pas quand John fonce sur lui (sinon impossible de le saisir), il tient sa place
+        let tx = hero.x + side * (mine ? reach : wait);
+        if (!mine && (tx - this.x) * side > 0) tx = this.x;
+        lean = this.moveTo(tx, mine ? hero.z : lane(this.waitSlot % 2 ? 0.55 : -0.55), dt);
         this.facing = toHero;
         if (mine && adx < reach + 0.2 && adz < 0.28) {
           if (T.attack === 'swing') { this.swingN = 0; const A = T.swing ? T.swing[0] : SWING; this.startAttack(A.clip, A.speed); }
@@ -423,6 +426,7 @@ export class Enemy extends Character {
         }
         const A = T.attack === 'swing' ? (T.swing ? T.swing[this.swingN] : SWING) : PUNCH;
         const ct = this.model.actions[A.clip].time;
+        this.winding = ct < A.active[0] * 0.6; // début de l'armé : John peut encore le saisir en marchant dedans
         if (ct < A.active[0]) { this.facing = toHero; this.warnK = 0.25 + 0.5 * (ct / A.active[0]); }
         else if (ct >= A.active[1]) this.recovering = true; // fin de l'actif : plus d'armure, punissable au jab
         else if (ct < A.active[1]) {

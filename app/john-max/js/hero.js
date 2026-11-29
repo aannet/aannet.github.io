@@ -298,7 +298,7 @@ export class Hero extends Character {
         this.canSeen = c || null;
       }
       // saisie : pousser le stick contre un ennemi debout
-      const grabTarget = this.grabCandidate(mx);
+      const grabTarget = this.grabCandidate(mx, mz);
       this.grabT = grabTarget ? this.grabT + dt : 0;
       if (grabTarget && this.grabT > this.grabNeed) { this.grabT = 0; this.startGrab(grabTarget); }
       else if (input.take('jump', CFG.inputBuffer)) this.startJump();
@@ -484,7 +484,7 @@ export class Hero extends Character {
     if (canCancel && !A.weapon && !A.kick && input.take('kick', CFG.inputBuffer)) return this.startAttack(0, A.name === 'jab' || A.name === 'cross' ? KICK_FIN : KICK); // finisseur
     // saisie depuis la fin d'un coup : pousser vers un ennemi sonné
     if (canCancel && !A.weapon) {
-      const g = this.grabCandidate(input.move.x);
+      const g = this.grabCandidate(input.move.x, input.move.z);
       this.grabT = g ? this.grabT + dt : 0;
       if (g && this.grabT > this.grabNeed) { this.grabT = 0; return this.startGrab(g); }
     }
@@ -504,13 +504,19 @@ export class Hero extends Character {
   // debout, il faut insister un peu (grabDelay ×2) pour ne pas saisir en voulant juste avancer.
   // Avant : seulement sonné ou immobile, à 0,78 m. Le recul du jab l'envoyait à ~1 m et le sonné finissait
   // avant que John arrive : la saisie ne partait jamais en vrai combat.
-  grabCandidate(mx) {
-    if (this.weapon || this.carrying || Math.abs(mx) < 0.5 || this.game.input.pressedWithin('attack', 0.12)) return null;
+  // Saisie automatique au contact : il suffit de marcher dans un ennemi qui ne frappe pas (approche, sonné, début
+  // de l'armé, ou fin de coup raté). L'ennemi qui a le jeton passe à l'attaque avant le contact : sans le début de
+  // l'armé, on ne saisissait que les ennemis en attente, ~1 fois sur 10. Les ennemis en attente ne reculent plus devant John (enemy.js), sinon on ne les touchait jamais.
+  grabCandidate(mx, mz = 0) {
+    const ml = Math.hypot(mx, mz);
+    if (this.weapon || this.carrying || ml < 0.35 || this.game.input.pressedWithin('attack', 0.12)) return null;
     for (const e of this.game.enemies) {
-      if (!e.grabbable() || !(e.state === 'hitstun' || e.state === 'stun' || e.state === 'approach')) continue;
-      const dx = e.x - this.x;
-      if (Math.sign(dx) === Math.sign(mx) && Math.abs(dx) < 0.9 && Math.abs(e.z - this.z) < 0.4) {
-        this.grabNeed = e.state === 'approach' ? CFG.grabDelay * 2 : CFG.grabDelay;
+      const st = e.state;
+      if (!e.grabbable() || !(st === 'hitstun' || st === 'stun' || st === 'approach' || (st === 'attack' && (e.recovering || e.winding)))) continue;
+      // au contact (même s'il est un peu décalé en profondeur) et en marchant vers lui
+      const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz * 1.4);
+      if (Math.abs(dx) < 0.85 && Math.abs(dz) < 0.6 && d < 0.95 && (mx * dx + mz * dz) > 0.4 * ml * Math.hypot(dx, dz)) {
+        this.grabNeed = st === 'approach' ? CFG.grabDelay : 0.03;
         return e;
       }
     }

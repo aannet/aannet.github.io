@@ -2,6 +2,10 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.11.1 — 2026-11-29
+
+- **Grab triggers on contact**: walk into an enemy and John grabs him, even slightly off-lane or walking diagonally. Works on enemies approaching, stunned, at the start of their wind-up or recovering from a whiffed attack. Waiting enemies no longer back away when John rushes them. Before, the enemy you walked to was usually the one already attacking, so grabs fired about 1 time in 10; scripted test: 6/6.
+
 ## 0.11.0 — 2026-11-29
 
 - Worn vending machines: greasy glass with dirty drips, rust streaks from screws and joints, kick grime at the bottom, dents, scratches, faded or torn stickers, marker tags, cracked glass, chipped edges. 5 variants (the 2 dead metro machines are the most damaged), one canvas atlas, one draw call for all machines.

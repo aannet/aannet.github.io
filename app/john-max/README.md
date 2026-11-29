@@ -25,7 +25,7 @@ The HELP button on the title screen lists everything.
 - **Telegraphs:** every enemy glows red (with a beep) before striking, for a minimum time per type (thug ~0.38 s, knife 0.28 s, brute 0.45 s, bosses 0.28-0.32 s). Light hits do not interrupt an enemy mid-attack, but a whiffed attack (recovery) can be punished with a jab.
 - **Charged Punch:** hold PUNCH (0.35 s), John freezes shoulder back while orange energy builds, the cross fires on release. Damage, knockback and a ranged shockwave scale with the charge; slow-mo at full charge.
 - **Smash:** full special gauge → UP. Invincible windup, 40 damage, cyan/violet lightning on impact, breaks every breakable within 3 m and launches nearby enemies; it even floors bosses. The gauge fills twice as slowly as before: one smash every couple of waves.
-- **Grab:** push into an enemy who is not attacking (instant when stunned, a short push when standing). PUNCH throws forward, UP throws behind; a thrown enemy bowls over others.
+- **Grab:** walk into an enemy and John grabs him on contact (approaching, stunned, early wind-up or whiffed attack). PUNCH throws forward, UP throws behind; a thrown enemy bowls over others.
 - **Air:** reduced air control, one air strike per jump (knocks down, catches airborne enemies — juggle).
 - **Roll:** stick direction, invincible for 75 % of its duration, cancels the end of an attack or a charge.
 - **Knockdown:** three hits taken within 4 s (or a heavy hit) floors John; he drops his weapon and gets up with 1 s of invincibility.
