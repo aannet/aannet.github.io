@@ -341,6 +341,7 @@ export class Juice {
   }
 
   dust(x, z, amount = 1) {
+    this.onDust?.(x, z, amount);
     const n = Math.round(3 + amount * 4);
     for (let k = 0; k < n; k++) {
       const p = _dp.set(x + (Math.random() - 0.5) * 0.9 * amount, 0.12, z + (Math.random() - 0.5) * 0.4); // copié par spawn

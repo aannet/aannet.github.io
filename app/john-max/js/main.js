@@ -8,6 +8,7 @@ import { Hero } from './hero.js';
 import { Hazards } from './enemy.js';
 import { Stage } from './stage.js';
 import { Dressing } from './dressing.js';
+import { Debris } from './debris.js';
 import { Weapons } from './weapons.js';
 import { Blobs } from './blobs.js';
 import { UI, buildGui, loadSavedCfg } from './ui.js';
@@ -75,6 +76,8 @@ async function boot() {
   game.weapons = new Weapons(game);
   game.dressing = new Dressing(game);
   game.blobs = new Blobs(scene);
+  game.debris = new Debris(game, S.zones);
+  game.juice.onDust = (x, z, a) => { if (a >= 0.7) { game.debris.blast(x, z, 0.5 + a * 0.6, a); game.dressing.poke(x, z, 1 + a * 0.6, a); } }; // chaque gros nuage (chute, impact) soulève les débris
 
   game.onKO = (enemy) => {
     enemy.ko = true;
@@ -315,6 +318,7 @@ async function boot() {
     world.step();
     bowling();
     game.level.sync(gdt);
+    game.debris.update();
     game.weapons.update(gdt);
     game.bottles.update(gdt);
     game.stage.update(gdt);

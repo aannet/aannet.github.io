@@ -88,6 +88,7 @@ export class Hero extends Character {
     game.input.rumble(320, 1);
     sfx.smash();
     game.level.breakables.smashArea(this.x, this.z, R);
+    game.debris?.blast(this.x, this.z, R + 0.4, 2.2);
     for (const e of game.enemies) {
       if (!e.active || e.ko || e.state === 'enter' || Math.hypot(e.x - this.x, (e.z - this.z) * 1.5) > R) continue;
       const dir = Math.sign(e.x - this.x) || this.facing;
@@ -431,6 +432,7 @@ export class Hero extends Character {
       this.x += this.dodgeDir.x * d;
       this.z += this.dodgeDir.y * d;
       lean = -this.dodgeDir.y * 0.6;
+      if ((this.rollKick = (this.rollKick || 0) - dt) <= 0) { this.rollKick = 0.08; this.game.debris?.blast(this.x + this.dodgeDir.x * 0.3, this.z, 0.55, 0.55); } // la roulade balaie les débris
       if (!this.dusted && k > 0.45) { this.dusted = true; this.game.juice.dust(this.x, this.z, 0.6); }
       if (k >= 1) this.setState('free');
     }
@@ -506,6 +508,7 @@ export class Hero extends Character {
     const k = this.chargeK;
     this.game.juice.energyBurst(this.tip('fistR', _p), 0.4 + k);
     if (k < 0.6) return;
+    this.game.debris?.blast(this.x + this.facing * 1.2, this.z, 2, 1.2);
     for (const e of this.game.enemies) {
       if (this.hitSet.has(e) || !e.hittable()) continue;
       const dx = (e.x - this.x) * this.facing;

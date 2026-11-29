@@ -31,6 +31,8 @@ Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
 
 - **No `updateMatrixWorld(true)` in per-character updates.** `renderer.render` does it; `getWorldPosition()` updates its own parent chain when you need a bone position mid-tick.
 - **Physics bodies must be able to sleep.** Rolling cylinders (weapons) kept Rapier awake and tripled `world.step`. Give dynamic props angular/linear damping and skip `translation()`/`rotation()` reads when `isSleeping()`.
+- **Only touch physics bodies you read back.** Debris sync only near the camera; an impulse given off-camera moves the body while its instance stays put. Gate impulses on the same range as the sync.
+- **A spring beats a joint** for purely visual motion (lanterns): no bodies, no step cost.
 - **Rapier is pinned to 0.19.3**: 0.21 remaps soft bodies on every step (~240 wasm↔JS calls, ~1 MB/s garbage) and is twice the download. Re-measure before upgrading.
 - **Precompile every shader at load** with `renderer.compileAsync` and temporarily add off-scene objects (inactive enemies, health bars). A plain `render()` only compiles what the frustum sees; first appearances stuttered 20–100 ms on Android.
 - **Shared geometry for spawned pieces**; never `new *Geometry` in a hit or break path without disposing it.

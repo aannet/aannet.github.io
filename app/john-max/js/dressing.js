@@ -92,7 +92,7 @@ export class Dressing {
     const nm = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.55), new THREE.MeshToonMaterial({ map: noren, gradientMap: toonGradient() }));
     nm.position.set(sx, 1.85, -1.27);
     this.scene.add(nm);
-    for (const dx of [-1.0, 1.0]) { lit.push(blob(0.13, sx + dx, 1.95, -1.25, 0xff3a2a)); glow.push(quad(1.1, 1.1, sx + dx, 1.95, -1.22, '#ff4a30', 0.5)); }
+    for (const dx of [-1.18, 1.18]) this.lantern(sx + dx, 2.16, -1.16); // au bord du toit, devant le rideau
     glow.push(quad(3, 1.8, sx, 0.015, -0.9, '#ff9a60', 0.22, true));
     this.steam(sx, 1.05, -1.6);
     // sacs-poubelle
@@ -182,6 +182,57 @@ export class Dressing {
         const sc = 0.3 + k2 * 1.1; m.scale.set(sc, sc, 1);
         m.material.opacity = Math.sin(k2 * Math.PI) * 0.22;
       });
+    }
+  }
+
+  // Lanterne suspendue : pendule amorti (pas de moteur physique, un ressort suffit), poussée par les persos qui
+  // passent dessous, les corps projetés et les souffles (chutes, smash). 1 mesh + 1 halo par lanterne.
+  lantern(x, y, z) {
+    const len = 0.3;
+    this.lanternGlow ??= additive(glowTex());
+    const geo = mergeGeometries([box(0.015, len, 0.015, 0, -len / 2, 0, 0x18100c), blob(0.15, 0, -len - 0.12, 0, 0xff3a2a),
+      box(0.12, 0.03, 0.12, 0, -len + 0.01, 0, 0x2a1a10), box(0.1, 0.03, 0.1, 0, -len - 0.24, 0, 0x2a1a10)]);
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    pivot.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true })));
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), this.lanternGlow);
+    halo.position.set(0, -len - 0.12, 0.03); halo.renderOrder = 5;
+    pivot.add(halo);
+    this.scene.add(pivot);
+    const L = { x, z, a: 0, w: 0, b: 0, wb: 0 };
+    (this.lanterns ??= []).push(L);
+    this.anim.push((dt) => {
+      // ressort amorti : période ~1,1 s, s'arrête en 3-4 s
+      L.w += (-32 * L.a - 1.6 * L.w) * dt; L.a += L.w * dt;
+      L.wb += (-32 * L.b - 1.6 * L.wb) * dt; L.b += L.wb * dt;
+      pivot.rotation.set(L.b, 0, L.a);
+    });
+  }
+
+  // Pousse les lanternes proches (souffle de chute, smash)
+  poke(x, z, r, k) {
+    if (!this.lanterns) return;
+    for (const L of this.lanterns) {
+      const d = Math.hypot(L.x - x, (L.z - z) * 1.5);
+      if (d < r) { const f = (1 - d / r) * k; L.w += Math.sign(L.x - x || 1) * f * 6; L.wb += (Math.random() - 0.5) * f * 2; }
+    }
+  }
+
+  // Les persos qui passent sous une lanterne la frôlent (plus fort s'ils sont projetés)
+  brush(dt) {
+    if (!this.lanterns || dt <= 0) return;
+    const g = this.game, chars = this._chars ??= [];
+    chars.length = 0; chars.push(g.hero); for (let i = 0; i < g.enemies.length; i++) chars.push(g.enemies[i]);
+    for (const c of chars) {
+      const vx = (c.x - (c._lx ?? c.x)) / dt;
+      c._lx = c.x;
+      if (Math.abs(vx) < 1) continue;
+      for (const L of this.lanterns) {
+        if (Math.abs(c.x - L.x) > 0.4 || Math.abs(c.z - L.z) > 0.45) continue;
+        const k = c.y > 0.3 ? 2.2 : 0.5; // corps projeté : la lanterne valse
+        L.w += Math.sign(vx) * Math.min(Math.abs(vx), 8) * k * dt * 12;
+        L.wb += (Math.random() - 0.5) * k * dt * 4;
+      }
     }
   }
 
@@ -291,6 +342,7 @@ export class Dressing {
 
   update(dt) {
     this.t += dt;
+    this.brush(dt);
     for (const f of this.anim) f(dt);
     // métro : écrans morts qui grésillent, câbles arrachés qui crachent des étincelles près de la caméra
     if (this.deadScreens) this.deadScreens.visible = Math.random() > 0.08;

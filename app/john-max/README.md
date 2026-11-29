@@ -2,7 +2,7 @@
 
 *NO PAST. NO LIMIT.* A 2.5D beat'em up playable in a mobile browser. Art direction inspired by *Replaced* (pixel art, rainy night, neon). Hero sheet: [`docs/john-max.md`](docs/john-max.md). Three.js + Rapier, native ES modules, no build step.
 
-**Before changing code, read [`docs/HOWTODEV.md`](docs/HOWTODEV.md)**: rules learned from past bugs and measured slowdowns. Pending optimizations: [`docs/PERF-BACKLOG.md`](docs/PERF-BACKLOG.md).
+**Before changing code, read [`docs/HOWTODEV.md`](docs/HOWTODEV.md)**: rules learned from past bugs and measured slowdowns. Pending optimizations: [`docs/PERF-BACKLOG.md`](docs/PERF-BACKLOG.md). Parked ideas: [`docs/IDEAS.md`](docs/IDEAS.md).
 
 ## Running
 
@@ -63,6 +63,8 @@ Each stage is data in `js/stages.js` (theme, zones, waves, pool, props, glass, w
 
 - **No repetition:** 3 facade (street) / wall (metro) variants with increasing wear (cracks, rust, soot, peeling plaster, fallen tiles) rotate every 30 m; a front accent light changes hue each zone.
 - **Unique props per zone** (`js/dressing.js`): street — glowing vending machines, ramen stall with curtain, lanterns and steam, trash bags, AC units, blinking roadwork barriers, scrolling ad screens, overhead cables; metro — benches (one broken), turnstiles, dead flickering vending machines, puddles reflecting the neon, LED departure boards, torn cables spitting sparks.
+- **Physics debris** (`js/debris.js`): cans, papers and cardboard boxes (3 instanced meshes, Rapier bodies created asleep and damped) fly up when someone falls, rolls or smashes nearby, and the ghost train sweeps the metro platform. At most 8 woken by one blast; only bodies near the camera are read back.
+- **Swinging lanterns** at the ramen stall: a damped spring (no physics engine), pushed by characters passing under them, thrown bodies and blasts.
 - **Background life:** a drone with blinking lights, a cat (street) or rats (metro) crossing, red/blue police lights sweeping the facade, rain splashes, floating dust.
 
 ## Kick
