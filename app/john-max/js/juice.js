@@ -359,28 +359,36 @@ export class Juice {
       if (f.t <= 0) { f.rig.setFlash(0); this.flashes.splice(i, 1); }
     }
 
+    // étincelles et gouttes : ni envoi de buffer ni draw call quand plus rien ne vit
     const sp = this.sPos, sv = this.sVel;
+    let ns = 0;
     for (let i = 0; i < MAXS; i++) {
       if (this.sLife[i] <= 0) continue;
       this.sLife[i] -= dt;
       const o = i * 6;
       if (this.sLife[i] <= 0) { sp[o + 1] = sp[o + 4] = -100; continue; }
+      ns++;
       sv[i * 3 + 1] -= 16 * dt;
       sp[o] += sv[i * 3] * dt; sp[o + 1] += sv[i * 3 + 1] * dt; sp[o + 2] += sv[i * 3 + 2] * dt;
       sp[o + 3] = sp[o] - sv[i * 3] * 0.035; sp[o + 4] = sp[o + 1] - sv[i * 3 + 1] * 0.035; sp[o + 5] = sp[o + 2] - sv[i * 3 + 2] * 0.035;
     }
-    this.streaks.geometry.attributes.position.needsUpdate = true;
-    this.streaks.geometry.attributes.color.needsUpdate = true;
+    if (ns || this.sAlive) { this.streaks.geometry.attributes.position.needsUpdate = true; this.streaks.geometry.attributes.color.needsUpdate = true; }
+    this.sAlive = ns;
+    this.streaks.visible = this.sparkDots.visible = ns > 0;
 
     const dp = this.dPos, dv = this.dVel;
+    let nd = 0;
     for (let i = 0; i < MAXD; i++) {
       if (this.dLife[i] <= 0) continue;
       this.dLife[i] -= dt;
       if (this.dLife[i] <= 0 || dp[i * 3 + 1] < 0.02) { dp[i * 3 + 1] = -100; this.dLife[i] = 0; continue; }
+      nd++;
       dv[i * 3 + 1] -= 12 * dt;
       dp[i * 3] += dv[i * 3] * dt; dp[i * 3 + 1] += dv[i * 3 + 1] * dt; dp[i * 3 + 2] += dv[i * 3 + 2] * dt;
     }
-    this.drops.geometry.attributes.position.needsUpdate = true;
+    if (nd || this.dAlive) this.drops.geometry.attributes.position.needsUpdate = true;
+    this.dAlive = nd;
+    this.drops.visible = nd > 0;
 
     this.stars.update(dt);
     this.rays.update(dt);

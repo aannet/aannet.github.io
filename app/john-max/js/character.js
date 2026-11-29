@@ -8,6 +8,10 @@ const NO_BLOCK = new Set(['knock', 'grabbed', 'down', 'enter']);
 
 // Base commune héros / ennemis : modèle riggé + AnimationMixer, capsule cinématique (pousse le décor).
 // La logique de chaque perso choisit les clips ; la base gère la lecture et le placement.
+// Tous les clips Quaternius posent les orteils ~4,5 cm plus bas que la pose de repos (mesuré : os ball à -0,03
+// en idle, jab, garde ; +0,016 au repos). On remonte le modèle d'autant plutôt que de retoucher chaque clip.
+const FOOT_LIFT = 0.045;
+
 export class Character {
   constructor(game, look, opts = {}) {
     this.game = game;
@@ -73,9 +77,9 @@ export class Character {
     this.lean += (leanTarget - this.lean) * (1 - Math.exp(-10 * dt));
     this.pitch += (pitchTarget - this.pitch) * (1 - Math.exp(-14 * dt));
     const root = this.model.root;
-    root.position.set(this.x, this.y, this.z);
+    root.position.set(this.x, this.y + FOOT_LIFT, this.z);
     root.rotation.set(this.pitch, this.yaw + this.lean * this.facing, 0, 'YXZ');
-    root.updateMatrixWorld(true);
+    // pas de updateMatrixWorld ici : renderer.render le refait, et tip() / getWorldPosition mettent à jour leurs parents
     this.body.setNextKinematicTranslation({ x: this.x, y: 0.9, z: this.z });
   }
 

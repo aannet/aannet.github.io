@@ -2,6 +2,8 @@
 
 *NO PAST. NO LIMIT.* A 2.5D beat'em up playable in a mobile browser. Art direction inspired by *Replaced* (pixel art, rainy night, neon). Hero sheet: [`docs/john-max.md`](docs/john-max.md). Three.js + Rapier, native ES modules, no build step.
 
+**Before changing code, read [`docs/HOWTODEV.md`](docs/HOWTODEV.md)**: rules learned from past bugs and measured slowdowns.
+
 ## Running
 
 - Start with the PLAY button (or Enter). Fullscreen on first tap. For instant fullscreen, browser menu → "Add to Home screen" (manifest `display: fullscreen`, landscape).
@@ -105,7 +107,9 @@ Pause › OPTIONS: sound, music, vibration, quality (360/540/720 lines), FPS cou
 - Rendered at 540 lines with MSAA, upscaled (2-3× fewer pixels than native); `pixelated` look at ≤360 lines.
 - No shadow map (instanced blob shadows), no post-process (neon, glows, reflections are merged additive quads), rain fully in the vertex shader, facades painted in canvas textures.
 - Double-sided transparent materials in a single pass (`forceSinglePass`), HUD portrait rendered once at load in a corner of the main canvas.
-- Rapier only read for awake bodies, shared geometries, CCD only on the thrown trash can.
+- Rapier 0.19.3 (0.21 allocates on every step), only read for awake bodies, damped weapons so they fall asleep, shared geometries, CCD only on thrown objects.
+- All shaders precompiled at load (`compileAsync`, off-scene objects included); Rapier, lil-gui and models downloaded in parallel; non-blocking web fonts.
+- Faded-out animation actions are stopped; constant UAL2 tracks are stripped at load (195 → ~66 tracks per clip).
 - HUD bars use `scaleX`, pulses use opacity, glow filters limited to the buttons, title screen set to `display:none` after fading.
 
 ## Characters and animations

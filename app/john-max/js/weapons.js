@@ -104,7 +104,8 @@ class Weapon {
     this.game.scene.add(this.group);
     _q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2 + 0.2);
     this.body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, y, z)
-      .setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w }).setAngvel({ x: 0, y: 2, z: 4 }).setCcdEnabled(true));
+      .setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w }).setAngvel({ x: 0, y: 2, z: 4 }).setCcdEnabled(true)
+      .setAngularDamping(3).setLinearDamping(0.3)); // sinon le cylindre roule sans fin et Rapier ne dort jamais
     world.createCollider(R.ColliderDesc.cylinder(this.def.len / 2, this.radius).setDensity(0.6).setCollisionGroups(groups(G.PROPS, 0xffff)), this.body);
   }
 
@@ -124,7 +125,6 @@ class Weapon {
   }
 
   points(out) {
-    this.group.updateMatrixWorld(true);
     for (let i = 0; i < 3; i++) this.marks[i].getWorldPosition(out[i]);
     return out;
   }
@@ -149,7 +149,8 @@ class Weapon {
     this.game.ui.message('CRACK!', 0.8);
     const half = this.def.len / 2;
     for (let i = 0; i < 2; i++) {
-      const m = toonMesh(new THREE.CylinderGeometry(this.radius * 0.9, this.radius, half, 8), this.mat, scene);
+      this.pieceGeo ??= new THREE.CylinderGeometry(this.radius * 0.9, this.radius, half, 8); // partagée : pas de fuite GPU à chaque casse
+      const m = toonMesh(this.pieceGeo, this.mat, scene);
       const off = new THREE.Vector3(0, i ? -half / 2 : half / 2, 0).applyQuaternion(_q);
       const b = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(_p.x + off.x, _p.y + off.y, _p.z + off.z)
         .setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w })
@@ -190,11 +191,13 @@ class Weapon {
     }
     if (this.state !== 'ground') return;
     if (this.noPick > 0) this.noPick -= dt;
-    const t = this.body.translation(), r = this.body.rotation();
-    this.group.position.set(t.x, t.y, t.z);
-    this.group.quaternion.set(r.x, r.y, r.z, r.w);
-    const v = this.body.linvel();
-    if (!(this.noPick > 0) && !hero.weapon && !hero.carrying && hero.state === 'free' && t.y < 0.4 && Math.hypot(v.x, v.y, v.z) < 2.5 &&
+    // endormie : rien à relire dans Rapier (3 appels wasm par arme et par tick)
+    const asleep = this.body.isSleeping();
+    if (!asleep) { const t = this.body.translation(), r = this.body.rotation(); this.group.position.set(t.x, t.y, t.z); this.group.quaternion.set(r.x, r.y, r.z, r.w); }
+    const t = this.group.position;
+    let slow = asleep;
+    if (!slow) { const v = this.body.linvel(); slow = Math.hypot(v.x, v.y, v.z) < 2.5; }
+    if (!(this.noPick > 0) && !hero.weapon && !hero.carrying && hero.state === 'free' && t.y < 0.4 && slow &&
         Math.hypot(t.x - hero.x, t.z - hero.z) < 0.6) this.pickUp(hero);
   }
 }

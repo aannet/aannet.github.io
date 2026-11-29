@@ -442,7 +442,6 @@ export class Enemy extends Character {
       }
       case 'grabbed':
         this.step(dt);
-        this.updateBar();
         return;
       case 'hitstun': {
         if (this.t >= this.stunDur) {
@@ -504,7 +503,6 @@ export class Enemy extends Character {
     this.x += this.kx * dt;
     this.clampArena();
     this.step(dt, lean);
-    this.updateBar();
   }
 
   // ---- Boss : choisit entre combo (près), charge (loin, aligné) et saut + onde de choc (tous les 3 coups)

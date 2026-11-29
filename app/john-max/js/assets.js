@@ -35,6 +35,7 @@ function makeGuardRun(jog, guard) {
 }
 
 // Charge les personnages, coiffures et animations (GLB compressés meshopt).
+const isConst = (t) => { const v = t.values, s = t.getValueSize(); for (let i = s; i < v.length; i++) if (Math.abs(v[i] - v[i % s]) > 1e-4) return false; return true; };
 const FILES = {
   male: 'assets/chars/male.glb',
   female: 'assets/chars/female.glb',
@@ -66,7 +67,12 @@ export async function loadLibrary(onProgress) {
   await Promise.all(keys.map(async (k) => {
     const gltf = await load(FILES[k]);
     lib[k] = gltf;
-    for (const c of gltf.animations) lib.clips[c.name] = c;
+    for (const c of gltf.animations) {
+      // les clips UAL2 animent T, R et S des 65 os (195 pistes) : 2/3 sont constantes et imposent en plus les
+      // proportions du squelette UAL2. On ne garde que les rotations et les pistes qui bougent (root et bassin intacts).
+      if (k === 'anims_ual2') c.tracks = c.tracks.filter((t) => t.name.endsWith('.quaternion') || /^(root|pelvis)\./.test(t.name) || !isConst(t));
+      lib.clips[c.name] = c;
+    }
     onProgress && onProgress(++done / keys.length);
   }));
   // Garde = 1re frame du jab, dans une action à part pour pouvoir fondre jab → garde

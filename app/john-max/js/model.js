@@ -210,6 +210,9 @@ export class Model {
     if (!a) return null;
     const { fade = 0.12, loop = /_Loop$/.test(name), speed = 1, from = 0 } = opts;
     if (this.current === a && loop) { a.timeScale = speed; return a; }
+    // crossFadeFrom laisse l'ancienne action active à poids 0 : sans ça, 12 actions restaient appliquées à chaque frame
+    if (this.prev && this.prev !== a && this.prev !== this.current) this.prev.stop();
+    this.prev = this.current;
     a.reset();
     a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     a.clampWhenFinished = !loop;

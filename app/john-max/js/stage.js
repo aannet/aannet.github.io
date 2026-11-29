@@ -87,13 +87,18 @@ export class Stage {
 
   // GAME OVER : la zone repart de sa première vague (ennemis rangés, héros replacé en début de zone)
   restartZone() {
-    const g = this.game;
-    for (const e of [...g.enemies]) { e.deactivate(); g.enemies.splice(g.enemies.indexOf(e), 1); }
+    const g = this.game, h = g.hero;
+    for (let i = g.enemies.length - 1; i >= 0; i--) g.enemies[i].deactivate();
+    g.enemies.length = 0;
     g.tokens.clear();
     this.queue.length = 0;
     if (this.boss) { this.boss = null; this.bossEl.classList.remove('on'); }
-    g.hero.x = ZONES[this.zone].x0 + 3;
-    g.hero.setState('free');
+    // tout l'état de chute du héros, pas seulement son state (downSent oublié = plus jamais de menu à la mort suivante)
+    Object.assign(h, { downSent: false, vx: 0, vy: 0, kx: 0, y: 0, held: null, wasMoving: undefined });
+    h.setState('free');
+    // mort pendant GO : la zone était finie, on ne la rejoue pas, John repart au début de la suivante
+    if (this.state === 'go') { h.x = ZONES[this.zone + 1].x0 + 1; return; }
+    h.x = ZONES[this.zone].x0 + 3;
     this.enterZone(this.zone);
   }
 
@@ -123,6 +128,7 @@ export class Stage {
     // victoire acquise : plus rien ne doit toucher John pendant le ralenti
     if (g.hero.held) { g.hero.held = null; g.hero.setState('free'); }
     g.hero.invuln = 99;
+    if (g.hero.hp <= 0) { g.hero.hp = 1; g.hero.downSent = false; } // KO croisé : la victoire l'emporte sur le game over
     g.bottles.shock = null;
     g.bottles.ring.visible = false;
     g.time.slowmo(1.6);

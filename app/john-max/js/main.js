@@ -33,13 +33,14 @@ window.addEventListener('pointerdown', goFullscreen);
 
 async function boot() {
   loadSavedCfg();
-  progress(0.25, 'Physics…');
-  const { default: R } = await import('@dimforge/rapier3d-compat');
-  await R.init();
-  progress(0.45, 'Debug panel…');
-  const { default: GUI } = await import('lil-gui');
-  progress(0.5, 'Characters…');
-  const lib = await loadLibrary((k) => progress(0.5 + 0.4 * k, 'Characters…'));
+  // physique, panneau et modèles téléchargés en parallèle (en série, chaque saut réseau s'additionnait)
+  progress(0.25, 'Characters…');
+  const rapierP = import('@dimforge/rapier3d-compat').then(async ({ default: R }) => { await R.init(); return R; });
+  const guiP = import('lil-gui');
+  const lib = await loadLibrary((k) => progress(0.25 + 0.6 * k, 'Characters…'));
+  progress(0.88, 'Physics…');
+  const R = await rapierP;
+  const { default: GUI } = await guiP;
   progress(0.92, 'Street…');
 
   // Rendu en résolution réduite (CFG.renderLines) puis agrandi : 2 à 4 fois moins de pixels qu'en natif.
@@ -97,6 +98,12 @@ async function boot() {
   game.input.onMenu = toggleGui;
 
   // Pause (bouton ❚❚, P / Échap, Start) et écran K.O. : la boucle ne fait plus avancer le jeu
+  // Un 2e doigt n'émet pas de click (pointeur non primaire) : on écoute pointerup au toucher, click en repli (clavier, souris).
+  const tap = (el, fn) => {
+    let t = 0;
+    el.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') { t = performance.now(); fn(e); } });
+    el.addEventListener('click', (e) => { if (performance.now() - t > 500) fn(e); });
+  };
   const pauseEl = document.getElementById('pause');
   const pauseTitle = document.getElementById('pause-title'), pauseSub = document.getElementById('pause-sub');
   const resumeBtn = document.getElementById('pause-resume');
@@ -104,9 +111,11 @@ async function boot() {
   let gameOver = false, continues = 0, gameOvers = 0;
   const appEl = document.getElementById('app'), staticEl = document.getElementById('static');
   const rankEl = document.getElementById('rank');
-  const record = (key, v) => { let b = 0; try { b = +localStorage.getItem(key) || 0; if (v > b) { localStorage.setItem(key, String(v)); b = v; } } catch (e) { /* idem */ } return b; };
+  // vrai seulement si le record est battu (égaler ou faire 0 au premier essai ne compte pas)
+  const record = (key, v) => { try { const b = +localStorage.getItem(key) || 0; if (v > b) { localStorage.setItem(key, String(v)); return true; } } catch (e) { /* idem */ } return false; };
   const setPause = (on) => {
     if (gameOver && !on) return;
+    if (on && game.hero.state === 'charge') { game.hero.stopCharge(); game.hero.setState('free'); } // sinon grondement et lueur continuent dans le menu
     game.paused = on;
     music.pause(on);
     pauseEl.classList.toggle('on', on);
@@ -114,11 +123,13 @@ async function boot() {
   };
   const togglePause = () => {
     if (optEl.classList.contains('on')) { optEl.classList.remove('on'); return; }
-    if (!loader.classList.contains('gone') || help.classList.contains('on') || gameOver) return;
+    if (!loader.classList.contains('gone') || help.classList.contains('on')) return;
+    // écrans de fin : Start / P valident (pas pendant l'extinction télé, le menu n'est pas encore là)
+    if (gameOver) { if (pauseEl.classList.contains('on')) resumeBtn.click(); return; }
     setPause(!game.paused);
   };
   game.input.onPause = togglePause;
-  document.getElementById('btn-pause').addEventListener('click', togglePause);
+  tap(document.getElementById('btn-pause'), togglePause);
   matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches && loader.classList.contains('gone') && !game.paused) setPause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && loader.classList.contains('gone') && !game.paused) setPause(true); });
   // John à 0 PV : il tombe, puis CONTINUER ? (vie pleine, les ennemis proches sont repoussés)
@@ -145,6 +156,7 @@ async function boot() {
   let won = false, nextStage = 1, zoneReset = false, run = null;
   game.onStageClear = ({ time, kos, stage }) => {
     won = gameOver = true;
+    game.hero.stopCharge();
     const m = Math.floor(time / 60), sec = String(Math.floor(time % 60)).padStart(2, '0'), last = stage >= 2;
     try { localStorage.setItem('jmUnlocked', String(Math.max(+localStorage.getItem('jmUnlocked') || 1, stage + 1))); } catch (e) { /* stockage indisponible */ }
     const h = game.hero, ui = game.ui;
@@ -153,9 +165,9 @@ async function boot() {
     const [sA, sB, sC] = S.rank, grade = final >= sA ? 'S' : final >= sB ? 'A' : final >= sC ? 'B' : 'C';
     ui.setScore(final);
     const best = record('jmBest' + stage, final);
-    const arcade = run && last ? record('jmBestArcade', final) : 0;
+    const arcade = run && last && record('jmBestArcade', final);
     pauseTitle.textContent = 'STAGE CLEAR';
-    pauseSub.textContent = `SCORE ${final}${best === final ? ' · NEW RECORD!' : ''} · KO ${kos} · ${m}:${sec}${arcade === final && run ? ' · ARCADE RECORD!' : ''}${last ? ' · TO BE CONTINUED…' : ''}`;
+    pauseSub.textContent = `SCORE ${final}${best ? ' · NEW RECORD!' : ''} · KO ${kos} · ${m}:${sec}${arcade ? ' · ARCADE RECORD!' : ''}${last ? ' · TO BE CONTINUED…' : ''}`;
     rankEl.textContent = grade;
     rankEl.className = 'on r' + grade;
     pauseEl.classList.add('over');
@@ -166,7 +178,7 @@ async function boot() {
     music.finish();
     pauseEl.classList.add('on');
   };
-  resumeBtn.addEventListener('click', () => {
+  tap(resumeBtn, () => {
     if (won) { location.search = '?stage=' + nextStage + (nextStage > 1 ? '&run=1' : ''); return; } // stage suivant : nouveau chargement, la partie continue
     if (gameOver) {
       gameOver = false;
@@ -176,6 +188,7 @@ async function boot() {
       h.invuln = 2;
       if (zoneReset) {
         gameOvers++; h.lives = 3; game.ui.lives(3); game.ui.setScore(0); game.stage.restartZone();
+        game.ui.kos = 0; game.ui.koEl.textContent = '00'; game.ui.comboN = 0;
         staticEl.classList.remove('on', 'dim'); appEl.classList.remove('tvoff'); appEl.classList.add('tvon');
         setTimeout(() => appEl.classList.remove('tvon'), 750);
       }
@@ -192,7 +205,7 @@ async function boot() {
     }
     setPause(false);
   });
-  document.getElementById('pause-help').addEventListener('click', () => openHelp(true));
+  tap(document.getElementById('pause-help'), () => openHelp(true));
 
   // Options joueur (pause > OPTIONS), gardées dans le navigateur
   const OPT_KEY = 'jmOptions';
@@ -208,14 +221,14 @@ async function boot() {
     for (const c of optEl.querySelectorAll('.choice')) for (const b of c.children) b.classList.toggle('on', +b.dataset.v === +opts[c.dataset.opt]);
     try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch (e) { /* idem */ }
   };
-  optEl.addEventListener('click', (e) => {
+  tap(optEl, (e) => {
     const b = e.target.closest('.choice button');
     if (b) { opts[b.parentElement.dataset.opt] = +b.dataset.v; applyOpts(); }
   });
-  document.getElementById('pause-options').addEventListener('click', () => optEl.classList.add('on'));
-  document.getElementById('opt-back').addEventListener('click', () => optEl.classList.remove('on'));
+  tap(document.getElementById('pause-options'), () => optEl.classList.add('on'));
+  tap(document.getElementById('opt-back'), () => optEl.classList.remove('on'));
   // le panneau avancé s'ouvre par-dessus la pause : le jeu reste gelé, l'image se redessine pour voir l'effet des réglages
-  document.getElementById('opt-advanced').addEventListener('click', () => { optEl.classList.remove('on'); if (!guiOn) toggleGui(); });
+  tap(document.getElementById('opt-advanced'), () => { optEl.classList.remove('on'); if (!guiOn) toggleGui(); });
   applyOpts();
 
   // Caméra
@@ -358,7 +371,13 @@ async function boot() {
   game.hero.anim('Guard', { speed: 0, loop: true }); // pose de garde
   for (let i = 0; i < 20; i++) game.hero.step(1 / 60);
   snapshotPortrait();
-  renderer.render(scene, camera); // compile les shaders pendant l'écran titre
+  // compile tous les shaders pendant l'écran titre, y compris hors champ (vitrines) et hors scène (ennemis, barres de vie) :
+  // un render() ne compile que ce qui passe le frustum, le reste saccadait à la 1re apparition
+  const warm = game.stage.pool[0];
+  if (warm) { scene.add(warm.model.root, warm.bar); warm.model.root.visible = warm.bar.visible = true; }
+  try { await renderer.compileAsync(scene, camera); } catch (e) { /* compileAsync absent : le render suffit */ }
+  if (warm) { scene.remove(warm.model.root, warm.bar); warm.model.root.visible = warm.bar.visible = false; }
+  renderer.render(scene, camera);
   progress(1, 'Ready');
   const loader = document.getElementById('loader');
   loader.classList.add('ready');

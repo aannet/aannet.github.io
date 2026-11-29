@@ -5,7 +5,7 @@
 | Library | Version | License | Source |
 |---|---|---|---|
 | Three.js | 0.187.0 | MIT | https://threejs.org |
-| Rapier (`@dimforge/rapier3d-compat`) | 0.21.0 | Apache-2.0 | https://rapier.rs |
+| Rapier (`@dimforge/rapier3d-compat`) | 0.19.3 | Apache-2.0 | https://rapier.rs |
 | lil-gui | 0.21.0 | MIT | https://lil-gui.georgealways.com |
 | Bangers font | — | SIL OFL 1.1 | Google Fonts |
 

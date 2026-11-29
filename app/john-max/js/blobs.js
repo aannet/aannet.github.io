@@ -31,16 +31,16 @@ export class Blobs {
 
   update(game) {
     let i = 0;
-    for (const ch of [game.hero, ...game.enemies]) {
-      if (ch.active !== false) this.set(i++, ch.x, ch.z, 0.9 * (ch.hScale || 1), ch.y);
-    }
+    const h = game.hero, es = game.enemies; // pas de [hero, ...enemies] : un tableau alloué par frame
+    this.set(i++, h.x, h.z, 0.9 * (h.hScale || 1), h.y);
+    for (let k = 0; k < es.length; k++) { const ch = es[k]; if (ch.active !== false) this.set(i++, ch.x, ch.z, 0.9 * (ch.hScale || 1), ch.y); }
     for (const p of game.level.props) {
       const t = p.mesh.position;
       if (Math.abs(t.x - game.camX) < 9) this.set(i++, t.x, t.z, 0.75, Math.max(0, t.y - 0.3));
     }
     for (const w of game.weapons.items) {
       if (w.state !== 'ground' || !w.body) continue;
-      const t = w.body.translation();
+      const t = w.group.position; // déjà synchronisée, sans appel wasm
       this.set(i++, t.x, t.z, 0.8, t.y);
     }
     const f = game.weapons.flying;

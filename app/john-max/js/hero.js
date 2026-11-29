@@ -89,7 +89,7 @@ export class Hero extends Character {
     sfx.smash();
     game.level.breakables.smashArea(this.x, this.z, R);
     for (const e of game.enemies) {
-      if (!e.active || e.state === 'enter' || Math.hypot(e.x - this.x, (e.z - this.z) * 1.5) > R) continue;
+      if (!e.active || e.ko || e.state === 'enter' || Math.hypot(e.x - this.x, (e.z - this.z) * 1.5) > R) continue;
       const dir = Math.sign(e.x - this.x) || this.facing;
       const near = 1 - Math.min(1, Math.abs(e.x - this.x) / R) * 0.4; // plus fort au contact
       this.hitSet.add(e);
@@ -114,6 +114,11 @@ export class Hero extends Character {
     this.anim('Punch_Cross', { fade: 0.1, restart: true, from: 0.1, speed: 0 });
     sfx.chargeStart();
     this.setState('charge');
+  }
+
+  setState(s) {
+    super.setState(s);
+    if (s !== 'free') this.wasMoving = undefined;
   }
 
   stopCharge() {
@@ -267,9 +272,12 @@ export class Hero extends Character {
       const v = Math.hypot(dx, dz) / dt;
       const moving = v > 0.2;
       // démarrage / arrêt : petit nuage de poussière, et un léger recul du buste au freinage
+      // undefined = on vient d'entrer en free (après un coup, un saut...) : pas de poussière parasite
       if (moving !== this.wasMoving) {
-        this.game.juice.dust(this.x - this.facing * 0.15, this.z, moving ? 0.15 : 0.25);
-        if (!moving) this.brakeT = 0.14;
+        if (this.wasMoving !== undefined) {
+          this.game.juice.dust(this.x - this.facing * 0.15, this.z, moving ? 0.15 : 0.25);
+          if (!moving) this.brakeT = 0.14;
+        }
         this.wasMoving = moving;
       }
       this.brakeT = Math.max(0, (this.brakeT || 0) - dt);
