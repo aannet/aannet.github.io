@@ -50,6 +50,8 @@ Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
 
 ## Decor
 
+- **Decor that looks usable must be usable.** Parked hover bikes read as pickups or rideable vehicles; players tried and nothing happened, so they were removed. Static set dressing stays generic (bins, benches, machines) or gets a real interaction.
+
 - Underground = no rain. Localized effects (leaks over puddles) beat a full-screen shader re-tinted: the metro drips read as rain.
 
 - **Imported vertex colors are sRGB**: convert to linear (`** 2.2`) before merging with `THREE.Color`-tinted geometry, or they come out washed out.

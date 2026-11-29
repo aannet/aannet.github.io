@@ -10,7 +10,7 @@ Parked ideas, not scheduled. Each line says why it is worth doing and what it co
 4. **Crate stacks:** an enemy thrown into a stack of 4–5 crates topples it in cascade. Rewards throws, already central to the combat.
 5. **Luggage cart** (metro): walk into it to push it, it rolls and knocks enemies down; an enemy can send it back at you.
 
-6. **Biker enemy** (Streets of Rage bikers): rides one of the hover bikes (`assets/props/bikes.glb`) across the lane, knocks John down; jump or roll over. KAGE could make his entrance on the Gun Bike.
+6. **Biker enemy** (Streets of Rage bikers): rides a hover bike across the lane (needs a bike model; the Max Parata voxel bikes were tried as parked decor and removed in 0.13.3), knocks John down; jump or roll over. KAGE could make his entrance on the Gun Bike.
 
 ## Skill progression (2026-11-29)
 

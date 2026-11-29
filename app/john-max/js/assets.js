@@ -45,7 +45,6 @@ const FILES = {
   hair_long: 'assets/chars/hair_long.glb',
   anims_ual1: 'assets/chars/anims_ual1.glb',
   anims_ual2: 'assets/chars/anims_ual2.glb',
-  bikes: 'assets/props/bikes.glb', // motos à coussin d'air (Max Parata), 38 Ko pour les trois
 };
 
 export async function loadLibrary(onProgress) {

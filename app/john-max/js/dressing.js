@@ -21,27 +21,6 @@ const place = (geo, x, y, z, rz = 0, ry = 0) => geo.applyMatrix4(M4.compose(V.se
 const box = (w, h, d, x, y, z, hex, rz = 0, ry = 0) => tint(place(new THREE.BoxGeometry(w, h, d), x, y, z, rz, ry), hex);
 const cyl = (r, h, x, y, z, hex, rx = 0) => tint(new THREE.CylinderGeometry(r, r, h, 10).applyMatrix4(M4.compose(V.set(x, y, z), Q.setFromEuler(new THREE.Euler(rx, 0, 0)), ONE)), hex);
 const blob = (r, x, y, z, hex) => tint(new THREE.SphereGeometry(r, 8, 6).scale(1, 0.75, 1).translate(x, y, z), hex);
-// Modèle importé (couleurs par sommet) converti au format des boîtes (position, normale, uv, couleur RGB float,
-// indexé) pour être fusionné dans le même mesh toon : aucun draw call en plus.
-function fromModel(mesh, x, y, z, ry = 0, rz = 0, gain = 1) {
-  const src = mesh.geometry, g = new THREE.BufferGeometry(), n = src.attributes.position.count;
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
-  const sp = src.attributes.position, sn = src.attributes.normal, sc = src.attributes.color;
-  for (let i = 0; i < n; i++) {
-    P[i * 3] = sp.getX(i); P[i * 3 + 1] = sp.getY(i); P[i * 3 + 2] = sp.getZ(i);
-    if (sn) { N[i * 3] = sn.getX(i); N[i * 3 + 1] = sn.getY(i); N[i * 3 + 2] = sn.getZ(i); }
-    // couleurs du .ply en sRGB : passage en linéaire comme THREE.Color le fait pour les boîtes (sinon délavées)
-    C[i * 3] = sc.getX(i) ** 2.2 * gain; C[i * 3 + 1] = sc.getY(i) ** 2.2 * gain; C[i * 3 + 2] = sc.getZ(i) ** 2.2 * gain;
-  }
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-  g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  g.setIndex(Array.from(src.index.array));
-  g.applyMatrix4(mesh.matrixWorld); // nœud quantifié par meshopt : échelle et décalage portés par le nœud
-  if (!sn) g.computeVertexNormals();
-  return g.applyMatrix4(M4.compose(V.set(x, y, z), Q.setFromEuler(new THREE.Euler(0, ry, rz)), ONE));
-}
 const quad = (w, h, x, y, z, hex, k, flat = false) => withColor(new THREE.PlaneGeometry(w, h), hex, k,
   new THREE.Matrix4().makeTranslation(x, y, z).multiply(flat ? new THREE.Matrix4().makeRotationX(-Math.PI / 2) : new THREE.Matrix4()));
 
@@ -196,7 +175,6 @@ export class Dressing {
   // ---------------- Rue (stage 1)
   street() {
     const { solid, lit, glow } = this;
-    this.bikes([['scooter', -4.6, 0.12], ['tracer', 22.9, Math.PI - 0.1], ['gunbike', 40.9, 0.08]]);
     // distributeurs de boissons éclairés
     for (const x of [-2.2, 19.5, 48.5]) {
       solid.push(box(0.9, 1.9, 0.55, x, 0.95, -1.72, 0xb8202a));
@@ -255,21 +233,6 @@ export class Dressing {
   }
 
   // ---------------- Métro (stage 2)
-  // Motos à coussin d'air garées le long du mur, en vol stationnaire au-dessus d'un halo cyan. Une dès le premier
-  // écran, puis une par zone entre les caisses ; couleurs éclaircies (palette voxel très sombre sous une lumière de
-  // nuit) et halo marqué, sinon elles passaient inaperçues. Fusionnées dans le mesh toon : aucun draw call en plus.
-  bikes(list) {
-    const bikes = this.game.lib?.bikes?.scene;
-    if (!bikes) return;
-    bikes.updateMatrixWorld(true);
-    for (const [name, x, ry] of list) {
-      const m = bikes.getObjectByName(name);
-      if (!m?.geometry) continue;
-      this.solid.push(fromModel(m, x, 0.3, -1.62, ry, 0, 1.5));
-      this.glow.push(quad(2.6, 1.3, x, 0.015, -1.55, '#3af4ff', 0.6, true), quad(2.2, 0.7, x, 0.2, -1.5, '#3af4ff', 0.28), quad(3.2, 2.2, x, 0.9, -1.9, '#3af4ff', 0.14));
-    }
-  }
-
   // Parc (stage 3) : bancs en bois, corbeilles, un distributeur, un socle de statue, des poteaux indicateurs
   park() {
     const { solid, lit, glow } = this;
@@ -289,7 +252,6 @@ export class Dressing {
     lit.push(box(0.2, 0.16, 0.36, 8.5, 0.93, -1.75, 0xffc070));
     glow.push(quad(1.2, 1.0, 8.5, 0.95, -1.5, '#ffb860', 0.35));
     // poteaux indicateurs
-    this.bikes([['scooter', -0.5, -0.1], ['tracer', 27, Math.PI + 0.12], ['gunbike', 50.5, 0.06]]); // garées le long des allées
     for (const x of [12.5, 38]) solid.push(box(0.08, 1.6, 0.08, x, 0.8, -1.55, 0x3a2a20), box(0.8, 0.18, 0.04, x + 0.3, 1.45, -1.55, 0xd8c8a0, 0, 0.1), box(0.7, 0.18, 0.04, x - 0.25, 1.2, -1.55, 0xd8c8a0, 0, -0.15));
   }
 

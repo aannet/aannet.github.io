@@ -2,6 +2,10 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.13.3 — 2026-11-29
+
+- Hover bikes removed from the street and the park: they looked like objects you could take or ride, and you couldn't.
+
 ## 0.13.2 — 2026-11-29
 
 - Hover bikes parked in the park too (one in the first screen, one by the vending machine, one by the statue).
