@@ -48,11 +48,109 @@ function critter(kind) {
   });
 }
 
+// ---------------- Atlas d'usure des distributeurs (dessiné une fois en canvas, 5 × 160×336 px)
+const WEAR_N = 5;
+function wearAtlas() {
+  if (wearAtlas.t) return wearAtlas.t;
+  let s = 11;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const W = 160, H = 336;
+  wearAtlas.t = canvas(W * WEAR_N, H, (g) => {
+    for (let v = 0; v < WEAR_N; v++) {
+      const x0 = v * W, k = v < 3 ? 0.7 + v * 0.15 : 1.35; // métro (3, 4) : les plus abîmés
+      g.save(); g.beginPath(); g.rect(x0, 0, W, H); g.clip();
+      // crasse de bas en haut (coups de pied, éclaboussures du trottoir)
+      let gr = g.createLinearGradient(0, H, 0, H * 0.55);
+      gr.addColorStop(0, `rgba(18,12,8,${0.7 * k})`); gr.addColorStop(1, 'rgba(18,12,8,0)');
+      g.fillStyle = gr; g.fillRect(x0, 0, W, H);
+      // film gras sur la vitre (zone écran : u 0,07-0,76, v 0,1-0,68)
+      // taches floues (dégradés radiaux, pas des pois) et coulures de pluie sale
+      for (let i = 0; i < 16 * k; i++) {
+        const cx = x0 + W * (0.08 + r() * 0.66), cy = H * (0.1 + r() * 0.58), rr = 10 + r() * 26;
+        const rg = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+        rg.addColorStop(0, `rgba(45,36,24,${0.1 + r() * 0.12})`); rg.addColorStop(1, 'rgba(45,36,24,0)');
+        g.fillStyle = rg; g.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+      }
+      for (let i = 0; i < 10 * k; i++) {
+        const cx = x0 + W * (0.08 + r() * 0.66), cy = H * (0.1 + r() * 0.3), l = 20 + r() * 60;
+        const lg = g.createLinearGradient(0, cy, 0, cy + l);
+        lg.addColorStop(0, 'rgba(40,34,26,.22)'); lg.addColorStop(1, 'rgba(40,34,26,0)');
+        g.fillStyle = lg; g.fillRect(cx, cy, 1 + r() * 2, l);
+      }
+      // bords et coins plus sales (là où le chiffon ne passe jamais)
+      for (const [gx0, gx1] of [[x0, x0 + 16], [x0 + W, x0 + W - 16]]) {
+        const eg = g.createLinearGradient(gx0, 0, gx1, 0);
+        eg.addColorStop(0, `rgba(10,8,6,${0.45 * k})`); eg.addColorStop(1, 'rgba(10,8,6,0)');
+        g.fillStyle = eg; g.fillRect(Math.min(gx0, gx1), 0, 16, H);
+      }
+      // grain de saleté
+      for (let i = 0; i < 260 * k; i++) {
+        g.fillStyle = r() < 0.75 ? `rgba(15,10,6,${0.15 + r() * 0.3})` : `rgba(220,210,190,${0.08 + r() * 0.12})`;
+        g.fillRect(x0 + r() * W, r() * H, 1 + r() * 2, 1 + r() * 2);
+      }
+      // traînées de rouille qui coulent des vis et des joints
+      for (let i = 0; i < 9 * k; i++) {
+        const sx = x0 + r() * W, sy = r() < 0.5 ? r() * H * 0.12 : H * (0.68 + r() * 0.05), len = 20 + r() * 90;
+        gr = g.createLinearGradient(0, sy, 0, sy + len);
+        gr.addColorStop(0, `rgba(120,58,20,${0.45 + r() * 0.3})`); gr.addColorStop(1, 'rgba(120,58,20,0)');
+        g.fillStyle = gr; g.fillRect(sx, sy, 1.5 + r() * 3.5, len);
+      }
+      // bosses (ombre + reflet)
+      for (let i = 0; i < 3 * k; i++) {
+        const bx = x0 + r() * W, by = H * (0.7 + r() * 0.28), br = 6 + r() * 12;
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(bx, by, br, br * 0.7, 0, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx - 2, by - 2, br * 0.8, 3.6, 5.2); g.stroke();
+      }
+      // rayures claires
+      for (let i = 0; i < 22 * k; i++) {
+        const sx = x0 + r() * W, sy = r() * H, a = -0.6 + r() * 1.2, l = 6 + r() * 26;
+        g.strokeStyle = `rgba(230,225,215,${0.12 + r() * 0.2})`; g.lineWidth = 0.8;
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * l, sy + Math.sin(a) * l); g.stroke();
+      }
+      // autocollants délavés, déchirés, et traces de colle là où il en manque
+      for (let i = 0; i < 2 + (v % 3); i++) {
+        const sw = 22 + r() * 34, sh = 14 + r() * 30, sx = x0 + 8 + r() * (W - sw - 16), sy = H * (0.69 + r() * 0.2);
+        const torn = r() < 0.5;
+        g.fillStyle = torn ? 'rgba(230,225,205,.35)' : ['rgba(250,220,60,.8)', 'rgba(60,200,230,.75)', 'rgba(240,240,235,.8)', 'rgba(255,80,150,.7)'][(r() * 4) | 0];
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw, sy + r() * 4); g.lineTo(sx + sw - r() * 8, sy + sh);
+        g.lineTo(sx + sw * (0.3 + r() * 0.4), sy + sh - r() * 10); g.lineTo(sx, sy + sh); g.fill();
+        if (!torn) { g.fillStyle = 'rgba(20,20,24,.6)'; for (let l = 0; l < 3; l++) g.fillRect(sx + 4, sy + 4 + l * 5, sw * (0.4 + r() * 0.4), 2); }
+      }
+      // tag au marqueur
+      if (v !== 0) {
+        g.strokeStyle = ['', 'rgba(255,80,160,.75)', 'rgba(90,240,200,.7)', 'rgba(240,240,240,.6)', 'rgba(255,170,40,.7)'][v];
+        g.lineWidth = 3 + r() * 2; g.lineCap = 'round'; g.beginPath();
+        let tx = x0 + 18 + r() * 30, ty = H * (0.78 + r() * 0.1); g.moveTo(tx, ty);
+        for (let i = 0; i < 9; i++) { tx += 6 + r() * 10; ty += (r() - 0.5) * 26; g.quadraticCurveTo(tx - 6, ty - 18 * r(), tx, ty); }
+        g.stroke();
+      }
+      // vitre fêlée
+      if (v === 1 || v >= 3) {
+        const cx = x0 + W * (0.2 + r() * 0.45), cy = H * (0.2 + r() * 0.35);
+        g.strokeStyle = 'rgba(235,240,245,.55)'; g.lineWidth = 1;
+        for (let i = 0; i < 9; i++) {
+          let px = cx, py = cy; const a = r() * 6.28;
+          g.beginPath(); g.moveTo(px, py);
+          for (let j = 0; j < 4; j++) { px += Math.cos(a + (r() - 0.5) * 0.6) * (8 + r() * 14); py += Math.sin(a + (r() - 0.5) * 0.6) * (8 + r() * 14); g.lineTo(px, py); }
+          g.stroke();
+        }
+      }
+      // bords écaillés (peinture partie, métal sombre)
+      for (let i = 0; i < 14 * k; i++) {
+        const side = r() < 0.5 ? x0 + r() * 5 : x0 + W - r() * 5;
+        g.fillStyle = 'rgba(30,28,30,.7)'; g.fillRect(side - 3, r() * H, 3 + r() * 5, 4 + r() * 14);
+      }
+      g.restore();
+    }
+  });
+  return wearAtlas.t;
+}
+
 export class Dressing {
   constructor(game) {
     this.game = game;
     this.scene = game.scene;
-    this.solid = []; this.lit = []; this.glow = [];
+    this.solid = []; this.lit = []; this.glow = []; this.grime = [];
     this.anim = [];
     this.t = 0;
     if (S.theme === 'metro') this.metro(); else this.street();
@@ -60,6 +158,10 @@ export class Dressing {
     if (this.solid.length) toonMesh(mergeGeometries(this.solid), mat, this.scene);
     if (this.lit.length) this.scene.add(new THREE.Mesh(mergeGeometries(this.lit), new THREE.MeshBasicMaterial({ vertexColors: true })));
     if (this.glow.length) { const g = new THREE.Mesh(mergeGeometries(this.glow), additive(glowTex())); g.renderOrder = 5; this.scene.add(g); }
+    if (this.grime.length) {
+      const m = new THREE.Mesh(mergeGeometries(this.grime), new THREE.MeshToonMaterial({ map: wearAtlas(), gradientMap: toonGradient(), transparent: true, depthWrite: false }));
+      m.renderOrder = 2; this.scene.add(m);
+    }
   }
 
   // panneau animé (texture qui défile)
@@ -79,6 +181,7 @@ export class Dressing {
       lit.push(tint(place(new THREE.PlaneGeometry(0.62, 1.1), x - 0.08, 1.15, -1.44), 0xf4f0e0));
       for (let r = 0; r < 4; r++) lit.push(tint(place(new THREE.PlaneGeometry(0.5, 0.06), x - 0.08, 0.75 + r * 0.26, -1.435), [0x3fe0ff, 0xff8a3c, 0x5aff8a, 0xff4fa0][r]));
       glow.push(quad(1.8, 2.2, x, 1.2, -1.42, '#fff2d8', 0.25), quad(1.6, 1.4, x, 0.014, -1.1, '#ffd8b0', 0.18, true));
+      this.wornFront(x, [-2.2, 19.5, 48.5].indexOf(x));
     }
     // stand de ramen : comptoir, toit, rideau (noren), lanternes rouges ; la vapeur est animée plus bas
     const sx = 12.5;
@@ -141,7 +244,7 @@ export class Dressing {
     // tourniquets hors service
     for (const x of [7.6, 8.4, 9.2]) { solid.push(box(0.22, 1.0, 0.6, x, 0.5, -1.62, 0x6a6c72)); lit.push(tint(place(new THREE.PlaneGeometry(0.12, 0.08), x, 0.98, -1.31), x === 8.4 ? 0x5aff8a : 0xff3a2a)); }
     // distributeurs morts (écran qui grésille, animé)
-    for (const x of [15, 52]) solid.push(box(0.9, 1.9, 0.55, x, 0.95, -1.72, 0x2a3a3c));
+    for (const x of [15, 52]) { solid.push(box(0.9, 1.9, 0.55, x, 0.95, -1.72, 0x2a3a3c)); this.wornFront(x, x === 15 ? 3 : 4); }
     this.deadScreens = new THREE.Mesh(mergeGeometries([15, 52].map((x) => place(new THREE.PlaneGeometry(0.6, 0.9), x - 0.08, 1.2, -1.44))), new THREE.MeshBasicMaterial({ color: 0x6affd8 }));
     this.scene.add(this.deadScreens);
     // flaques qui reflètent les néons
@@ -234,6 +337,15 @@ export class Dressing {
         L.wb += (Math.random() - 0.5) * k * dt * 4;
       }
     }
+  }
+
+  // Usure d'un distributeur (0,9 × 1,9 m) : un calque transparent sur la face avant et la vitre, pris dans un
+  // atlas de 5 variantes (3 rue, 2 métro plus abîmées). Tous fusionnés : 1 draw call pour tous les distributeurs.
+  wornFront(x, v) {
+    const g = place(new THREE.PlaneGeometry(0.9, 1.9), x, 0.95, -1.428);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + v) / WEAR_N);
+    this.grime.push(g);
   }
 
   hazards(list) {

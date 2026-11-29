@@ -2,6 +2,10 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.11.0 — 2026-11-29
+
+- Worn vending machines: greasy glass with dirty drips, rust streaks from screws and joints, kick grime at the bottom, dents, scratches, faded or torn stickers, marker tags, cracked glass, chipped edges. 5 variants (the 2 dead metro machines are the most damaged), one canvas atlas, one draw call for all machines.
+
 ## 0.10.1 — 2026-11-29
 
 - The red telegraph no longer sounds like a gun being cocked: it is now a low swish rising (the enemy winding up). Gauge-ready, refusal and pickup sounds lose their metal click / knife draw.
