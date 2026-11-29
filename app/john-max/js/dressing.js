@@ -196,19 +196,7 @@ export class Dressing {
   // ---------------- Rue (stage 1)
   street() {
     const { solid, lit, glow } = this;
-    // motos à coussin d'air garées le long du mur, en vol stationnaire au-dessus d'un halo cyan
-    const bikes = this.game.lib?.bikes?.scene;
-    if (bikes) {
-      bikes.updateMatrixWorld(true);
-      // une moto dès le premier écran, puis une par zone, entre les caisses ; halo marqué pour qu'on les voie
-      // dans la pénombre (gris foncé sur mur sombre, elles passaient inaperçues)
-      for (const [name, x, ry] of [['scooter', -4.6, 0.12], ['tracer', 22.9, Math.PI - 0.1], ['gunbike', 40.9, 0.08]]) {
-        const m = bikes.getObjectByName(name);
-        if (!m?.geometry) continue;
-        solid.push(fromModel(m, x, 0.3, -1.62, ry, 0, 1.5)); // couleurs éclaircies : palette voxel très sombre sous la lumière de nuit
-        glow.push(quad(2.6, 1.3, x, 0.015, -1.55, '#3af4ff', 0.6, true), quad(2.2, 0.7, x, 0.2, -1.5, '#3af4ff', 0.28), quad(3.2, 2.2, x, 0.9, -1.9, '#3af4ff', 0.14));
-      }
-    }
+    this.bikes([['scooter', -4.6, 0.12], ['tracer', 22.9, Math.PI - 0.1], ['gunbike', 40.9, 0.08]]);
     // distributeurs de boissons éclairés
     for (const x of [-2.2, 19.5, 48.5]) {
       solid.push(box(0.9, 1.9, 0.55, x, 0.95, -1.72, 0xb8202a));
@@ -267,6 +255,21 @@ export class Dressing {
   }
 
   // ---------------- Métro (stage 2)
+  // Motos à coussin d'air garées le long du mur, en vol stationnaire au-dessus d'un halo cyan. Une dès le premier
+  // écran, puis une par zone entre les caisses ; couleurs éclaircies (palette voxel très sombre sous une lumière de
+  // nuit) et halo marqué, sinon elles passaient inaperçues. Fusionnées dans le mesh toon : aucun draw call en plus.
+  bikes(list) {
+    const bikes = this.game.lib?.bikes?.scene;
+    if (!bikes) return;
+    bikes.updateMatrixWorld(true);
+    for (const [name, x, ry] of list) {
+      const m = bikes.getObjectByName(name);
+      if (!m?.geometry) continue;
+      this.solid.push(fromModel(m, x, 0.3, -1.62, ry, 0, 1.5));
+      this.glow.push(quad(2.6, 1.3, x, 0.015, -1.55, '#3af4ff', 0.6, true), quad(2.2, 0.7, x, 0.2, -1.5, '#3af4ff', 0.28), quad(3.2, 2.2, x, 0.9, -1.9, '#3af4ff', 0.14));
+    }
+  }
+
   // Parc (stage 3) : bancs en bois, corbeilles, un distributeur, un socle de statue, des poteaux indicateurs
   park() {
     const { solid, lit, glow } = this;
@@ -274,7 +277,7 @@ export class Dressing {
       solid.push(box(1.7, 0.07, 0.42, x, 0.46, -1.68, 0x6a4a2a), box(1.7, 0.36, 0.05, x, 0.78, -1.88, 0x6a4a2a, 0.12));
       for (const dx of [-0.7, 0.7]) solid.push(box(0.07, 0.46, 0.44, x + dx, 0.23, -1.68, 0x1e2e26));
     });
-    for (const x of [0.8, 23, 41.5, 60]) solid.push(cyl(0.22, 0.7, x, 0.35, -1.6, 0x2a3a30), cyl(0.24, 0.05, x, 0.71, -1.6, 0x1a221c));
+    for (const x of [6.2, 23, 41.5, 60]) solid.push(cyl(0.22, 0.7, x, 0.35, -1.6, 0x2a3a30), cyl(0.24, 0.05, x, 0.71, -1.6, 0x1a221c));
     // distributeur (usé, variante rue)
     solid.push(box(0.9, 1.9, 0.55, 29.5, 0.95, -1.72, 0x2a5aa8));
     lit.push(box(0.62, 1.1, 0.02, 29.42, 1.15, -1.44, 0xd8f0ff));
@@ -286,6 +289,7 @@ export class Dressing {
     lit.push(box(0.2, 0.16, 0.36, 8.5, 0.93, -1.75, 0xffc070));
     glow.push(quad(1.2, 1.0, 8.5, 0.95, -1.5, '#ffb860', 0.35));
     // poteaux indicateurs
+    this.bikes([['scooter', -0.5, -0.1], ['tracer', 27, Math.PI + 0.12], ['gunbike', 50.5, 0.06]]); // garées le long des allées
     for (const x of [12.5, 38]) solid.push(box(0.08, 1.6, 0.08, x, 0.8, -1.55, 0x3a2a20), box(0.8, 0.18, 0.04, x + 0.3, 1.45, -1.55, 0xd8c8a0, 0, 0.1), box(0.7, 0.18, 0.04, x - 0.25, 1.2, -1.55, 0xd8c8a0, 0, -0.15));
   }
 

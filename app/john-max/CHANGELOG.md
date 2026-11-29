@@ -2,6 +2,10 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.13.2 — 2026-11-29
+
+- Hover bikes parked in the park too (one in the first screen, one by the vending machine, one by the statue).
+
 ## 0.13.1 — 2026-11-29
 
 - Hover bikes easier to spot: one in the very first screen (left of the hero), one per zone between the crates instead of behind props, colors brightened (the voxel palette was too dark under the night lights), stronger cyan underglow with a halo on the wall.
