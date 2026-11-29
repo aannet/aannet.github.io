@@ -22,6 +22,32 @@ const KEYS = [
 export const KICK_DUR = 0.5;
 const X = new THREE.Vector3(1, 0, 0), FWD = new THREE.Vector3(0, 0, 1);
 
+// La 1re frame du jab (notre garde) plie les genoux sans descendre le bassin assez : les orteils passent ~6 cm
+// sous le sol. On mesure les pieds posés en garde, on les compare au repos et on décale la piste du bassin d'autant.
+export function groundGuard(lib) {
+  const root = lib.male.scene;
+  let skel = null;
+  root.traverse((o) => { if (o.isSkinnedMesh && !skel) skel = o.skeleton; });
+  const B = Object.fromEntries(skel.bones.map((b) => [b.name, b]));
+  const saved = skel.bones.map((b) => [b.position.clone(), b.quaternion.clone()]);
+  const tr = lib.clips.Guard.tracks.find((t) => t.name === 'pelvis.position');
+  if (!tr) return;
+  const low = () => { root.updateMatrixWorld(true); const p = new THREE.Vector3(); return Math.min(...['ball_l', 'ball_r', 'foot_l', 'foot_r'].map((n) => B[n].getWorldPosition(p).y)); };
+  const rest = low();
+  for (const t of lib.clips.Guard.tracks) {
+    const [n, prop] = t.name.split('.');
+    if (B[n] && prop === 'quaternion') B[n].quaternion.fromArray(t.values, 0);
+    else if (B[n] && prop === 'position') B[n].position.fromArray(t.values, 0);
+  }
+  const dy = rest - low();
+  // décalage monde → espace du parent du bassin
+  const par = B.pelvis.parent, a = par.worldToLocal(new THREE.Vector3(0, 0, 0)), b = par.worldToLocal(new THREE.Vector3(0, dy, 0)), d = b.sub(a);
+  for (let i = 0; i < tr.values.length; i += 3) { tr.values[i] += d.x; tr.values[i + 1] += d.y; tr.values[i + 2] += d.z; }
+  skel.bones.forEach((bn, i) => { bn.position.copy(saved[i][0]); bn.quaternion.copy(saved[i][1]); });
+  root.updateMatrixWorld(true);
+  return dy;
+}
+
 export function makeKick(lib) {
   const root = lib.male.scene;
   let skel = null;

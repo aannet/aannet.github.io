@@ -31,7 +31,7 @@ export const TYPES = {
     looks: [{ body: 'male', hair: ['buzzed', 'beard'], hairColor: 0x3a2a20, skin: 0xa77a5a, shirt: 0x3d4a5a, pants: 0x3a3330, boots: 0x2a2420, rim: RIM }],
   },
   thrower: {
-    hp: 45, speed: 1.05, attack: 'throw', dmg: 8, knock: 1.1, grab: true, weapon: 'bottle', card: ['THROWER', 'change lanes to dodge her bottles'],
+    hp: 45, speed: 0.84, attack: 'throw', dmg: 8, knock: 1.1, grab: true, weapon: 'bottle', card: ['THROWER', 'change lanes to dodge her bottles'],
     looks: [{ body: 'female', hair: ['simpleparted'], hairColor: 0x9a6ad0, shirt: 0x8a3a8a, pants: 0x2c2c3a, boots: 0x1d1b22, rim: 0x5aff8a, rimK: 0.8, rimPow: 3 }],
   },
   // punk au couteau : rapide, deux entailles enchaînées (la 2e une fois sur deux), ne renverse pas

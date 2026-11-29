@@ -19,7 +19,7 @@ export const TYPES = {
       swing('Sword_Regular_B', 'Sword_Regular_B_Rec', { name: 'bat2', speed: 0.9, active: [0.15, 0.32], cancel: 0.53, r: 0.26, dmg: 30, heavy: true, wk: 1.2, wh: 0.14, ws: 1.3, sfx: 'bat' }),
     ],
     build(g) {
-      const geo = new THREE.CylinderGeometry(0.028, 0.058, this.len, 12).rotateX(Math.PI);
+      const geo = new THREE.CylinderGeometry(0.028, 0.058, this.len, 12) /* fin en haut (+y = côté main), large au bout */;
       const m = toonMesh(geo, toon(0xd9a55b), g);
       toonMesh(new THREE.CylinderGeometry(0.032, 0.032, 0.2, 10), toon(0x2b2230), m).position.y = this.len / 2 - 0.1;
       return { mesh: m, mat: m.material, r: 0.05 };
