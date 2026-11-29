@@ -241,6 +241,46 @@
   #title p { position: relative; margin: .35em 0 0; font: 600 clamp(15px, 2.7vw, 32px)/1 'Oswald', 'Impact', sans-serif; letter-spacing: .05em;
     color: #ff9a45; text-shadow: 0 0 .6em rgba(255,120,40,.5); }
   #title p::before { -webkit-text-stroke: .14em #1a0b05; }
+
+  /* Effets TV de l'accueil (CSS seul, coupés avec #loader.off) : allumage CRT, scanlines, bande qui roule,
+     grain, tranches d'image décalées et split RGB par salves, extinction au PLAY. */
+  #loader { animation: crton .9s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes crton { 0% { clip-path: inset(50% 0 50% 0); filter: brightness(6) saturate(0); }
+    35% { clip-path: inset(49.6% 0 49.6% 0); filter: brightness(4) saturate(0); }
+    60% { clip-path: inset(0 0 0 0); filter: brightness(1.8) saturate(.4); } 100% { clip-path: inset(0); filter: none; } }
+  #loader.gone { opacity: 1; animation: crtoff .36s cubic-bezier(.6,0,.9,.4) forwards; pointer-events: none; }
+  @keyframes crtoff { 0% { transform: none; filter: none; } 55% { transform: scale(1.02, .006); filter: brightness(5); }
+    100% { transform: scale(0, .006); filter: brightness(8); opacity: 0; } }
+  .tv { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .tv::before { content: ''; position: absolute; inset: 0; mix-blend-mode: multiply;
+    background: repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.32) 2px 3px); }
+  .tv::after { content: ''; position: absolute; left: 0; right: 0; top: -30%; height: 30%; mix-blend-mode: screen;
+    background: linear-gradient(180deg, transparent, rgba(160,220,255,.07) 45%, rgba(255,255,255,.12) 50%, rgba(160,220,255,.07) 55%, transparent);
+    animation: roll 7s linear infinite; }
+  @keyframes roll { to { transform: translateY(433%); } }
+  .tv .grain { position: absolute; inset: -50%; opacity: .09; mix-blend-mode: overlay; animation: grain .5s steps(5) infinite;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  @keyframes grain { 0% { transform: translate(0,0); } 20% { transform: translate(-8%,5%); } 40% { transform: translate(6%,-9%); } 60% { transform: translate(-4%,8%); } 80% { transform: translate(9%,2%); } }
+  /* tranches : copies de l'image de fond, découpées et décalées pendant quelques images */
+  .slice { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+    background: url(assets/title.jpg) center 22% / cover no-repeat; }
+  .slice.a { animation: sliceA 5.3s steps(1) infinite; }
+  .slice.b { animation: sliceB 7.7s steps(1) infinite; filter: hue-rotate(160deg) saturate(2); mix-blend-mode: screen; }
+  @keyframes sliceA { 0%, 90%, 100% { opacity: 0; }
+    90.6% { opacity: 1; clip-path: inset(18% 0 70% 0); transform: translateX(-4%); }
+    91.4% { opacity: 1; clip-path: inset(55% 0 33% 0); transform: translateX(3%); }
+    92.2% { opacity: 1; clip-path: inset(36% 0 58% 0); transform: translateX(-7%); }
+    93% { opacity: 0; } 97% { opacity: 1; clip-path: inset(78% 0 12% 0); transform: translateX(2.5%); } 97.6% { opacity: 0; } }
+  @keyframes sliceB { 0%, 61%, 100% { opacity: 0; }
+    61.4% { opacity: .5; clip-path: inset(8% 0 84% 0); transform: translateX(5%); }
+    62% { opacity: .5; clip-path: inset(62% 0 30% 0); transform: translateX(-3%); } 62.6% { opacity: 0; } }
+  /* titre : saut et split rouge/cyan, calé sur la salve de .slice.a */
+  #title h1, #title p { animation: tglitch 5.3s steps(1) infinite; }
+  @keyframes tglitch { 0%, 90%, 93%, 97%, 97.6%, 100% { transform: none; filter: none; }
+    90.6% { transform: translate(-6px, 1px) skewX(-8deg); filter: drop-shadow(-4px 0 #ff1450) drop-shadow(4px 0 #00e5ff); }
+    91.4% { transform: translate(5px, -1px); filter: drop-shadow(3px 0 #ff1450) drop-shadow(-3px 0 #00e5ff); }
+    92.2% { transform: translate(-2px, 0) scaleY(1.06); filter: drop-shadow(-6px 0 #ff1450) drop-shadow(6px 0 #00e5ff); }
+    97.1% { transform: translateX(3px); filter: drop-shadow(2px 0 #ff1450) drop-shadow(-2px 0 #00e5ff); } }
   #loader .panel { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: clamp(14px, 4vh, 34px); }
   #load-bar { width: min(40vw, 300px); height: 12px; border: 3px solid #000; background: #1a1020; box-shadow: 3px 3px 0 #000; }
   #load-fill { height: 100%; width: 5%; background: #ff8a2a; transition: width .2s; }
@@ -295,7 +335,7 @@
   @keyframes pulse { 50% { filter: brightness(1.35); } }
   @keyframes flicker { 0%, 100% { opacity: 1; } 47% { opacity: .92; } 49% { opacity: .7; } 51% { opacity: .95; } 74% { opacity: .85; } }
   @keyframes shine { 0% { background-position: -150% 0; } 35%, 100% { background-position: 150% 0; } }
-  @media (prefers-reduced-motion: reduce) { #title .glow, #title h1::after, #play, .vignette { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #title .glow, #title h1::after, #title h1, #title p, #play, .vignette, #loader, .tv::after, .tv .grain, .slice { animation: none; } #loader.gone { opacity: 0; transition: opacity .3s; } }
 
   /* Portrait */
   #rotate { display: none; position: fixed; inset: 0; z-index: 40; background: var(--night); place-items: center; align-content: center; gap: 16px; text-align: center; font-size: 30px; padding: 24px; }
@@ -374,7 +414,9 @@
 </div>
 
 <div id="loader">
+  <div class="slice a"></div><div class="slice b"></div>
   <div class="vignette"></div>
+  <div class="tv"><div class="grain"></div></div>
   <div id="title">
     <div class="glow"></div>
     <h1 data-t="JOHN MAX">JOHN MAX</h1>

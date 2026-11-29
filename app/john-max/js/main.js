@@ -358,8 +358,9 @@ async function boot() {
     music.configure(S.music);
     music.start();
     loader.classList.add('gone');
-    const off = (e) => { if (e.target === loader) { loader.classList.add('off'); loader.removeEventListener('transitionend', off); } };
-    loader.addEventListener('transitionend', off);
+    sfx.tvOff?.();
+    const off = (e) => { if (e.target === loader) { loader.classList.add('off'); loader.removeEventListener('animationend', off); loader.removeEventListener('transitionend', off); } };
+    loader.addEventListener('animationend', off); loader.addEventListener('transitionend', off);
   };
   // aide : panneau des commandes, fermé par ✕, Échap ou un toucher hors de la carte
   const help = document.getElementById('help');

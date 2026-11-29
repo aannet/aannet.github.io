@@ -68,6 +68,17 @@ function thump(t, f0, f1, dur, gain, dest = master) {
 let chargeNodes = null;
 
 export const sfx = {
+  // Extinction de télé : souffle de neige qui se coupe + sifflement haut qui retombe + déclic
+  tvOff() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noiseBurst(t, 0.22, 3500, 0.6, 0.18, 'highpass');
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(9000, t); o.frequency.exponentialRampToValueAtTime(600, t + 0.3);
+    g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.34);
+    thump(t + 0.3, 180, 60, 0.06, 0.25);
+  },
   // Montée d'énergie : grondement en dent de scie dont la fréquence monte pendant la charge
   chargeStart(full = 0.9) {
     if (!ctx) return;
