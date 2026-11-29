@@ -9,6 +9,9 @@ import { Hazards } from './enemy.js';
 import { Stage } from './stage.js';
 import { Dressing } from './dressing.js';
 import { Debris } from './debris.js';
+import { VERSION } from './version.js';
+
+document.getElementById('version').textContent = 'v' + VERSION;
 import { Weapons } from './weapons.js';
 import { Blobs } from './blobs.js';
 import { UI, buildGui, loadSavedCfg } from './ui.js';

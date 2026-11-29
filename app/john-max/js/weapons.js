@@ -229,7 +229,7 @@ export class Weapons {
     for (const p of this.game.level.props) {
       if (p.kind !== 'can') continue;
       const t = p.body.translation();
-      if (t.y < 0.6 && Math.abs(t.z - hero.z) < 0.45 && (t.x - hero.x) * hero.facing > -0.2 && Math.abs(t.x - hero.x) < 0.85) return p;
+      if (t.y < 0.6 && Math.abs(t.z - hero.z) < 0.6 && (t.x - hero.x) * hero.facing > -0.35 && Math.abs(t.x - hero.x) < 1) return p;
     }
     return null;
   }

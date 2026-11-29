@@ -290,18 +290,26 @@ export class Hero extends Character {
         this.anim(this.weapon ? this.weapon.def.idle : 'Guard', { fade: 0.08, speed: this.weapon ? 1 : 0, loop: true });
         if (this.brakeT > 0) pitch = -0.07;
       }
+      // poubelle à portée : reflet dessus et conseil la 1re fois (sinon personne ne découvre qu'on peut la soulever)
+      if ((this.canScan = (this.canScan || 0) - dt) <= 0) {
+        this.canScan = 0.2;
+        const c = !this.weapon && this.game.weapons.canNear(this);
+        if (c && c !== this.canSeen) { this.game.juice.glint(_p.copy(c.mesh.position).setY(1.05)); this.game.ui.tip('can', 'PUNCH NEXT TO A TRASH CAN: LIFT IT · PUNCH AGAIN: THROW', 'btn-attack'); }
+        this.canSeen = c || null;
+      }
       // saisie : pousser le stick contre un ennemi debout
       const grabTarget = this.grabCandidate(mx);
       this.grabT = grabTarget ? this.grabT + dt : 0;
-      if (grabTarget && this.grabT > CFG.grabDelay) { this.grabT = 0; this.startGrab(grabTarget); }
+      if (grabTarget && this.grabT > this.grabNeed) { this.grabT = 0; this.startGrab(grabTarget); }
       else if (input.take('jump', CFG.inputBuffer)) this.startJump();
       else if (input.take('dodge', CFG.inputBuffer)) this.startDodge();
       else if (input.take('upper', CFG.inputBuffer)) this.tryUpper();
       else if (input.take('kick', CFG.inputBuffer) && !this.weapon) this.startAttack(0, KICK);
       else if (input.take('attack', CFG.inputBuffer)) {
         // à côté d'une poubelle, sans ennemi juste devant : on la soulève
+        // poubelle à portée : on la soulève, sauf si un ennemi est collé devant (on frappe alors)
         const can = !this.weapon && this.game.weapons.canNear(this);
-        if (can && !this.enemyClose(1.3)) this.startLift(can); else this.startAttack(0);
+        if (can && !this.enemyClose(0.7)) this.startLift(can); else this.startAttack(0);
       } else if (input.heldFor('attack') > CFG.chargeDelay) this.startCharge();
     }
 
@@ -478,7 +486,7 @@ export class Hero extends Character {
     if (canCancel && !A.weapon) {
       const g = this.grabCandidate(input.move.x);
       this.grabT = g ? this.grabT + dt : 0;
-      if (g && this.grabT > CFG.grabDelay) { this.grabT = 0; return this.startGrab(g); }
+      if (g && this.grabT > this.grabNeed) { this.grabT = 0; return this.startGrab(g); }
     }
     if (canCancel && input.take('attack', CFG.inputBuffer)) return this.startAttack(this.comboStep + 1);
     if (this.phase === 'main') {
@@ -492,12 +500,19 @@ export class Hero extends Character {
 
   // Ennemi debout, juste devant, vers qui on pousse le stick
   // Uniquement un ennemi sonné ou immobile, et pas juste après un PAF (on voulait frapper, pas saisir)
+  // Saisie façon Streets of Rage : pousser contre un ennemi qui n'attaque pas. Sonné, c'est presque immédiat ;
+  // debout, il faut insister un peu (grabDelay ×2) pour ne pas saisir en voulant juste avancer.
+  // Avant : seulement sonné ou immobile, à 0,78 m. Le recul du jab l'envoyait à ~1 m et le sonné finissait
+  // avant que John arrive : la saisie ne partait jamais en vrai combat.
   grabCandidate(mx) {
     if (this.weapon || this.carrying || Math.abs(mx) < 0.5 || this.game.input.pressedWithin('attack', 0.12)) return null;
     for (const e of this.game.enemies) {
-      if (!e.grabbable() || !(e.state === 'hitstun' || e.state === 'stun' || (e.state === 'approach' && e.speed < 0.3))) continue;
+      if (!e.grabbable() || !(e.state === 'hitstun' || e.state === 'stun' || e.state === 'approach')) continue;
       const dx = e.x - this.x;
-      if (Math.sign(dx) === Math.sign(mx) && Math.abs(dx) < 0.78 && Math.abs(e.z - this.z) < 0.3) return e;
+      if (Math.sign(dx) === Math.sign(mx) && Math.abs(dx) < 0.9 && Math.abs(e.z - this.z) < 0.4) {
+        this.grabNeed = e.state === 'approach' ? CFG.grabDelay * 2 : CFG.grabDelay;
+        return e;
+      }
     }
     return null;
   }

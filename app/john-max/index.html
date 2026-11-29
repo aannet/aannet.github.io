@@ -361,7 +361,7 @@
   @media (max-width: 640px) { #help .cols { grid-template-columns: minmax(0, 1fr); } }
   #loader.ready #load-bar, #loader.ready #load-txt { display: none; }
   #loader small { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); text-align: right;
-    font: 11px/1.4 system-ui, sans-serif; opacity: .7; letter-spacing: 0; text-shadow: 1px 1px 0 #000; max-width: 44vw; }
+    font: 600 12px/1.4 'Oswald', system-ui, sans-serif; opacity: .75; letter-spacing: .14em; color: #e8dcf0; text-shadow: 1px 1px 0 #000; max-width: 44vw; z-index: 3; }
   @keyframes pulse { 50% { filter: brightness(1.35); } }
   @keyframes flicker { 0%, 100% { opacity: 1; } 47% { opacity: .92; } 49% { opacity: .7; } 51% { opacity: .95; } 74% { opacity: .85; } }
   @keyframes shine { 0% { background-position: -150% 0; } 35%, 100% { background-position: 150% 0; } }
@@ -464,6 +464,7 @@
       <span class="pwrap c"><button id="help-btn" class="plate" type="button">HELP</button></span>
     </div>
   </div>
+  <small id="version"></small>
 </div>
 
 <div id="help" role="dialog" aria-modal="true" aria-labelledby="help-title">

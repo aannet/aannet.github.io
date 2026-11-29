@@ -45,6 +45,10 @@ Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
 
 - All player-facing text is English. Never compare `textContent` with a literal; drive UI from state variables.
 
+## Releases
+
+- **Bump `js/version.js` on every push** (semver: PATCH fixes, MINOR features/content, MAJOR 1.0 = full game) and add a line to `CHANGELOG.md`. The title screen shows it, so a tester can tell which build they run.
+
 ## Testing
 
 - Regenerate the local page with `bash /home/claude/tools/mktest.sh`, serve `/home/claude/serve` on :8123, run the Playwright scripts in `/home/claude/tools` (`five.py`, `metro.py`).
