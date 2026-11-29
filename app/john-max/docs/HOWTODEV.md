@@ -8,6 +8,7 @@ Each rule comes from a real bug or a measured slowdown in this project. Read bef
 - **Stop what you fade out.** `crossFadeFrom` leaves the old action running at weight 0; `play()` now stops the action before the previous one. Don't bypass `play()` with raw `mixer.clipAction().play()`.
 - **Quaternius clips sit ~4.5 cm low** (toe bone at −0.03 m in idle/jab/guard vs +0.016 in bind pose). Characters are lifted once by `FOOT_LIFT` in `character.js`; generated poses (Guard, Kick) are aligned on `Idle_Loop`, never on the bind pose. Measure toe height (`ball_l/ball_r` world Y over several frames) before and after any pose change.
 - **Mixing clips from two packs:** UAL2 clips carry constant position/scale tracks that impose UAL2 proportions. They are filtered at load (`assets.js`, `isConst`); keep root and pelvis tracks.
+- **Pose a character as soon as it appears.** During intro cards game time is frozen and `update()` doesn't run: a freshly spawned enemy stayed in T-pose until its first clip. `spawn()` plays a clip and calls `mixer.update(0)`.
 - **Generated clips = composition of existing tracks** (legs from one clip, arms from another). Freezing the whole upper body made John hunch; freeze only what must stay (arms), keep the spine moving.
 
 ## Game state
@@ -46,6 +47,10 @@ Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
 - Physical sounds = samples (`tools/sfx/build_sprite.py` rebuilds the sprite and `js/sfxmap.js`); synthesis only for energy/UI. Pure oscillator hits sound like 80s beeps whatever the tuning.
 - Always vary (random variant, ±8 % pitch/volume) and position (`sfx.at(x).thud()`); the same sample twice in a row is what makes a game sound cheap.
 - UI sounds stay quiet; heavy hits duck the music (`onDuck`).
+
+## Decor
+
+- Underground = no rain. Localized effects (leaks over puddles) beat a full-screen shader re-tinted: the metro drips read as rain.
 
 ## Text
 

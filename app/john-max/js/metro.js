@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonGradient, toonMesh } from './toon.js';
-import { canvas, glowTex, additive, withColor, rain, wearLayer } from './decor.js';
+import { canvas, glowTex, additive, withColor, wearLayer } from './decor.js';
 import { sfx } from './audio.js';
 
 // Stage 2 : quai de métro désaffecté. Mêmes feintes que la rue : un mur peint dans une texture canvas,
@@ -172,8 +172,7 @@ export class Metro {
     tile.add(glowMesh, this.flickGlow);
     tile.add(new THREE.Mesh(mergeGeometries([-9.6, 5.4].map((x) => new THREE.BoxGeometry(0.16, 0.1, 0.06).applyMatrix4(M.makeTranslation(x, 2.75, -1.95)))), new THREE.MeshBasicMaterial({ color: 0xff3a2a })));
 
-    // gouttes du plafond (shader de la pluie, rares et courtes)
-    this.rainU = rain(scene, { n: 110, speed: 6, spread: 2, len: 0.14, color: '0.55, 0.78, 0.85, 0.35' });
+    // pas de pluie sous terre : les gouttes tombent de fuites précises, au-dessus des flaques (dressing.js)
     this.flickT = 0;
     this.flickOn = true;
 
@@ -205,8 +204,6 @@ export class Metro {
   }
 
   update(t, camX, dt) {
-    this.rainU.uTime.value = t;
-    this.rainU.uCamX.value = camX;
     // néons défaillants : allumé longtemps, éteint par à-coups
     if ((this.flickT -= dt) <= 0) {
       this.flickOn = !this.flickOn;

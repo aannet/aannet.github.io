@@ -94,8 +94,7 @@ async function boot() {
     if (enemy.T.boss) { game.stage.bossDown(); game.ui.message('K.O.', 2); return; }
     const standing = game.enemies.filter((e) => e !== enemy && !e.ko);
     if (standing.length === 0 && !game.stage.queue.length && game.stage.lastWave()) {
-      game.time.slowmo(CFG.slowmoDuration);
-      game.juice.camPunch(CFG.camPunch * 1.6);
+      game.juice.camPunch(CFG.camPunch * 1.6); // plus de ralenti ici : il cassait le rythme sans rien apporter
       game.ui.message('K.O.', 1.2);
     }
   };

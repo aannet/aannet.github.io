@@ -131,7 +131,6 @@ export class Stage {
     if (g.hero.hp <= 0) { g.hero.hp = 1; g.hero.downSent = false; } // KO croisé : la victoire l'emporte sur le game over
     g.bottles.shock = null;
     g.bottles.ring.visible = false;
-    g.time.slowmo(1.6);
     g.juice.camPunch(0.2);
     for (const e of g.enemies) {
       if (e === this.boss || e.ko) continue;

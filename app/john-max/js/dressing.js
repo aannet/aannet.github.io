@@ -248,9 +248,9 @@ export class Dressing {
     this.deadScreens = new THREE.Mesh(mergeGeometries([15, 52].map((x) => place(new THREE.PlaneGeometry(0.6, 0.9), x - 0.08, 1.2, -1.44))), new THREE.MeshBasicMaterial({ color: 0x6affd8 }));
     this.scene.add(this.deadScreens);
     // flaques qui reflètent les néons
-    for (const [x, z] of [[-6, 0.3], [1.5, -0.6], [10, 0.8], [18, -0.2], [26, 0.5], [33, -0.9], [41, 0.2], [48, -0.5], [55, 0.7], [61, -0.2]]) {
-      glow.push(quad(1.4 + (x % 3) * 0.3, 0.7, x, 0.012, z, (x | 0) % 2 ? '#7affd8' : '#ff4fa0', 0.16, true));
-    }
+    const puddles = [[-6, 0.3], [1.5, -0.6], [10, 0.8], [18, -0.2], [26, 0.5], [33, -0.9], [41, 0.2], [48, -0.5], [55, 0.7], [61, -0.2]];
+    for (const [x, z] of puddles) glow.push(quad(1.4 + (x % 3) * 0.3, 0.7, x, 0.012, z, (x | 0) % 2 ? '#7affd8' : '#ff4fa0', 0.16, true));
+    this.leaks(puddles.filter((_, i) => i % 2 === 0));
     // sacs et gravats
     for (const x of [-1, 12, 29, 45, 60]) for (let k = 0; k < 3; k++) solid.push(blob(0.2 + (k % 2) * 0.07, x + k * 0.3, 0.16, -1.74 + (k % 2) * 0.08, k ? 0x3a3a3e : 0x26262a));
     // tableaux des départs (LED orange qui défilent)
@@ -337,6 +337,34 @@ export class Dressing {
         L.wb += (Math.random() - 0.5) * k * dt * 4;
       }
     }
+  }
+
+  // Fuites du plafond du métro : une goutte à la fois par fuite, qui tombe dans sa flaque et éclabousse.
+  // Un seul LineSegments (1 draw call) mis à jour à la main ; les éclaboussures passent par le pool de juice.
+  leaks(spots) {
+    const n = spots.length, pos = new Float32Array(n * 6);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9adfe8, transparent: true, opacity: 0.6 }));
+    lines.frustumCulled = false;
+    this.scene.add(lines);
+    const D = spots.map(([x, z], i) => ({ x, z, y: -1, v: 0, wait: 0.4 + i * 0.37 }));
+    const _s = new THREE.Vector3();
+    this.anim.push((dt) => {
+      for (let i = 0; i < n; i++) {
+        const d = D[i], o = i * 6;
+        if (d.wait > 0) { d.wait -= dt; if (d.wait <= 0) { d.y = 4.3; d.v = 0; } pos[o + 1] = pos[o + 4] = -10; continue; }
+        d.v += 9.8 * dt; d.y -= d.v * dt;
+        if (d.y <= 0.02) {
+          d.wait = 1.1 + Math.random() * 2.2;
+          if (Math.abs(d.x - this.game.camX) < 9) this.game.juice.droplets(_s.set(d.x, 0.17, d.z), Math.random() - 0.5, 3);
+          continue;
+        }
+        pos[o] = pos[o + 3] = d.x; pos[o + 2] = pos[o + 5] = d.z;
+        pos[o + 1] = d.y; pos[o + 4] = d.y + Math.min(0.25, 0.04 + d.v * 0.025); // traînée qui s'allonge avec la vitesse
+      }
+      geo.attributes.position.needsUpdate = true;
+    });
   }
 
   // Usure d'un distributeur (0,9 × 1,9 m) : un calque transparent sur la face avant et la vitre, pris dans un

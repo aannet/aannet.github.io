@@ -2,6 +2,12 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.11.2 — 2026-11-29
+
+- No more rain in the metro: the ceiling drips used the rain shader over the whole screen. Now 5 leaks drip one drop at a time into their puddles, with a small splash.
+- Removed the slow-motion on the last KO of a stage and on the boss KO (it broke the rhythm). Slow-mo stays on the full Charged Punch and the smash.
+- Fixed: enemies could appear in T-pose for a moment when they spawned during an intro card.
+
 ## 0.11.1 — 2026-11-29
 
 - **Grab triggers on contact**: walk into an enemy and John grabs him, even slightly off-lane or walking diagonally. Works on enemies approaching, stunned, at the start of their wind-up or recovering from a whiffed attack. Waiting enemies no longer back away when John rushes them. Before, the enemy you walked to was usually the one already attacking, so grabs fired about 1 time in 10; scripted test: 6/6.

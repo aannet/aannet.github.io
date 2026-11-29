@@ -163,8 +163,7 @@ export function buildGui(GUI, game) {
   t.add(CFG, 'timeScale', 0.1, 1.5, 0.05).name('global speed');
   t.add(CFG, 'hitstopLight', 0, 0.2, 0.005).name('light hitstop (s)');
   t.add(CFG, 'hitstopHeavy', 0, 0.3, 0.005).name('heavy hitstop (s)');
-  t.add(CFG, 'slowmoScale', 0.05, 1, 0.05).name('last-KO slow-mo');
-  t.add(CFG, 'slowmoDuration', 0, 2, 0.05).name('slow-mo duration (s)');
+  t.add(CFG, 'slowmoScale', 0.05, 1, 0.05).name('slow-mo (charge, smash)');
 
   const c = f('Camera');
   c.add(CFG, 'shakeLight', 0, 1, 0.01).name('light shake');

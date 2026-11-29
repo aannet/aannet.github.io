@@ -137,6 +137,10 @@ export class Enemy extends Character {
     this.model.setFlash(0);
     this.collider.setEnabled(true);
     this.setState('enter');
+    // pose tout de suite : pendant une carte d'intro le temps de jeu est figé et update() ne tourne pas,
+    // l'ennemi restait en T-pose (pose de repos) tant qu'aucun clip n'était joué
+    this.anim('Walk_Loop', { fade: 0 });
+    this.model.mixer.update(0);
   }
 
   deactivate() {

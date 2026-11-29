@@ -13,7 +13,6 @@ export const CFG = {
   hitstopLight: 0.055,
   hitstopHeavy: 0.11,
   slowmoScale: 0.2,
-  slowmoDuration: 0.9,
 
   // Caméra
   shakeLight: 0.12,
