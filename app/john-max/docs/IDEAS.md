@@ -10,4 +10,6 @@ Parked ideas, not scheduled. Each line says why it is worth doing and what it co
 4. **Crate stacks:** an enemy thrown into a stack of 4–5 crates topples it in cascade. Rewards throws, already central to the combat.
 5. **Luggage cart** (metro): walk into it to push it, it rolls and knocks enemies down; an enemy can send it back at you.
 
+6. **Biker enemy** (Streets of Rage bikers): rides one of the hover bikes (`assets/props/bikes.glb`) across the lane, knocks John down; jump or roll over. KAGE could make his entrance on the Gun Bike.
+
 Not planned: physics ragdoll for character falls. Animated falls read better and the ragdoll track was dropped early in the project.

@@ -2,6 +2,10 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.12.0 — 2026-11-29
+
+- Three hover bikes (Max Parata, voxel) parked along the street wall, hovering above a cyan glow. Merged into the decor's toon mesh: no extra draw call, 163 KB for the three. The smooth (marching cubes) versions were tried and dropped: blobby and noisy under the outline.
+
 ## 0.11.2 — 2026-11-29
 
 - No more rain in the metro: the ceiling drips used the rain shader over the whole screen. Now 5 leaks drip one drop at a time into their puddles, with a small splash.

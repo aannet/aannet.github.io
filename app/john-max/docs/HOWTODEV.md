@@ -52,6 +52,9 @@ Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
 
 - Underground = no rain. Localized effects (leaks over puddles) beat a full-screen shader re-tinted: the metro drips read as rain.
 
+- **Imported vertex colors are sRGB**: convert to linear (`** 2.2`) before merging with `THREE.Color`-tinted geometry, or they come out washed out.
+- **meshopt quantization moves scale/offset to the node**: apply `mesh.matrixWorld` to the geometry before merging. `gltf-transform optimize` joins meshes by default: pass `--join false --flatten false` to keep them separate.
+
 ## Text
 
 - All player-facing text is English. Never compare `textContent` with a literal; drive UI from state variables.

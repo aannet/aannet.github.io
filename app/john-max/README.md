@@ -64,6 +64,7 @@ Each stage is data in `js/stages.js` (theme, zones, waves, pool, props, glass, w
 - **No repetition:** 3 facade (street) / wall (metro) variants with increasing wear (cracks, rust, soot, peeling plaster, fallen tiles) rotate every 30 m; a front accent light changes hue each zone.
 - **Unique props per zone** (`js/dressing.js`): street — glowing vending machines, ramen stall with curtain, lanterns and steam, trash bags, AC units, blinking roadwork barriers, scrolling ad screens, overhead cables; metro — benches (one broken), turnstiles, dead flickering vending machines, puddles reflecting the neon, LED departure boards, torn cables spitting sparks.
 - **Physics debris** (`js/debris.js`): cans, papers and cardboard boxes (3 instanced meshes, Rapier bodies created asleep and damped) fly up when someone falls, rolls or smashes nearby, and the ghost train sweeps the metro platform. At most 8 woken by one blast; only bodies near the camera are read back.
+- **Hover bikes** (Max Parata, voxel) parked along the street wall, merged into the decor mesh.
 - **Swinging lanterns** at the ramen stall: a damped spring (no physics engine), pushed by characters passing under them, thrown bodies and blasts.
 - **Background life:** a drone with blinking lights, a cat (street) or rats (metro) crossing, red/blue police lights sweeping the facade, rain splashes, floating dust.
 
