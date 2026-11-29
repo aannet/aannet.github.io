@@ -79,6 +79,10 @@ Atlas `assets/fx/fx.webp` (130 KB) cut from the provided "normal attack" sheet (
 
 `js/music.js`: original WebAudio soundtrack in the spirit of 16-bit beat'em ups (Streets of Rage), dark and deep: 4-on-the-floor drums, sub bass, 4-voice low pads (slow LFO filter, reverb), soft echoing arpeggio, FM lead. Boss section switches to a phrygian progression with a constant lead. No audio files.
 
+## Sound effects
+
+`js/audio.js`: hybrid. Physical sounds are CC0 Kenney samples packed in one sprite (`assets/sfx/sfx.mp3`, built by `tools/sfx/build_sprite.py`, map in `js/sfxmap.js`), with random variants, pitch/volume variation, stereo by screen position, per-location reverb and music ducking on heavy hits. Charge, smash, train and TV sounds stay synthesized.
+
 ## Settings
 
 Pause › OPTIONS: sound, music, vibration, quality (360/540/720 lines), FPS counter. ADVANCED SETTINGS (or G / Select) opens the live game-feel panel (animation speed, hitstop, shake, knockback, buffer, effects…); "save settings" keeps them in the browser, "copy" exports JSON to paste into `js/config.js`.

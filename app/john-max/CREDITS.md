@@ -17,8 +17,10 @@
 | Russo One, Oswald fonts | Google Fonts | SIL OFL 1.1 |
 | `assets/chars/male.glb`, `female.glb`, `hair_*.glb` | Quaternius, Universal Base Characters (Standard) — https://quaternius.com/packs/universalbasecharacters.html | CC0 |
 | `assets/chars/anims_ual1.glb` | Quaternius, Universal Animation Library (Standard) — https://quaternius.com/packs/universalanimationlibrary.html | CC0 |
+| `assets/sfx/sfx.mp3` (punches, falls, wood, glass, metal, tin) | Kenney, Impact Sounds — https://kenney.nl/assets/impact-sounds (via the GitHub mirror Boyquotes/kenney-impact-sounds-for-godot) | CC0 |
+| `assets/sfx/sfx.mp3` (cloth swishes, knife, click) | Kenney, RPG Audio — https://kenney.nl/assets/rpg-audio (via Boyquotes/kenney-rpg-audio-for-godot) | CC0 |
 | `assets/chars/anims_ual2.glb` | Quaternius, Universal Animation Library 2 (Standard) — https://quaternius.com/packs/universalanimationlibrary2.html | CC0 |
 
-GLBs are derived from the originals by `tools/convert-assets.mjs` (downsized textures, selected clips, meshopt compression). Decor, decor textures, effects atlas cut from a provided sheet, music and sounds are generated in code.
+GLBs are derived from the originals by `tools/convert-assets.mjs` (downsized textures, selected clips, meshopt compression). Decor, decor textures, effects atlas cut from a provided sheet, music and energy/UI sounds are generated in code. `assets/sfx/sfx.mp3` is built by `tools/sfx/build_sprite.py` (mono, trimmed, normalized, one sprite).
 
 Add every new import here with its source and license.

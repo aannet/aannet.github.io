@@ -41,6 +41,12 @@ Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
 - **Load in parallel** (Rapier, lil-gui, GLBs) and keep web fonts non-blocking (`media="print"` swap).
 - CSS effects: full-screen layers with `mix-blend-mode` or animated children of `filter` parents cost compositor time on phones. Keep them on screens where the game is frozen (title, pause, game over) or behind `display: none`.
 
+## Sound
+
+- Physical sounds = samples (`tools/sfx/build_sprite.py` rebuilds the sprite and `js/sfxmap.js`); synthesis only for energy/UI. Pure oscillator hits sound like 80s beeps whatever the tuning.
+- Always vary (random variant, ±8 % pitch/volume) and position (`sfx.at(x).thud()`); the same sample twice in a row is what makes a game sound cheap.
+- UI sounds stay quiet; heavy hits duck the music (`onDuck`).
+
 ## Text
 
 - All player-facing text is English. Never compare `textContent` with a literal; drive UI from state variables.

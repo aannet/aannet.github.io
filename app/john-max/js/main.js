@@ -15,7 +15,7 @@ document.getElementById('version').textContent = 'v' + VERSION;
 import { Weapons } from './weapons.js';
 import { Blobs } from './blobs.js';
 import { UI, buildGui, loadSavedCfg } from './ui.js';
-import { unlockAudio, sfx, setMuted } from './audio.js';
+import { unlockAudio, sfx, setMuted, preloadSfx, setSfxCam, setSpace, onDuck } from './audio.js';
 import { music } from './music.js';
 import { S, STAGE_N } from './stages.js';
 import { loadLibrary } from './assets.js';
@@ -37,6 +37,9 @@ window.addEventListener('pointerdown', goFullscreen);
 
 async function boot() {
   loadSavedCfg();
+  preloadSfx('assets/sfx/sfx.mp3');
+  setSpace(S.theme);
+  onDuck((k, d) => music.duck(k, d));
   // physique, panneau et modèles téléchargés en parallèle (en série, chaque saut réseau s'additionnait)
   progress(0.25, 'Characters…');
   const rapierP = import('@dimforge/rapier3d-compat').then(async ({ default: R }) => { await R.init(); return R; });
@@ -246,6 +249,7 @@ async function boot() {
     const target = Math.max(ARENA.minX + 4.6, Math.min(ARENA.maxX - 4.6, game.hero.x + game.hero.facing * 0.6));
     camX.v += (target - camX.v) * (1 - Math.exp(-4 * dt));
     game.camX = camX.v;
+    setSfxCam(camX.v);
     game.juice.cameraOffset(shake);
     camera.position.set(camX.v + shake.x, 2.9 + shake.y, 7.4);
     look.set(camX.v + shake.x * 0.5, 1.0 + shake.y * 0.5, -0.45);
@@ -268,7 +272,7 @@ async function boot() {
     game.juice.shake(CFG.shakeHeavy * 0.8);
     game.juice.hit(_bp.set(p.x, p.y, p.z), Math.sign(v.x), 1, b.headPos(_bh));
     game.time.hitstop(CFG.hitstopHeavy * 0.7);
-    sfx.punch(true);
+    sfx.at(b.x).punch(true);
     game.ui.combo();
     if (ko) game.onKO(b);
   }

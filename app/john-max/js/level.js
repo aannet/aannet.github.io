@@ -174,7 +174,7 @@ export class Level {
       p.mesh.quaternion.set(r.x, r.y, r.z, r.w);
       const v = p.body.linvel();
       const s = Math.hypot(v.x, v.y, v.z);
-      if (p.vprev - s > 2.5 && this.boxSoundT <= 0) { sfx.box((p.vprev - s) / 6); this.boxSoundT = 0.08; }
+      if (p.vprev - s > 2.5 && this.boxSoundT <= 0) { sfx.at(t.x).box((p.vprev - s) / 6); this.boxSoundT = 0.08; }
       p.vprev = s;
     }
   }

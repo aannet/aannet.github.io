@@ -49,13 +49,23 @@ class Music {
     if (this.echo) this.echo.delayTime.value = STEP * 3;
   }
 
+  // k = niveau visé (0..1), d = durée avant de remonter (s)
+  duck(k, d) {
+    if (!this.duckG) return;
+    const g = this.duckG.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(k, t, 0.015);
+    g.setTargetAtTime(1, t + d, 0.12);
+  }
+
   init(ctxIn, destIn) { // ctxIn/destIn : rendu hors ligne (aperçu), sinon le contexte du jeu
     const { ctx, master } = ctxIn ? { ctx: ctxIn, master: destIn } : audioOut();
     if (!ctx || this.ctx) return !!ctx;
     this.ctx = ctx;
     this.out = ctx.createGain();
     this.out.gain.value = this.enabled ? 0.5 : 0;
-    this.out.connect(master);
+    this.duckG = ctx.createGain(); // baisse brève sur les gros impacts (voir audio.js onDuck)
+    this.out.connect(this.duckG).connect(master);
     // écho (croche pointée) pour l'arpège et le lead
     this.echo = ctx.createDelay(1);
     this.echo.delayTime.value = STEP * 3;

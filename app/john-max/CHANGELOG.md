@@ -2,6 +2,13 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.10.0 — 2026-11-29
+
+- **Sound effects reworked** (hybrid): CC0 Kenney samples for everything physical (punches, kicks, falls, swishes, wood, glass, metal, trash cans), synthesis kept for energy (charge, smash) and toned down for UI (gauge ready, refusal, red telegraph is now a dry metal click instead of a beep).
+- 3–5 variants per sound, pitch and volume vary, never the same variant twice in a row.
+- Stereo by on-screen position, reverb per location (dry street, tunnel echo in the metro), music ducks briefly under heavy hits.
+- One 206 KB sprite (`assets/sfx/sfx.mp3`), downloaded in parallel at load.
+
 ## 0.9.0 — 2026-11-29
 
 First numbered version. Summary of what exists:

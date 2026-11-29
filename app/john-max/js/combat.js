@@ -52,7 +52,7 @@ export function resolveHit(game, A, enemy, point, k = 1) {
     juice.shake(heavy ? CFG.shakeHeavy * 0.5 : CFG.shakeLight * 0.5);
     juice.flash(enemy.rig);
     juice.sparks(point, dir, 6 * CFG.particles, 0, [1, 0.35, 0.24]);
-    if (A.weapon) sfx[A.sfx](); else sfx.punch(heavy);
+    sfx.at(enemy.x); if (A.weapon) sfx[A.sfx](); else sfx.punch(heavy);
     game.ui.combo();
     if (ko) game.onKO(enemy);
     return;
@@ -64,7 +64,7 @@ export function resolveHit(game, A, enemy, point, k = 1) {
   if (heavy) juice.camPunch(CFG.camPunch * (A.weapon ? 1.4 : 1));
   juice.flash(enemy.rig);
   juice.hit(point, dir, A.weapon ? 2 : heavy ? 1 : 0, enemy.headPos(_l), A.weapon ? 'blade' : heavy ? 'heavy' : 'light');
-  if (A.weapon) sfx[A.sfx](); else sfx.punch(heavy);
+  sfx.at(enemy.x); if (A.weapon) sfx[A.sfx](); else sfx.punch(heavy);
   game.ui.combo();
 
   // le costaud ne tombe pas sur un coup de pied (il chancelle) : crochet, charge, arme, projection ou smash
@@ -144,6 +144,6 @@ export function resolveJuggle(game, A, enemy, point) {
   juice.shake(A.heavy ? CFG.shakeHeavy * 0.8 : CFG.shakeLight);
   juice.flash(enemy.rig);
   juice.hit(point, Math.sign(point.x - hero.x) || hero.facing, A.weapon ? 2 : A.heavy ? 1 : 0, enemy.headPos(_l), A.weapon ? 'blade' : A.heavy ? 'heavy' : 'light');
-  if (A.weapon) sfx[A.sfx](); else sfx.punch(A.heavy);
+  sfx.at(enemy.x); if (A.weapon) sfx[A.sfx](); else sfx.punch(A.heavy);
   game.ui.combo();
 }

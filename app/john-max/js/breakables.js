@@ -67,7 +67,7 @@ export class Breakables {
     }
     juice.droplets(_v.set(g.x, 1.6, (g.z0 + g.z1) / 2), dir, 16);
     juice.shake(0.3);
-    sfx.glass();
+    sfx.at(g.x).glass();
   }
 
   // Bloque la marche à travers une vitrine intacte (persos debout)
@@ -105,7 +105,7 @@ export class Breakables {
     juice.sparks(_v, dir, 16 * CFG.particles, 1, WOOD);
     juice.dust(t.x, t.z, 0.8);
     juice.shake(0.2);
-    sfx.wood();
+    sfx.at(t.x).wood();
     this.respawns.push({ def: p.def, t: RESPAWN });
   }
 
@@ -116,6 +116,7 @@ export class Breakables {
     const m = p.body.mass(), dv = 1.5 * push;
     p.body.applyImpulse({ x: dir * dv * m, y: dv * 0.6 * m, z: (Math.random() - 0.5) * 0.3 * m }, true);
     p.body.setAngvel({ x: (Math.random() - 0.5) * 3 * push, y: 0, z: -dir * 4 * push }, true);
+    sfx.at(p.mesh.position.x);
     if (p.kind === 'crate') sfx.box(0.8); else sfx.clang();
   }
 

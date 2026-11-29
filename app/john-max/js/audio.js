@@ -1,5 +1,34 @@
-// Sons synthétisés en WebAudio : rien à télécharger, tout se règle en direct.
+// Effets sonores. Hybride : échantillons CC0 (Kenney) pour tout ce qui est physique (coups, chutes, bois, verre,
+// métal), synthèse gardée pour l'énergie et l'interface (charge, smash, rame, télé). Une seule planche audio
+// (assets/sfx/sfx.mp3, ~200 Ko) téléchargée au démarrage, décodée au premier toucher.
+// Ce qui évite le côté « bip » : variantes tirées au hasard + hauteur et volume qui varient, stéréo selon la
+// position à l'écran, réverb par lieu (sèche dans la rue, tunnel dans le métro), musique baissée sur les gros coups.
+import { SFX_MAP } from './sfxmap.js';
+
 let ctx = null, master = null, noise = null, shaper = null, muted = false;
+let sprite = null, spriteBytes = null, bus = null, revSend = null, camX = 0, atX = null, atT = -1;
+let space = 'street';
+const lastPick = {};
+
+// téléchargement lancé au chargement de la page, en parallèle du reste
+export function preloadSfx(url) {
+  spriteBytes = fetch(url).then((r) => r.arrayBuffer()).catch(() => null);
+}
+export function setSfxCam(x) { camX = x; }
+export const sfxReady = () => !!sprite;
+export function setSpace(s) { space = s; if (ctx) buildReverb(); }
+
+// réponse impulsionnelle générée (bruit qui décroît) : pas de fichier, une par lieu
+function buildReverb() {
+  const metro = space === 'metro', dur = metro ? 1.6 : 0.45, n = Math.floor(ctx.sampleRate * dur);
+  const ir = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, metro ? 2.2 : 4);
+  }
+  revSend.conv.buffer = ir;
+  revSend.gain.value = metro ? 0.32 : 0.12;
+}
 
 export function setMuted(m) {
   muted = m;
@@ -29,7 +58,43 @@ export function unlockAudio() {
   for (let i = 0; i < 256; i++) { const x = (i / 128) - 1; curve[i] = Math.tanh(x * 3); }
   shaper.curve = curve;
   shaper.connect(master);
+  bus = ctx.createGain(); bus.connect(master);
+  const conv = ctx.createConvolver(), rg = ctx.createGain();
+  conv.connect(rg).connect(master);
+  revSend = { conv, gain: rg.gain, node: conv };
+  bus.connect(conv);
+  buildReverb();
+  spriteBytes?.then((b) => b && ctx.decodeAudioData(b)).then((buf) => { if (buf) sprite = buf; }).catch(() => {});
 }
+
+// Joue une variante d'un échantillon de la planche (jamais deux fois de suite la même)
+function play(name, { rate = 1, gain = 1, vary = 0.08, delay = 0, x = null } = {}) {
+  if (!sprite) return;
+  const list = SFX_MAP[name];
+  let k = (Math.random() * list.length) | 0;
+  if (list.length > 1 && k === lastPick[name]) k = (k + 1) % list.length;
+  lastPick[name] = k;
+  const [off, dur] = list[k], t = ctx.currentTime + delay;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = sprite;
+  src.playbackRate.value = rate * rnd(vary * 2);
+  g.gain.value = gain * rnd(vary * 2);
+  let out = g;
+  const px = x ?? (atT === ctx.currentTime ? atX : null);
+  if (px !== null && ctx.createStereoPanner) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-0.8, Math.min(0.8, (px - camX) / 6));
+    g.connect(p); out = p;
+  }
+  out.connect(bus);
+  src.connect(g);
+  src.start(t, off, dur);
+}
+
+// la musique s'efface une fraction de seconde pour laisser passer les gros impacts
+let duckFn = null;
+export function onDuck(fn) { duckFn = fn; }
+const duck = (k, d) => duckFn?.(k, d);
 
 const rnd = (a) => 1 + (Math.random() - 0.5) * a;
 
@@ -115,109 +180,97 @@ export const sfx = {
     chargeNodes = null;
   },
   // Impact chargé : coup lourd + basse profonde + claquement
+  // Position de la source pour les sons suivants du même instant : sfx.at(x).thud()
+  at(x) { if (ctx) { atX = x; atT = ctx.currentTime; } return this; },
   charged(k = 1) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    this.punch(true);
-    thump(t, 120, 26, 0.5 + 0.3 * k, 1, shaper);
-    noiseBurst(t, 0.35 + 0.2 * k, 500, 0.6, 0.9, 'lowpass', shaper);
-    noiseBurst(t + 0.02, 0.08, 4000, 1.5, 0.5);
+    play('punchH', { rate: 0.85, gain: 1 });
+    play('body', { rate: 0.8, gain: 0.6 });
+    thump(t, 120, 26, 0.45 + 0.3 * k, 0.8, shaper);
+    noiseBurst(t, 0.3 + 0.2 * k, 420, 0.6, 0.45, 'lowpass', shaper);
+    duck(0.45, 0.35);
   },
   punch(heavy = false) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    const p = rnd(0.2);
     if (heavy) {
-      noiseBurst(t, 0.22, 900 * p, 0.8, 0.9, 'lowpass', shaper);
-      thump(t, 180 * p, 38, 0.28, 1.0, shaper);
-      noiseBurst(t, 0.06, 3200 * p, 1.2, 0.5);
+      play('punchH', { rate: 0.95, gain: 1 });
+      play('soft', { rate: 0.8, gain: 0.45 });
+      thump(t, 140, 45, 0.16, 0.45, shaper);
+      duck(0.6, 0.22);
     } else {
-      noiseBurst(t, 0.09, 1600 * p, 1.0, 0.7);
-      thump(t, 220 * p, 70, 0.1, 0.7);
+      play('punchL', { rate: 1.08, gain: 0.8 });
+      thump(t, 160, 70, 0.06, 0.18);
     }
   },
   bat() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    // « tok » bois + gros impact
-    const o = ctx.createOscillator();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(620 * rnd(0.15), t);
-    o.frequency.exponentialRampToValueAtTime(300, t + 0.08);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.7, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    o.connect(g).connect(master);
-    o.start(t); o.stop(t + 0.15);
-    noiseBurst(t, 0.25, 700, 0.7, 0.9, 'lowpass', shaper);
-    thump(t, 150, 35, 0.3, 1.0, shaper);
+    play('wood', { rate: 0.95, gain: 0.9 });
+    play('punchH', { rate: 0.85, gain: 0.7 });
+    duck(0.5, 0.25);
   },
   crack() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    for (let i = 0; i < 4; i++) noiseBurst(t + i * 0.025, 0.06, 2500 + i * 600, 2, 0.6);
-    thump(t, 400, 90, 0.15, 0.5);
+    play('wood', { rate: 1.25, gain: 1 });
+    play('woodL', { rate: 1.4, gain: 0.6, delay: 0.03 });
   },
   whoosh(heavy = false) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    const f = noiseBurst(t, heavy ? 0.22 : 0.13, 500, 1.5, heavy ? 0.22 : 0.12);
-    f.frequency.setValueAtTime(400, t);
-    f.frequency.exponentialRampToValueAtTime(heavy ? 1800 : 2600, t + (heavy ? 0.2 : 0.11));
+    play('cloth', { rate: heavy ? 0.85 : 1.2, gain: heavy ? 0.55 : 0.35, vary: 0.12 });
+    const f = noiseBurst(t, heavy ? 0.2 : 0.11, 500, 1.2, heavy ? 0.08 : 0.04); // souffle d'air léger par-dessus
+    f.frequency.setValueAtTime(350, t);
+    f.frequency.exponentialRampToValueAtTime(heavy ? 1500 : 2200, t + (heavy ? 0.18 : 0.1));
   },
   thud(v = 1) {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    const k = Math.min(1, v);
-    thump(t, 110 * rnd(0.3), 40, 0.18, 0.6 * k);
-    noiseBurst(t, 0.12, 400, 0.7, 0.4 * k, 'lowpass');
+    const t = ctx.currentTime, k = Math.min(1, v);
+    play('body', { rate: 0.8, gain: 0.9 * k });
+    thump(t, 80 * rnd(0.2), 32, 0.2, 0.4 * k, shaper);
   },
   hurt() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    noiseBurst(t, 0.12, 1100, 1, 0.6);
-    thump(t, 160, 60, 0.15, 0.7);
+    play('punchH', { rate: 0.92, gain: 0.95 });
+    play('soft', { rate: 0.7, gain: 0.5 });
+    duck(0.5, 0.25);
   },
   box(v = 1) {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    const k = Math.min(1, v);
-    noiseBurst(t, 0.1, 500 * rnd(0.3), 3, 0.5 * k);
-    thump(t, 90, 50, 0.1, 0.4 * k);
+    play('woodL', { rate: 1.1, gain: 0.6 * Math.min(1, v) });
   },
+  // jauge pleine : montée douce (deux sinus en quinte), plus de fanfare arcade
   ready() {
     if (!ctx) return;
     const t = ctx.currentTime;
-    [523, 784, 1046].forEach((f, i) => {
-      const o = ctx.createOscillator(), g = ctx.createGain(), s = t + i * 0.07;
-      o.type = 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.13, s); g.gain.exponentialRampToValueAtTime(0.001, s + 0.25);
-      o.connect(g).connect(master); o.start(s); o.stop(s + 0.27);
-    });
+    for (const [f, d] of [[440, 0], [660, 0.06]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), s = t + d;
+      o.type = 'sine'; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(f * 1.5, s + 0.25);
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.06, s + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.4);
+      o.connect(g).connect(master); o.start(s); o.stop(s + 0.42);
+    }
+    play('click', { rate: 1.3, gain: 0.35 });
   },
+  // refus (UP sans jauge) : bruit sourd et court, plus de buzzer
   denied() {
     if (!ctx) return;
-    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.setValueAtTime(140, t); o.frequency.setValueAtTime(100, t + 0.06);
-    g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    o.connect(g).connect(master); o.start(t); o.stop(t + 0.15);
+    thump(ctx.currentTime, 110, 70, 0.09, 0.25);
+    play('click', { rate: 0.7, gain: 0.3 });
   },
   smash() {
     if (!ctx) return;
     const t = ctx.currentTime;
-    this.charged(1);
-    thump(t, 70, 18, 1.1, 1, shaper);
-    noiseBurst(t, 0.9, 260, 0.5, 1, 'lowpass', shaper);
-    noiseBurst(t + 0.03, 0.25, 3000, 0.8, 0.6, 'highpass');
+    play('punchH', { rate: 0.7, gain: 1 });
+    play('body', { rate: 0.6, gain: 0.8 });
+    thump(t, 70, 18, 1.0, 0.9, shaper);
+    noiseBurst(t, 0.8, 240, 0.5, 0.7, 'lowpass', shaper);
+    noiseBurst(t + 0.03, 0.25, 3200, 0.8, 0.35, 'highpass'); // crépitement électrique
+    duck(0.25, 0.6);
   },
-  // Annonce d'une attaque ennemie : petit « tchk » aigu, court
+  // Annonce d'une attaque ennemie : déclic métallique sec (arme qu'on arme), plus de bip
   warn() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.06);
-    g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    o.connect(g).connect(master); o.start(t); o.stop(t + 0.09);
+    play('click', { rate: 1.15, gain: 0.55, vary: 0.05 });
   },
   // rame de métro qui passe : grondement grave qui enfle et retombe, crissement métallique
   train() {
@@ -236,63 +289,30 @@ export const sfx = {
   },
   metal() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    this.punch(false);
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'triangle'; o.frequency.setValueAtTime(1300 * rnd(0.1), t); o.frequency.exponentialRampToValueAtTime(700, t + 0.2);
-    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    o.connect(g).connect(master); o.start(t); o.stop(t + 0.37);
+    play('metal', { rate: 1.05, gain: 0.75 });
+    play('punchL', { rate: 0.95, gain: 0.5 });
   },
   sign() {
     if (!ctx) return;
-    this.bat();
-    this.clang();
+    play('plate', { gain: 0.85 });
+    play('punchH', { rate: 0.9, gain: 0.55 });
+    duck(0.55, 0.25);
   },
   wood() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.03, 0.08, 900 + i * 500, 3, 0.7);
-    thump(t, 160, 60, 0.18, 0.8);
+    play('wood', { gain: 0.9 });
   },
   glass() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    noiseBurst(t, 0.5, 6000, 0.8, 0.8, 'highpass');
-    for (let i = 0; i < 8; i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain(), s = t + Math.random() * 0.35;
-      o.type = 'sine';
-      o.frequency.value = 2500 + Math.random() * 3500;
-      g.gain.setValueAtTime(0.12, s);
-      g.gain.exponentialRampToValueAtTime(0.001, s + 0.12);
-      o.connect(g).connect(master);
-      o.start(s); o.stop(s + 0.14);
-    }
+    play('glass', { gain: 0.9 });
+    play('glassM', { rate: 1.25, gain: 0.45, delay: 0.06 });
   },
   clang() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    for (const f of [320, 487, 761]) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'square';
-      o.frequency.value = f * rnd(0.1);
-      g.gain.setValueAtTime(0.08, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-      o.connect(g).connect(master);
-      o.start(t); o.stop(t + 0.32);
-    }
-    noiseBurst(t, 0.08, 1500, 2, 0.4);
+    play('tin', { gain: 0.8 });
   },
   pickup() {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.type = 'square';
-    o.frequency.setValueAtTime(440, t);
-    o.frequency.setValueAtTime(660, t + 0.06);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.12, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    o.connect(g).connect(master);
-    o.start(t); o.stop(t + 0.18);
+    play('draw', { gain: 0.55 });
   },
 };

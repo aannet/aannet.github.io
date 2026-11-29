@@ -379,7 +379,7 @@ export class Enemy extends Character {
         const passed = (this.x - hero.x) * this.facing > 1.8;
         const wall = this.x <= ARENA.minX + 0.05 || this.x >= ARENA.maxX - 0.05;
         if (this.t > 1.2 || passed || wall) {
-          if (wall) { game.juice.shake(0.3); sfx.thud(0.6); }
+          if (wall) { game.juice.shake(0.3); sfx.at(this.x).thud(0.6); }
           this.releaseToken();
           this.stun(T.boss ? 1.1 : T.stun);
         }
@@ -465,8 +465,8 @@ export class Enemy extends Character {
           if (this.y <= 0) {
             this.y = 0;
             a.timeScale = F.speed;
-            if (this.ko && this.vy < -1.5) { sfx.thud(0.9); game.juice.dust(this.x, this.z, 1.4); game.juice.shake(0.25); }
-            else if (this.vy < -2.5) { sfx.thud(-this.vy / 8); game.juice.dust(this.x, this.z, 1); game.juice.shake(Math.min(0.2, -this.vy * 0.02)); }
+            if (this.ko && this.vy < -1.5) { sfx.at(this.x).thud(0.9); game.juice.dust(this.x, this.z, 1.4); game.juice.shake(0.25); }
+            else if (this.vy < -2.5) { sfx.at(this.x).thud(-this.vy / 8); game.juice.dust(this.x, this.z, 1); game.juice.shake(Math.min(0.2, -this.vy * 0.02)); }
             this.vy = 0;
           }
         } else {
@@ -628,7 +628,7 @@ export class Hazards {
       if (hit || p.y < 0.05 || b.t > 2) {
         b.on = false; b.m.visible = false;
         juice.sparks(p, Math.sign(b.v.x) || 1, 10, 0.5, [0.6, 1, 0.75]);
-        sfx.glass();
+        sfx.at(p.x).glass();
       }
     }
     const s = this.shock;
