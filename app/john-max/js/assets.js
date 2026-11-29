@@ -8,7 +8,7 @@ import { makeKick, groundGuard } from './kick.js';
 const UPPER = /^(clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/;
 function makeGuardRun(jog, guard) {
   const clip = jog.clone();
-  clip.name = 'GuardRun';
+  clip.name = 'GuardRun_Loop'; // suffixe _Loop : model.play le joue en boucle
   const g = Object.fromEntries(guard.tracks.map((t) => [t.name, t]));
   clip.tracks = clip.tracks.map((t) => {
     const bone = t.name.split('.')[0], src = g[t.name];
@@ -73,7 +73,7 @@ export async function loadLibrary(onProgress) {
   lib.clips.Guard = lib.clips.Punch_Jab.clone();
   lib.clips.Guard.name = 'Guard';
   groundGuard(lib);
-  lib.clips.GuardRun = makeGuardRun(lib.clips.Jog_Fwd_Loop, lib.clips.Guard);
+  lib.clips.GuardRun_Loop = makeGuardRun(lib.clips.Jog_Fwd_Loop, lib.clips.Guard);
   lib.clips.Kick = makeKick(lib); // coup de pied généré (absent des packs)
   return lib;
 }

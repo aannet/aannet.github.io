@@ -274,7 +274,7 @@ export class Hero extends Character {
       }
       this.brakeT = Math.max(0, (this.brakeT || 0) - dt);
       if (moving) {
-        this.anim(this.weapon ? 'Jog_Fwd_Loop' : 'GuardRun', { fade: 0.07, speed: Math.max(0.6, v / (JOG_SPEED * (this.weapon ? 1 : 0.75) * CFG.animSpeed)) });
+        this.anim(this.weapon ? 'Jog_Fwd_Loop' : 'GuardRun_Loop', { fade: 0.07, speed: Math.max(0.6, v / (JOG_SPEED * (this.weapon ? 1 : 0.75) * CFG.animSpeed)) });
         lean = -mz * 0.6;
         pitch = 0.09 * Math.min(1, v / sp);
       } else {
