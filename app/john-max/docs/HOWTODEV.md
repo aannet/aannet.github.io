@@ -26,6 +26,9 @@ Each rule comes from a real bug or a measured slowdown in this project. Read bef
 
 ## Performance
 
+Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
+
+
 - **No `updateMatrixWorld(true)` in per-character updates.** `renderer.render` does it; `getWorldPosition()` updates its own parent chain when you need a bone position mid-tick.
 - **Physics bodies must be able to sleep.** Rolling cylinders (weapons) kept Rapier awake and tripled `world.step`. Give dynamic props angular/linear damping and skip `translation()`/`rotation()` reads when `isSleeping()`.
 - **Rapier is pinned to 0.19.3**: 0.21 remaps soft bodies on every step (~240 wasm↔JS calls, ~1 MB/s garbage) and is twice the download. Re-measure before upgrading.

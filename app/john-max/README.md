@@ -2,7 +2,7 @@
 
 *NO PAST. NO LIMIT.* A 2.5D beat'em up playable in a mobile browser. Art direction inspired by *Replaced* (pixel art, rainy night, neon). Hero sheet: [`docs/john-max.md`](docs/john-max.md). Three.js + Rapier, native ES modules, no build step.
 
-**Before changing code, read [`docs/HOWTODEV.md`](docs/HOWTODEV.md)**: rules learned from past bugs and measured slowdowns.
+**Before changing code, read [`docs/HOWTODEV.md`](docs/HOWTODEV.md)**: rules learned from past bugs and measured slowdowns. Pending optimizations: [`docs/PERF-BACKLOG.md`](docs/PERF-BACKLOG.md).
 
 ## Running
 
