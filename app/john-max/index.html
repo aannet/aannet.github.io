@@ -281,6 +281,36 @@
     91.4% { transform: translate(5px, -1px); filter: drop-shadow(3px 0 #ff1450) drop-shadow(-3px 0 #00e5ff); }
     92.2% { transform: translate(-2px, 0) scaleY(1.06); filter: drop-shadow(-6px 0 #ff1450) drop-shadow(6px 0 #00e5ff); }
     97.1% { transform: translateX(3px); filter: drop-shadow(2px 0 #ff1450) drop-shadow(-2px 0 #00e5ff); } }
+
+  /* Effets TV en jeu (CSS seul) : déchirure du smash, pause magnéto, NO SIGNAL du game over, PV bas */
+  #app.tear canvas { animation: tear .22s steps(1); }
+  @keyframes tear { 0% { transform: translateX(-2.5%) scale(1.06); } 25% { transform: translateX(2%) scale(1.06) skewX(3deg); } 50% { transform: translateX(-1%) scale(1.06); } 75% { transform: translateX(.6%) scale(1.06); } 100% { transform: none; } }
+  #tear { position: fixed; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
+  #tear::before, #tear::after { content: ''; position: absolute; left: 0; right: 0; }
+  #tear::before { top: 30%; height: 7%; background: rgba(255,20,80,.55); }
+  #tear::after { top: 58%; height: 4%; background: rgba(0,229,255,.55); }
+  #tear.on { animation: tearOn .22s steps(1); }
+  @keyframes tearOn { 0% { opacity: 1; transform: translateX(-4%); } 33% { opacity: 1; transform: translate(5%, -9vh); } 66% { opacity: .7; transform: translate(-2%, 14vh); } 100% { opacity: 0; } }
+  #app.tvoff canvas { animation: crtoff .36s cubic-bezier(.6,0,.9,.4) forwards; }
+  #app.tvon canvas { animation: crton .7s cubic-bezier(.2,.8,.2,1) both; }
+  #static { position: fixed; inset: 0; z-index: 34; display: none; place-items: center; background: #07070b; overflow: hidden; }
+  #static.on { display: grid; }
+  #static .grain { opacity: .5; mix-blend-mode: normal; animation-duration: .25s; }
+  #static b { position: relative; z-index: 3; font: 400 clamp(26px, 6vw, 54px)/1 'Russo One', monospace; letter-spacing: .2em; color: #e8e8f0;
+    text-shadow: 3px 0 #ff1450, -3px 0 #00e5ff; animation: tglitch 1.9s steps(1) infinite; }
+  #static.dim b { display: none; }
+  #pause .tv { position: absolute; z-index: -1; }
+  #pause .vcr { position: absolute; left: max(18px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); z-index: 1;
+    font: 400 22px/1 'Russo One', monospace; letter-spacing: .12em; color: #fff; text-shadow: 2px 0 #ff1450, -2px 0 #00e5ff; animation: vcr 1s steps(1) infinite; }
+  @keyframes vcr { 50% { opacity: .35; } }
+  #pause.over .vcr { display: none; }
+  body.gui-open #pause .tv, body.gui-open #pause .vcr { display: none; }
+  #portrait.low canvas { animation: lowSig 2.2s steps(1) infinite; }
+  @keyframes lowSig { 0%, 100% { transform: none; filter: none; } 8% { transform: translateX(-3px) skewX(-10deg); filter: drop-shadow(2px 0 #ff1450) drop-shadow(-2px 0 #00e5ff); }
+    10% { transform: translateX(2px); filter: saturate(0) brightness(1.6); } 12% { transform: none; filter: none; }
+    55% { transform: translateY(1px) scaleY(.9); filter: drop-shadow(-2px 0 #ff1450) drop-shadow(2px 0 #00e5ff); } 57% { transform: none; filter: none; } }
+  .hp.low #hp-fill { animation: lowHp .5s steps(1) infinite; }
+  @keyframes lowHp { 50% { opacity: .35; } }
   #loader .panel { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: clamp(14px, 4vh, 34px); }
   #load-bar { width: min(40vw, 300px); height: 12px; border: 3px solid #000; background: #1a1020; box-shadow: 3px 3px 0 #000; }
   #load-fill { height: 100%; width: 5%; background: #ff8a2a; transition: width .2s; }
@@ -335,7 +365,7 @@
   @keyframes pulse { 50% { filter: brightness(1.35); } }
   @keyframes flicker { 0%, 100% { opacity: 1; } 47% { opacity: .92; } 49% { opacity: .7; } 51% { opacity: .95; } 74% { opacity: .85; } }
   @keyframes shine { 0% { background-position: -150% 0; } 35%, 100% { background-position: 150% 0; } }
-  @media (prefers-reduced-motion: reduce) { #title .glow, #title h1::after, #title h1, #title p, #play, .vignette, #loader, .tv::after, .tv .grain, .slice { animation: none; } #loader.gone { opacity: 0; transition: opacity .3s; } }
+  @media (prefers-reduced-motion: reduce) { #title .glow, #title h1::after, #title h1, #title p, #play, .vignette, #loader, .tv::after, .tv .grain, .slice, #static b, #portrait.low canvas, .hp.low #hp-fill, #pause .vcr { animation: none; } #app.tear canvas, #app.tvoff canvas, #app.tvon canvas, #tear.on { animation: none; } #loader.gone { opacity: 0; transition: opacity .3s; } }
 
   /* Portrait */
   #rotate { display: none; position: fixed; inset: 0; z-index: 40; background: var(--night); place-items: center; align-content: center; gap: 16px; text-align: center; font-size: 30px; padding: 24px; }
@@ -358,6 +388,8 @@
 <div id="app"></div>
 <div class="vignette"></div>
 <div id="flash"></div>
+<div id="tear"></div>
+<div id="static"><div class="tv"><div class="grain"></div></div><b>NO SIGNAL</b></div>
 
 <div id="hud">
   <div id="status" class="glow-o">
@@ -391,6 +423,7 @@
   <button id="btn-pause" class="tbtn frame" aria-label="Pause">❚❚<small>PAUSE</small></button>
 </div>
 <div id="pause" role="dialog" aria-modal="true">
+  <div class="tv"><div class="grain"></div></div><span class="vcr">❚❚ PAUSE</span>
   <h2 id="pause-title">PAUSE</h2>
   <div id="rank"></div>
   <p id="pause-sub"></p>

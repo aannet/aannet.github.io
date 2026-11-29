@@ -69,6 +69,14 @@ let chargeNodes = null;
 
 export const sfx = {
   // Extinction de télé : souffle de neige qui se coupe + sifflement haut qui retombe + déclic
+  // neige de télé : souffle large qui s'éteint
+  static(dur = 1) {
+    if (!ctx) return;
+    const t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noise; src.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.4;
+    g.gain.setValueAtTime(0.09, t); g.gain.setValueAtTime(0.09, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur);
+    src.connect(f).connect(g).connect(master); src.start(t); src.stop(t + dur + 0.05);
+  },
   tvOff() {
     if (!ctx) return;
     const t = ctx.currentTime;

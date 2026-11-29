@@ -12,6 +12,10 @@ export class UI {
     this.status = document.getElementById('status');
     this.upBtn = document.getElementById('btn-upper');
     this.flashEl = document.getElementById('flash');
+    this.app = document.getElementById('app');
+    this.tearEl = document.getElementById('tear');
+    this.portrait = document.getElementById('portrait');
+    this.hpRow = this.hpFill.closest('.hp');
     this.comboEl = document.getElementById('combo');
     this.msgEl = document.getElementById('msg');
     this.fpsEl = document.getElementById('fps');
@@ -104,17 +108,24 @@ export class UI {
     this.status.classList.add('denied');
   }
 
+  // relance une classe d'animation CSS (retirée à la fin, réarmable aussitôt)
+  glitch(el, cls, ms) {
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    clearTimeout(el._gt); el._gt = setTimeout(() => el.classList.remove(cls), ms);
+  }
   flashScreen(kind = '') {
     this.flashEl.className = kind;
     void this.flashEl.offsetWidth;
     this.flashEl.classList.add('on');
+    if (kind === 'smash') { this.glitch(this.app, 'tear', 240); this.glitch(this.tearEl, 'on', 240); }
   }
 
   update(dt) {
     const h = this.game.hero;
     // le DOM n'est touché que si la valeur change
     const hp = Math.max(0, Math.round((h.hp / h.maxHp) * 100));
-    if (hp !== this.lastHp) { this.lastHp = hp; this.hpFill.style.transform = `scaleX(${hp / 100})`; this.hpPct.textContent = `HP ${hp}%`; }
+    if (hp !== this.lastHp) { this.lastHp = hp; this.hpFill.style.transform = `scaleX(${hp / 100})`; this.hpPct.textContent = `HP ${hp}%`;
+      const low = hp > 0 && hp < 25; this.portrait.classList.toggle('low', low); this.hpRow.classList.toggle('low', low); }
     const sp = Math.round(h.special);
     const ready = h.special >= 100;
     if (sp !== this.lastSp) { this.lastSp = sp; this.spFill.style.transform = `scaleX(${sp / 100})`; this.spLbl.innerHTML = ready ? 'MAX<br>READY' : sp + '%'; }

@@ -102,6 +102,7 @@ async function boot() {
   const resumeBtn = document.getElementById('pause-resume');
   game.paused = true; // gelé derrière l'écran titre, lancé par JOUER
   let gameOver = false, continues = 0, gameOvers = 0;
+  const appEl = document.getElementById('app'), staticEl = document.getElementById('static');
   const rankEl = document.getElementById('rank');
   const record = (key, v) => { let b = 0; try { b = +localStorage.getItem(key) || 0; if (v > b) { localStorage.setItem(key, String(v)); b = v; } } catch (e) { /* idem */ } return b; };
   const setPause = (on) => {
@@ -132,8 +133,13 @@ async function boot() {
     resumeBtn.textContent = zoneReset ? 'RESTART ZONE' : 'CONTINUE';
     game.paused = true;
     music.pause(true);
-    pauseEl.classList.add('on');
     game.input.clear();
+    pauseEl.classList.add('over');
+    if (!zoneReset) { pauseEl.classList.add('on'); return; }
+    // GAME OVER : la télé s'éteint, neige « NO SIGNAL », puis le menu par-dessus
+    appEl.classList.remove('tvon'); appEl.classList.add('tvoff'); sfx.tvOff();
+    setTimeout(() => { staticEl.classList.add('on'); sfx.static(1.1); }, 380);
+    setTimeout(() => { if (gameOver) { pauseEl.classList.add('on'); staticEl.classList.add('dim'); } }, 1300);
   };
   // Boss vaincu : bilan et rejouer
   let won = false, nextStage = 1, zoneReset = false, run = null;
@@ -152,6 +158,7 @@ async function boot() {
     pauseSub.textContent = `SCORE ${final}${best === final ? ' · NEW RECORD!' : ''} · KO ${kos} · ${m}:${sec}${arcade === final && run ? ' · ARCADE RECORD!' : ''}${last ? ' · TO BE CONTINUED…' : ''}`;
     rankEl.textContent = grade;
     rankEl.className = 'on r' + grade;
+    pauseEl.classList.add('over');
     resumeBtn.textContent = last ? 'PLAY AGAIN' : 'STAGE ' + (stage + 1);
     nextStage = last ? 1 : stage + 1;
     try { if (!last) sessionStorage.setItem('jmRun', JSON.stringify({ score: final, lives: Math.max(1, h.lives), hp: Math.max(30, h.hp) })); } catch (e) { /* idem */ }
@@ -167,7 +174,11 @@ async function boot() {
       const h = game.hero;
       h.hp = h.maxHp;
       h.invuln = 2;
-      if (zoneReset) { gameOvers++; h.lives = 3; game.ui.lives(3); game.ui.setScore(0); game.stage.restartZone(); }
+      if (zoneReset) {
+        gameOvers++; h.lives = 3; game.ui.lives(3); game.ui.setScore(0); game.stage.restartZone();
+        staticEl.classList.remove('on', 'dim'); appEl.classList.remove('tvoff'); appEl.classList.add('tvon');
+        setTimeout(() => appEl.classList.remove('tvon'), 750);
+      }
       for (const e of game.enemies) {
         if (!e.hittable()) continue;
         const d = e.x - h.x;
@@ -176,6 +187,7 @@ async function boot() {
       game.ui.message('CONTINUE', 1);
       pauseTitle.textContent = 'PAUSE';
       pauseSub.textContent = '';
+      pauseEl.classList.remove('over');
       resumeBtn.textContent = 'RESUME';
     }
     setPause(false);
