@@ -2,6 +2,10 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.10.1 — 2026-11-29
+
+- The red telegraph no longer sounds like a gun being cocked: it is now a low swish rising (the enemy winding up). Gauge-ready, refusal and pickup sounds lose their metal click / knife draw.
+
 ## 0.10.0 — 2026-11-29
 
 - **Sound effects reworked** (hybrid): CC0 Kenney samples for everything physical (punches, kicks, falls, swishes, wood, glass, metal, trash cans), synthesis kept for energy (charge, smash) and toned down for UI (gauge ready, refusal, red telegraph is now a dry metal click instead of a beep).

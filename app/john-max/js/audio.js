@@ -249,13 +249,12 @@ export const sfx = {
       g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.06, s + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.4);
       o.connect(g).connect(master); o.start(s); o.stop(s + 0.42);
     }
-    play('click', { rate: 1.3, gain: 0.35 });
   },
   // refus (UP sans jauge) : bruit sourd et court, plus de buzzer
   denied() {
     if (!ctx) return;
     thump(ctx.currentTime, 110, 70, 0.09, 0.25);
-    play('click', { rate: 0.7, gain: 0.3 });
+    noiseBurst(ctx.currentTime, 0.06, 500, 1, 0.12, 'lowpass');
   },
   smash() {
     if (!ctx) return;
@@ -267,10 +266,14 @@ export const sfx = {
     noiseBurst(t + 0.03, 0.25, 3200, 0.8, 0.35, 'highpass'); // crépitement électrique
     duck(0.25, 0.6);
   },
-  // Annonce d'une attaque ennemie : déclic métallique sec (arme qu'on arme), plus de bip
+  // Annonce d'une attaque ennemie : l'ennemi arme son coup (froissement grave + souffle qui monte), ni bip ni déclic
   warn() {
     if (!ctx) return;
-    play('click', { rate: 1.15, gain: 0.55, vary: 0.05 });
+    const t = ctx.currentTime;
+    play('cloth', { rate: 0.75, gain: 0.5, vary: 0.06 });
+    const f = noiseBurst(t, 0.16, 300, 1.4, 0.07, 'bandpass');
+    f.frequency.setValueAtTime(260, t);
+    f.frequency.exponentialRampToValueAtTime(900, t + 0.15);
   },
   // rame de métro qui passe : grondement grave qui enfle et retombe, crissement métallique
   train() {
@@ -311,8 +314,10 @@ export const sfx = {
     if (!ctx) return;
     play('tin', { gain: 0.8 });
   },
+  // ramassage : on empoigne l'objet (tissu + petit choc), pas de lame qu'on dégaine
   pickup() {
     if (!ctx) return;
-    play('draw', { gain: 0.55 });
+    play('cloth', { rate: 1.1, gain: 0.45 });
+    play('woodL', { rate: 1.5, gain: 0.3, delay: 0.04 });
   },
 };
