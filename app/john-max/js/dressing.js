@@ -23,7 +23,7 @@ const cyl = (r, h, x, y, z, hex, rx = 0) => tint(new THREE.CylinderGeometry(r, r
 const blob = (r, x, y, z, hex) => tint(new THREE.SphereGeometry(r, 8, 6).scale(1, 0.75, 1).translate(x, y, z), hex);
 // Modèle importé (couleurs par sommet) converti au format des boîtes (position, normale, uv, couleur RGB float,
 // indexé) pour être fusionné dans le même mesh toon : aucun draw call en plus.
-function fromModel(mesh, x, y, z, ry = 0, rz = 0) {
+function fromModel(mesh, x, y, z, ry = 0, rz = 0, gain = 1) {
   const src = mesh.geometry, g = new THREE.BufferGeometry(), n = src.attributes.position.count;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
   const sp = src.attributes.position, sn = src.attributes.normal, sc = src.attributes.color;
@@ -31,7 +31,7 @@ function fromModel(mesh, x, y, z, ry = 0, rz = 0) {
     P[i * 3] = sp.getX(i); P[i * 3 + 1] = sp.getY(i); P[i * 3 + 2] = sp.getZ(i);
     if (sn) { N[i * 3] = sn.getX(i); N[i * 3 + 1] = sn.getY(i); N[i * 3 + 2] = sn.getZ(i); }
     // couleurs du .ply en sRGB : passage en linéaire comme THREE.Color le fait pour les boîtes (sinon délavées)
-    C[i * 3] = sc.getX(i) ** 2.2; C[i * 3 + 1] = sc.getY(i) ** 2.2; C[i * 3 + 2] = sc.getZ(i) ** 2.2;
+    C[i * 3] = sc.getX(i) ** 2.2 * gain; C[i * 3 + 1] = sc.getY(i) ** 2.2 * gain; C[i * 3 + 2] = sc.getZ(i) ** 2.2 * gain;
   }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
@@ -200,11 +200,13 @@ export class Dressing {
     const bikes = this.game.lib?.bikes?.scene;
     if (bikes) {
       bikes.updateMatrixWorld(true);
-      for (const [name, x, ry] of [['scooter', 8.3, 0.12], ['tracer', 27.4, Math.PI - 0.1], ['gunbike', 43.5, 0.08]]) {
+      // une moto dès le premier écran, puis une par zone, entre les caisses ; halo marqué pour qu'on les voie
+      // dans la pénombre (gris foncé sur mur sombre, elles passaient inaperçues)
+      for (const [name, x, ry] of [['scooter', -4.6, 0.12], ['tracer', 22.9, Math.PI - 0.1], ['gunbike', 40.9, 0.08]]) {
         const m = bikes.getObjectByName(name);
         if (!m?.geometry) continue;
-        solid.push(fromModel(m, x, 0.26, -1.62, ry));
-        glow.push(quad(2.2, 1.1, x, 0.015, -1.62, '#3af4ff', 0.3, true), quad(1.6, 0.5, x, 0.12, -1.5, '#3af4ff', 0.12));
+        solid.push(fromModel(m, x, 0.3, -1.62, ry, 0, 1.5)); // couleurs éclaircies : palette voxel très sombre sous la lumière de nuit
+        glow.push(quad(2.6, 1.3, x, 0.015, -1.55, '#3af4ff', 0.6, true), quad(2.2, 0.7, x, 0.2, -1.5, '#3af4ff', 0.28), quad(3.2, 2.2, x, 0.9, -1.9, '#3af4ff', 0.14));
       }
     }
     // distributeurs de boissons éclairés
