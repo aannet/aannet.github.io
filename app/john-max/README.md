@@ -57,6 +57,7 @@ Data-driven in `js/enemy.js` (`TYPES`), each role with its own rim color; an int
 Each stage is data in `js/stages.js` (theme, zones, waves, pool, props, glass, weapons, music, grades, zone moods). 4 zones of 18 m: the camera locks on a zone until its waves are beaten, then GO opens the next one.
 
 - **Stage 1 — Neo-Tokyo street:** night, rain, neon. Boss ONI.
+- **Stage 3 — Shinjuku Gyoen park (test):** autumn dusk, wind gusts, swaying trees, falling maple leaves pushed by the fighters, ground leaves kicked up (`js/park.js`, `js/leaves.js`). Boss ONI.
 - **Stage 2 — abandoned Kyū-Shinjuku metro:** grimy tiled walls (line stripe, 旧新宿 signs, torn posters, tags), 3D pillars, failing fluorescent tubes, red emergency lights, sunken track, dripping ceiling. A ghost train rushes past at each GO. Boss KAGE. Music transposed to E minor at 112 BPM.
 
 ## Living decor
@@ -78,7 +79,7 @@ Atlas `assets/fx/fx.webp` (130 KB) cut from the provided "normal attack" sheet (
 
 ## Music
 
-`js/music.js`: original WebAudio soundtrack in the spirit of 16-bit beat'em ups (Streets of Rage), dark and deep: 4-on-the-floor drums, sub bass, 4-voice low pads (slow LFO filter, reverb), soft echoing arpeggio, FM lead. Boss section switches to a phrygian progression with a constant lead. No audio files.
+Recorded tracks by DavidKBD (*Pink Bloom Synthwave Music Pack*, CC BY 4.0), streamed through WebAudio (`<audio>` → gain → master, ducking on heavy hits), stage track and boss track crossfaded (`stages.js` `music.track` / `music.boss`). `js/music.js` keeps the original procedural soundtrack as a fallback for stages without a track.
 
 ## Sound effects
 

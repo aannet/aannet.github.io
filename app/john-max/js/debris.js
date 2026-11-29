@@ -20,7 +20,7 @@ const KINDS = {
     lin: 0.6, ang: 1.5, colors: [0x9a6a3a, 0x86592e, 0xa8784a] },
 };
 // combien par zone de 18 m, selon le thème
-const MIX = { street: { can: 5, paper: 5, box: 2 }, metro: { can: 3, paper: 8, box: 1 } };
+const MIX = { street: { can: 5, paper: 5, box: 2 }, metro: { can: 3, paper: 8, box: 1 }, park: { can: 2, paper: 3 } };
 
 export class Debris {
   constructor(game, zones) {

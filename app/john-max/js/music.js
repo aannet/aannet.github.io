@@ -33,6 +33,43 @@ const LEAD = {
   ],
 };
 
+// Pistes enregistrées (DavidKBD, Pink Bloom Synthwave Music Pack, CC-BY 4.0), lues en streaming par des <audio>
+// branchés dans le graphe WebAudio (même master, même compresseur, ducking). Une piste de stage, une de boss,
+// fondu enchaîné entre les deux. Pas de décodage complet en mémoire (≈50 Mo par piste en float).
+const TRACKS = { pink: 'assets/music/pink-bloom.m4a', portal: 'assets/music/portal-to-underworld.m4a' };
+const TRACK_VOL = 0.8;
+class TrackPlayer {
+  constructor(ctx, dest) {
+    this.ctx = ctx; this.dest = dest; this.els = {};
+  }
+  el(name) {
+    if (this.els[name]) return this.els[name];
+    const a = new Audio(TRACKS[name]);
+    a.loop = true; a.preload = 'auto'; a.crossOrigin = 'anonymous';
+    const g = this.ctx.createGain(); g.gain.value = 0;
+    this.ctx.createMediaElementSource(a).connect(g).connect(this.dest);
+    return (this.els[name] = { a, g });
+  }
+  // fondu vers une piste (les autres s'éteignent)
+  play(name, fade = 0.6) {
+    const t = this.ctx.currentTime;
+    for (const [k, e] of Object.entries(this.els)) if (k !== name) { e.g.gain.setTargetAtTime(0, t, fade / 3); setTimeout(() => e.g.gain.value < 0.02 && e.a.pause(), fade * 2000); }
+    const e = this.el(name);
+    e.a.play().catch(() => {});
+    e.g.gain.setTargetAtTime(TRACK_VOL, t, fade / 3);
+    this.cur = name;
+  }
+  pause(p) {
+    const e = this.els[this.cur];
+    if (!e) return;
+    if (p) e.a.pause(); else e.a.play().catch(() => {});
+  }
+  stop(fade = 1.5) {
+    const t = this.ctx.currentTime;
+    for (const e of Object.values(this.els)) { e.g.gain.setTargetAtTime(0, t, fade / 3); setTimeout(() => e.a.pause(), fade * 1500); }
+  }
+}
+
 class Music {
   constructor() {
     this.level = 1;
@@ -43,7 +80,8 @@ class Music {
   }
 
   // tonalité et tempo du stage (stages.js) : le métro est plus grave et plus lent
-  configure({ transpose = 0, bpm = 120 }) {
+  configure({ transpose = 0, bpm = 120, track = null, boss = null }) {
+    this.track = track; this.bossTrack = boss; // pistes enregistrées : remplacent le séquenceur
     this.tr = transpose;
     STEP = 60 / bpm / 4;
     if (this.echo) this.echo.delayTime.value = STEP * 3;
@@ -96,6 +134,12 @@ class Music {
 
   start() {
     if (!this.init() || this.on) return;
+    if (this.track) {
+      this.tracks ??= new TrackPlayer(this.ctx, this.out);
+      this.on = true;
+      this.tracks.play(this.track);
+      return;
+    }
     this.on = true;
     this.step = 0;
     this.next = this.ctx.currentTime + 0.1;
@@ -104,6 +148,12 @@ class Music {
 
   pause(p) {
     if (!this.ctx) return;
+    if (this.tracks) {
+      if (this.stopped) return;
+      this.on = !p; this.tracks.pause(p);
+      this.out.gain.setTargetAtTime(p || !this.enabled ? 0 : 0.5, this.ctx.currentTime, 0.05);
+      return;
+    }
     if (p && this.on) { clearInterval(this.timer); this.on = false; this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
     else if (!p && !this.on && !this.stopped) {
       this.on = true;
@@ -119,11 +169,15 @@ class Music {
   }
 
   // change de section au début de la mesure suivante
-  setLevel(n) { this.pendingLevel = n; }
+  setLevel(n) {
+    if (this.tracks) { if (n === 2 && this.bossTrack) this.tracks.play(this.bossTrack, 1.2); return; }
+    this.pendingLevel = n;
+  }
 
   // fin de stage : accord final tenu, puis silence
   finish() {
     if (!this.ctx) return;
+    if (this.tracks) { this.stopped = true; this.on = false; this.tracks.stop(); return; }
     clearInterval(this.timer);
     this.on = false;
     this.stopped = true;

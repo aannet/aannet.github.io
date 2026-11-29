@@ -12,4 +12,13 @@ Parked ideas, not scheduled. Each line says why it is worth doing and what it co
 
 6. **Biker enemy** (Streets of Rage bikers): rides one of the hover bikes (`assets/props/bikes.glb`) across the lane, knocks John down; jump or roll over. KAGE could make his entrance on the Gun Bike.
 
+## Skill progression (2026-11-29)
+
+Powerful moves unlocked with skill points instead of being available from the start.
+
+- **Points:** stage grade (S = 3, A = 2, B = 1, C = 0), only the improvement counts (replaying an A stage for S gives +1, not +3); plus 2 challenges per stage, 1 point each, that teach overlooked mechanics (e.g. stage 1: 3 KOs by throw, a zone without being hit; stage 2: interrupt 5 attacks with a kick, bowl 2 enemies with a trash can). No points from cumulative score (rewards grinding, not skill). ~10 points with 2 stages, so the tree stays small.
+- **Tree (6 skills):** Uppercut 1 (UP without gauge: launcher, juggle; the move exists in `combat.js` as `UPPERCUT` but is not playable yet), Knee strikes 1 (PUNCH during a grab: 2 knees before the throw), Diving jump kick 2 (in the air, down + KICK), Rapid punches 2 (tap PUNCH after the hook; Sketchfab "Rapid Punching Animation" by BPoole, CC-BY, to retarget), Charge level 2 (faster charge, wider shockwave), Gauge +25 % 2.
+- **UI:** SKILLS screen after STAGE CLEAR, also from title and pause; challenges listed in pause, toast when one is done; saved in localStorage like records.
+- **Animations:** uppercut, knees and dive kick from Mixamo (FBX without skin), rapid punches from Sketchfab; one retargeting script for all.
+
 Not planned: physics ragdoll for character falls. Animated falls read better and the ragdoll track was dropped early in the project.

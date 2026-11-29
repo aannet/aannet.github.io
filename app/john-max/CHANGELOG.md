@@ -2,6 +2,15 @@
 
 Semver: PATCH = fixes, MINOR = feature or content, MAJOR = 1.0 when the full game ships. The version shown on the title screen comes from `js/version.js`.
 
+## 0.13.0 — 2026-11-29
+
+- **Stage 3 (test): Shinjuku Gyoen park in autumn**, reachable from the title screen (PARK · TEST) and after stage 2 in an arcade run. Dusk sky and skyline painted in the backdrop (3 variants), hedge and iron fence, real trees whose crowns sway with the wind (vertex shader), park lamps, benches, bins, stone lantern.
+- **Wind and maple leaves**: gusts every 4–9 s. Falling leaves (280, all in the vertex shader) drift with the wind and are pushed and swirled by the characters walking or flying through them. Ground leaves (160) fly up when someone runs, rolls, falls or lands a heavy hit, and skitter away in gusts.
+- **Music**: DavidKBD, Pink Bloom Synthwave Music Pack (CC BY 4.0). "Pink Bloom" in the street and the park, "Portal to Underworld" in the metro and for bosses, crossfaded. Streamed (AAC, 1.5 MB each), ducked under heavy hits; the procedural music stays as a fallback.
+- **New title screen art.**
+- **Credits** listed in the HELP screen.
+- Skill progression saved in `docs/IDEAS.md`.
+
 ## 0.12.0 — 2026-11-29
 
 - Three hover bikes (Max Parata, voxel) parked along the street wall, hovering above a cyan glow. Merged into the decor's toon mesh: no extra draw call, 163 KB for the three. The smooth (marching cubes) versions were tried and dropped: blobby and noisy under the outline.

@@ -55,6 +55,10 @@ Pending work, with measurements and fixes: [`PERF-BACKLOG.md`](PERF-BACKLOG.md).
 - **Imported vertex colors are sRGB**: convert to linear (`** 2.2`) before merging with `THREE.Color`-tinted geometry, or they come out washed out.
 - **meshopt quantization moves scale/offset to the node**: apply `mesh.matrixWorld` to the geometry before merging. `gltf-transform optimize` joins meshes by default: pass `--join false --flatten false` to keep them separate.
 
+- **Many small moving things → vertex shader** (falling leaves, rain): state in instance attributes, motion from uniforms (time, camera, wind, character positions). CPU state only for what reacts individually (ground leaves), recycled around the camera.
+- **No outline on geometry deformed in a shader** (swaying crowns): the outline mesh would not follow.
+- **Long music = streamed `<audio>`** into WebAudio, never `decodeAudioData` (≈50 MB per 2-min stereo track). AAC for iOS (no Ogg).
+
 ## Text
 
 - All player-facing text is English. Never compare `textContent` with a literal; drive UI from state variables.

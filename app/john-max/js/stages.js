@@ -1,6 +1,7 @@
 // Données de chaque stage : thème du décor, zones et vagues, pool d'ennemis, props, vitrines, armes, musique.
 // Le stage joué vient de l'URL (?stage=2) ; le passage au suivant recharge la page (rien à démonter).
-export const STAGE_N = Math.min(2, Math.max(1, +new URLSearchParams(location.search).get('stage') || 1));
+export const LAST_STAGE = 3;
+export const STAGE_N = Math.min(LAST_STAGE, Math.max(1, +new URLSearchParams(location.search).get('stage') || 1));
 
 // disposition de base d'une zone de 18 m (caisses, poubelles), reprise et décalée zone par zone
 const BASE_PROPS = [
@@ -35,7 +36,7 @@ export const STAGES = {
       { x: 29.4, z0: -1.45, z1: -0.45 }, { x: 41.9, z0: -0.2, z1: 0.8 },
     ],
     weapons: [{ type: 'bat', x: -6.8, z: 0.3 }, { type: 'pipe', x: 14, z: 1.0 }, { type: 'sign', x: 34.5, z: -0.6 }],
-    music: { transpose: 0, bpm: 120 },
+    music: { transpose: 0, bpm: 120, track: 'pink', boss: 'portal' },
     rank: [32000, 24000, 16000], // seuils S, A, B (en dessous : C)
     moods: [0xff4fa0, 0x3fe0ff, 0xffa040, 0xff3040], // lumière d'ambiance par zone : on sent qu'on avance
   },
@@ -60,9 +61,32 @@ export const STAGES = {
       { x: 13.5, z0: -1.45, z1: -0.45 }, { x: 31.5, z0: -0.2, z1: 0.8 },
     ],
     weapons: [{ type: 'pipe', x: -6.5, z: 0.6 }, { type: 'bat', x: 20, z: -0.8 }, { type: 'sign', x: 38, z: 0.9 }],
-    music: { transpose: -5, bpm: 112 },
+    music: { transpose: -5, bpm: 112, track: 'portal' },
     rank: [36000, 27000, 18000],
     moods: [0x86ffd0, 0x6a9cff, 0xffb040, 0xb060ff],
+  },
+  3: {
+    theme: 'park',
+    place: 'SHINJUKU GYOEN',
+    zones: [
+      { x0: -9, x1: 9, name: 'GATE', waves: [['thug', 'thug'], ['thrower', 'thug', 'knife']] },
+      { x0: 9, x1: 27, name: 'MAPLE ROW', waves: [['rusher', 'knife'], ['brute', 'thug', 'thrower'], ['knife', 'rusher', 'thug', 'thug']] },
+      { x0: 27, x1: 45, name: 'POND', waves: [['brute', 'knife', 'thrower'], ['rusher', 'knife', 'thug'], ['brute', 'brute', 'knife', 'thrower']] },
+      { x0: 45, x1: 63, name: 'PAVILION', boss: true, waves: [['boss']] },
+    ],
+    pool: { thug: 2, knife: 2, rusher: 1, brute: 2, thrower: 1, boss: 1 },
+    bossName: 'ONI',
+    rageAdds: ['thug', 'knife'],
+    props: [
+      ...zoneProps([0, 18, 36]),
+      { kind: 'can', x: 48, z: -1.35, y: 0.36 }, { kind: 'crate', x: 51, z: 0.7, y: 0.28, food: true },
+      { kind: 'crate', x: 59, z: -1.2, y: 0.28, food: true }, { kind: 'can', x: 61, z: 0.9, y: 0.36 },
+    ],
+    glass: [],
+    weapons: [{ type: 'bat', x: -6, z: -0.6 }, { type: 'sign', x: 21, z: 0.8 }, { type: 'pipe', x: 39, z: -0.8 }],
+    music: { transpose: 0, bpm: 120, track: 'pink', boss: 'portal' },
+    rank: [36000, 27000, 18000],
+    moods: [0xffa860, 0xff7a40, 0xffc070, 0xff5040],
   },
 };
 export const S = STAGES[STAGE_N];

@@ -4,6 +4,7 @@ import { G, groups } from './config.js';
 import { toonGradient, toonMesh } from './toon.js';
 import { Decor } from './decor.js';
 import { Metro } from './metro.js';
+import { Park } from './park.js';
 import { Breakables } from './breakables.js';
 import { sfx } from './audio.js';
 import { S } from './stages.js';
@@ -38,7 +39,7 @@ export class Level {
 
     // décor du thème du stage dans une tuile de 30 m (recyclée autour de la caméra)
     const tile = new THREE.Group();
-    this.decor = S.theme === 'metro' ? new Metro(scene, tile) : this.buildStreet(scene, tile);
+    this.decor = S.theme === 'metro' ? new Metro(scene, tile) : S.theme === 'park' ? new Park(scene, tile) : this.buildStreet(scene, tile);
     // lumière d'accent de face, teintée par zone (fondu lent quand on change de zone)
     this.accent = new THREE.DirectionalLight(S.moods[0], 0.55);
     this.accent.position.set(-5, 3, 7);

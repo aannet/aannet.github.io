@@ -17,7 +17,8 @@ import { Blobs } from './blobs.js';
 import { UI, buildGui, loadSavedCfg } from './ui.js';
 import { unlockAudio, sfx, setMuted, preloadSfx, setSfxCam, setSpace, onDuck } from './audio.js';
 import { music } from './music.js';
-import { S, STAGE_N } from './stages.js';
+import { S, STAGE_N, LAST_STAGE } from './stages.js';
+import { Leaves } from './leaves.js';
 import { loadLibrary } from './assets.js';
 
 const loadBar = document.getElementById('load-fill');
@@ -83,7 +84,8 @@ async function boot() {
   game.dressing = new Dressing(game);
   game.blobs = new Blobs(scene);
   game.debris = new Debris(game, S.zones);
-  game.juice.onDust = (x, z, a) => { if (a >= 0.7) { game.debris.blast(x, z, 0.5 + a * 0.6, a); game.dressing.poke(x, z, 1 + a * 0.6, a); } }; // chaque gros nuage (chute, impact) soulève les débris
+  if (S.theme === 'park') game.leaves = new Leaves(game);
+  game.juice.onDust = (x, z, a) => { if (a >= 0.7) { game.debris.blast(x, z, 0.5 + a * 0.6, a); game.dressing.poke(x, z, 1 + a * 0.6, a); game.leaves?.blast(x, z, 0.8 + a * 0.8, a); } }; // chaque gros nuage (chute, impact) soulève les débris
 
   game.onKO = (enemy) => {
     enemy.ko = true;
@@ -165,7 +167,7 @@ async function boot() {
   game.onStageClear = ({ time, kos, stage }) => {
     won = gameOver = true;
     game.hero.stopCharge();
-    const m = Math.floor(time / 60), sec = String(Math.floor(time % 60)).padStart(2, '0'), last = stage >= 2;
+    const m = Math.floor(time / 60), sec = String(Math.floor(time % 60)).padStart(2, '0'), last = stage >= LAST_STAGE;
     try { localStorage.setItem('jmUnlocked', String(Math.max(+localStorage.getItem('jmUnlocked') || 1, stage + 1))); } catch (e) { /* stockage indisponible */ }
     const h = game.hero, ui = game.ui;
     const bonus = Math.max(0, Math.round(300 - time)) * 20 + Math.round(Math.max(0, h.hp)) * 20 + h.lives * 1500;
@@ -325,6 +327,7 @@ async function boot() {
     bowling();
     game.level.sync(gdt);
     game.debris.update();
+    game.leaves?.update(gdt);
     game.weapons.update(gdt);
     game.bottles.update(gdt);
     game.stage.update(gdt);
@@ -417,6 +420,11 @@ async function boot() {
   if (STAGE_N === 1 && unlocked >= 2) {
     document.getElementById('stage2-wrap').hidden = false;
     document.getElementById('stage2-btn').addEventListener('click', () => { location.search = '?stage=2'; });
+  }
+  // stage 3 (parc) en test : accessible directement depuis l'accueil
+  if (STAGE_N === 1) {
+    document.getElementById('stage3-wrap').hidden = false;
+    document.getElementById('stage3-btn').addEventListener('click', () => { location.search = '?stage=3'; });
   }
   if (STAGE_N > 1) document.getElementById('stage-tag').textContent = `STAGE ${STAGE_N} · ${S.place}`;
   if (new URLSearchParams(location.search).get('run')) {

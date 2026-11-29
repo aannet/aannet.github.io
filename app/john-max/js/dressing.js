@@ -174,7 +174,7 @@ export class Dressing {
     this.solid = []; this.lit = []; this.glow = []; this.grime = [];
     this.anim = [];
     this.t = 0;
-    if (S.theme === 'metro') this.metro(); else this.street();
+    if (S.theme === 'metro') this.metro(); else if (S.theme === 'park') this.park(); else this.street();
     const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
     if (this.solid.length) toonMesh(mergeGeometries(this.solid), mat, this.scene);
     if (this.lit.length) this.scene.add(new THREE.Mesh(mergeGeometries(this.lit), new THREE.MeshBasicMaterial({ vertexColors: true })));
@@ -265,6 +265,28 @@ export class Dressing {
   }
 
   // ---------------- Métro (stage 2)
+  // Parc (stage 3) : bancs en bois, corbeilles, un distributeur, un socle de statue, des poteaux indicateurs
+  park() {
+    const { solid, lit, glow } = this;
+    [-3.4, 16.5, 34, 55].forEach((x) => {
+      solid.push(box(1.7, 0.07, 0.42, x, 0.46, -1.68, 0x6a4a2a), box(1.7, 0.36, 0.05, x, 0.78, -1.88, 0x6a4a2a, 0.12));
+      for (const dx of [-0.7, 0.7]) solid.push(box(0.07, 0.46, 0.44, x + dx, 0.23, -1.68, 0x1e2e26));
+    });
+    for (const x of [0.8, 23, 41.5, 60]) solid.push(cyl(0.22, 0.7, x, 0.35, -1.6, 0x2a3a30), cyl(0.24, 0.05, x, 0.71, -1.6, 0x1a221c));
+    // distributeur (usé, variante rue)
+    solid.push(box(0.9, 1.9, 0.55, 29.5, 0.95, -1.72, 0x2a5aa8));
+    lit.push(box(0.62, 1.1, 0.02, 29.42, 1.15, -1.44, 0xd8f0ff));
+    glow.push(quad(1.8, 2.2, 29.5, 1.2, -1.42, '#d8f0ff', 0.22));
+    this.wornFront(29.5, 2);
+    // socle de statue et petite lanterne de pierre (tōrō)
+    solid.push(box(1.1, 0.9, 0.7, 47, 0.45, -1.7, 0x6a6660), box(0.9, 0.1, 0.55, 47, 0.95, -1.7, 0x7a766e));
+    solid.push(box(0.3, 0.7, 0.3, 8.5, 0.35, -1.75, 0x7a766e), box(0.5, 0.08, 0.5, 8.5, 0.74, -1.75, 0x6a6660), box(0.34, 0.3, 0.34, 8.5, 0.93, -1.75, 0x7a766e), box(0.62, 0.1, 0.62, 8.5, 1.12, -1.75, 0x5a5650));
+    lit.push(box(0.2, 0.16, 0.36, 8.5, 0.93, -1.75, 0xffc070));
+    glow.push(quad(1.2, 1.0, 8.5, 0.95, -1.5, '#ffb860', 0.35));
+    // poteaux indicateurs
+    for (const x of [12.5, 38]) solid.push(box(0.08, 1.6, 0.08, x, 0.8, -1.55, 0x3a2a20), box(0.8, 0.18, 0.04, x + 0.3, 1.45, -1.55, 0xd8c8a0, 0, 0.1), box(0.7, 0.18, 0.04, x - 0.25, 1.2, -1.55, 0xd8c8a0, 0, -0.15));
+  }
+
   metro() {
     const { solid, lit, glow } = this;
     // bancs (un cassé)
