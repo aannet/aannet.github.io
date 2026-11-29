@@ -19,6 +19,7 @@ const LOOK = {
 export class Hero extends Character {
   constructor(game) {
     super(game, LOOK, { x: -3, z: 0, facing: 1, hp: 100 });
+    this.turnRate = 40; // demi-tour quasi instantané
     this.name = 'John Max';
     this.comboStep = 0;
     this.A = null;
@@ -254,7 +255,7 @@ export class Hero extends Character {
     this.invuln -= dt;
     this.kx *= Math.exp(-8 * dt);
     this.x += this.kx * dt;
-    let lean = 0;
+    let lean = 0, pitch = 0;
 
     if (this.state === 'free') {
       const mx = input.move.x, mz = input.move.z;
@@ -264,11 +265,21 @@ export class Hero extends Character {
       this.z += dz;
       if (Math.abs(mx) > 0.15) this.facing = Math.sign(mx);
       const v = Math.hypot(dx, dz) / dt;
-      if (v > 0.2) {
-        this.anim('Jog_Fwd_Loop', { fade: 0.15, speed: Math.max(0.6, v / (JOG_SPEED * CFG.animSpeed)) });
+      const moving = v > 0.2;
+      // démarrage / arrêt : petit nuage de poussière, et un léger recul du buste au freinage
+      if (moving !== this.wasMoving) {
+        this.game.juice.dust(this.x - this.facing * 0.15, this.z, moving ? 0.15 : 0.25);
+        if (!moving) this.brakeT = 0.14;
+        this.wasMoving = moving;
+      }
+      this.brakeT = Math.max(0, (this.brakeT || 0) - dt);
+      if (moving) {
+        this.anim(this.weapon ? 'Jog_Fwd_Loop' : 'GuardRun', { fade: 0.07, speed: Math.max(0.6, v / (JOG_SPEED * (this.weapon ? 1 : 0.75) * CFG.animSpeed)) });
         lean = -mz * 0.6;
+        pitch = 0.09 * Math.min(1, v / sp);
       } else {
-        this.anim(this.weapon ? this.weapon.def.idle : 'Guard', { fade: 0.2, speed: this.weapon ? 1 : 0, loop: true });
+        this.anim(this.weapon ? this.weapon.def.idle : 'Guard', { fade: 0.08, speed: this.weapon ? 1 : 0, loop: true });
+        if (this.brakeT > 0) pitch = -0.07;
       }
       // saisie : pousser le stick contre un ennemi debout
       const grabTarget = this.grabCandidate(mx);
@@ -419,7 +430,7 @@ export class Hero extends Character {
     if (this.state === 'hurt' && this.t >= 0.35) this.setState('free');
 
     this.clampArena();
-    this.step(dt, lean);
+    this.step(dt, lean, pitch);
     if (this.held) this.holdPosition();
 
     // hitbox active seulement sur la fenêtre utile du clip (au sol ou coup aérien)

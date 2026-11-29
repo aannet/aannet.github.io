@@ -18,6 +18,8 @@ export class Character {
     this.facing = opts.facing || 1;
     this.yaw = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
     this.lean = 0; // léger pivot vers la profondeur quand il se déplace en Z
+    this.pitch = 0; // buste penché vers l'avant (course), en arrière (freinage)
+    this.turnRate = 20;
     this.kx = 0;
     this.y = 0; // hauteur en l'air (chutes animées)
     this.vx = 0;
@@ -62,16 +64,17 @@ export class Character {
   }
 
   // Avance l'animation et place le modèle
-  step(dt, leanTarget = 0) {
+  step(dt, leanTarget = 0, pitchTarget = 0) {
     if (dt <= 0) return;
     this.model.mixer.timeScale = CFG.animSpeed;
     this.model.update(dt);
     const goal = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
-    this.yaw += (goal - this.yaw) * (1 - Math.exp(-20 * dt));
+    this.yaw += (goal - this.yaw) * (1 - Math.exp(-this.turnRate * dt));
     this.lean += (leanTarget - this.lean) * (1 - Math.exp(-10 * dt));
+    this.pitch += (pitchTarget - this.pitch) * (1 - Math.exp(-14 * dt));
     const root = this.model.root;
     root.position.set(this.x, this.y, this.z);
-    root.rotation.set(0, this.yaw + this.lean * this.facing, 0);
+    root.rotation.set(this.pitch, this.yaw + this.lean * this.facing, 0, 'YXZ');
     root.updateMatrixWorld(true);
     this.body.setNextKinematicTranslation({ x: this.x, y: 0.9, z: this.z });
   }

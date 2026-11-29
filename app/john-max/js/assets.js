@@ -1,6 +1,38 @@
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { makeKick, groundGuard } from './kick.js';
+
+// Course en garde (Streets of Rage) : jambes et bassin du jogging, haut du corps figé sur la garde (poings hauts),
+// rebond du bassin divisé par deux. Calculé une fois au chargement.
+const UPPER = /^(clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/;
+function makeGuardRun(jog, guard) {
+  const clip = jog.clone();
+  clip.name = 'GuardRun';
+  const g = Object.fromEntries(guard.tracks.map((t) => [t.name, t]));
+  clip.tracks = clip.tracks.map((t) => {
+    const bone = t.name.split('.')[0], src = g[t.name];
+    if (UPPER.test(bone) && src) {
+      const n = src.getValueSize(), v = src.values.slice(0, n);
+      return new src.constructor(t.name, [0, clip.duration], [...v, ...v]);
+    }
+    // foulée raccourcie : jambes ramenées de 30 % vers la garde (petits pas rapides, cadence relevée dans hero.js)
+    if (/^(thigh|calf|foot|ball)_/.test(bone) && t.name.endsWith('.quaternion') && src) {
+      const out = t.clone(), q = new THREE.Quaternion(), r = new THREE.Quaternion().fromArray(src.values, 0);
+      for (let i = 0; i < out.values.length; i += 4) q.fromArray(out.values, i).slerp(r, 0.3).toArray(out.values, i);
+      return out;
+    }
+    if (t.name === 'pelvis.position') {
+      const v = t.values, m = [0, 0, 0], c = v.length / 3;
+      for (let i = 0; i < v.length; i++) m[i % 3] += v[i] / c;
+      const out = t.clone();
+      for (let i = 0; i < v.length; i++) out.values[i] = m[i % 3] + (v[i] - m[i % 3]) * 0.5;
+      return out;
+    }
+    return t;
+  });
+  return clip;
+}
 
 // Charge les personnages, coiffures et animations (GLB compressés meshopt).
 const FILES = {
@@ -41,6 +73,7 @@ export async function loadLibrary(onProgress) {
   lib.clips.Guard = lib.clips.Punch_Jab.clone();
   lib.clips.Guard.name = 'Guard';
   groundGuard(lib);
+  lib.clips.GuardRun = makeGuardRun(lib.clips.Jog_Fwd_Loop, lib.clips.Guard);
   lib.clips.Kick = makeKick(lib); // coup de pied généré (absent des packs)
   return lib;
 }
