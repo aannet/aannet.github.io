@@ -39,6 +39,7 @@
   <ol>
     <li>✊ puis 🖐 : armer / désarmer</li>
     <li>☝️ trace un cercle : crée un knob, posé dans le plan où tu l'as dessiné</li>
+    <li>🖐 Main à plat au-dessus d'un knob : il prend le plan de ta paume</li>
     <li>Garde l'index au centre du knob (ou pousse vers la caméra) : l'activer</li>
     <li>Saisis-le avec pouce + 2 doigts et tourne le poignet : sens horaire +, anti-horaire −</li>
     <li>✊ : verrouille le knob</li>
@@ -71,7 +72,7 @@ $('#flip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{awa
 $('#clear').onclick=()=>{knobs.length=0;activeIdx=-1;};
 
 /* ---------- mains ---------- */
-let hands=null,lastVT=-1,lm=null;
+let hands=null,lastVT=-1,lm=null,wl=null;
 async function initHands(){
   help('CHARGEMENT DU SUIVI DE MAIN…');
   const {FilesetResolver,HandLandmarker}=await import(MP+'/vision_bundle.mjs');
@@ -134,32 +135,71 @@ function onPoseChange(prev,next,t){
 }
 
 /* ---------- détection du cercle ---------- */
+// rééchantillonnage à pas constant le long du tracé (sinon les zones lentes pèsent plus lourd)
+function resample(pts,N){
+  const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+  const tot=L[L.length-1];if(tot<1)return null;const out=[];let j=1;
+  for(let k=0;k<N;k++){const d=k/(N-1)*tot;while(j<L.length-1&&L[j]<d)j++;const f=(d-L[j-1])/Math.max(1e-6,L[j]-L[j-1]);
+    out.push({x:pts[j-1].x+(pts[j].x-pts[j-1].x)*f,y:pts[j-1].y+(pts[j].y-pts[j-1].y)*f});}
+  return {pts:out,len:tot};
+}
+// ajustement de conique ax²+bxy+cy²+dx+ey=1 par moindres carrés → ellipse (centre, demi-axes, angle)
+function fitEllipse(P){
+  let mx=0,my=0;P.forEach(p=>{mx+=p.x;my+=p.y});mx/=P.length;my/=P.length;
+  let sc=0;P.forEach(p=>sc+=Math.hypot(p.x-mx,p.y-my));sc=sc/P.length||1;
+  const A=Array.from({length:5},()=>new Array(6).fill(0));
+  P.forEach(p=>{const x=(p.x-mx)/sc,y=(p.y-my)/sc,r=[x*x,x*y,y*y,x,y];
+    for(let i=0;i<5;i++){for(let k=0;k<5;k++)A[i][k]+=r[i]*r[k];A[i][5]+=r[i];}});
+  for(let i=0;i<5;i++){let m=i;for(let k=i+1;k<5;k++)if(Math.abs(A[k][i])>Math.abs(A[m][i]))m=k;[A[i],A[m]]=[A[m],A[i]];
+    if(Math.abs(A[i][i])<1e-12)return null;for(let k=0;k<5;k++)if(k!==i){const f=A[k][i]/A[i][i];for(let c=i;c<6;c++)A[k][c]-=f*A[i][c];}}
+  const [a,b,c,d,e]=A.map((r,i)=>r[5]/r[i]);
+  if(b*b-4*a*c>=0)return null;                       // pas une ellipse
+  const det=4*a*c-b*b,x0=(b*e-2*c*d)/det,y0=(b*d-2*a*e)/det;
+  const f0=a*x0*x0+b*x0*y0+c*y0*y0+d*x0+e*y0-1;if(f0>=0)return null;
+  const th=.5*Math.atan2(b,a-c);
+  const lA=a*Math.cos(th)**2+b*Math.sin(th)*Math.cos(th)+c*Math.sin(th)**2;
+  const lB=a*Math.sin(th)**2-b*Math.sin(th)*Math.cos(th)+c*Math.cos(th)**2;
+  if(lA<=0||lB<=0)return null;
+  const rA=Math.sqrt(-f0/lA)*sc,rB=Math.sqrt(-f0/lB)*sc;   // rA sur l'axe th, rB sur th+90°
+  let major=rA>=rB?rA:rB,minor=rA>=rB?rB:rA,rot=rA>=rB?th:th+Math.PI/2;
+  rot=Math.atan2(Math.sin(rot),Math.cos(rot));if(rot>Math.PI/2)rot-=Math.PI;if(rot<=-Math.PI/2)rot+=Math.PI;
+  return {x:x0*sc+mx,y:y0*sc+my,major,minor,rot};
+}
+// normale 3D (repère caméra : x droite, y bas, z profondeur) ↔ ellipse vue à l'écran
+function nFromEllipse(rot,ratio){const s=Math.sqrt(Math.max(0,1-ratio*ratio)),m=rot+Math.PI/2;return [Math.cos(m)*s,Math.sin(m)*s,ratio];}
+function applyN(k){
+  const n=k.n,ratio=Math.max(.2,Math.abs(n[2]));
+  if(ratio<.96){let rot=Math.atan2(n[1],n[0])+Math.PI/2;rot=Math.atan2(Math.sin(rot),Math.cos(rot));
+    if(rot>Math.PI/2)rot-=Math.PI;if(rot<=-Math.PI/2)rot+=Math.PI;k.rot=rot;k.ratio=ratio;}
+  else k.ratio=1;
+}
+function palmNormal(){
+  if(!wl)return null;const w=wl[0],a=wl[5],b=wl[17];
+  const u=[a.x-w.x,a.y-w.y,a.z-w.z],v=[b.x-w.x,b.y-w.y,b.z-w.z];
+  let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;n=n.map(c=>c/l);
+  if(facing==='user')n[0]=-n[0];return n;
+}
 function detectCircle(t){
   trail=trail.filter(p=>t-p.t<1.6);
   if(trail.length<16||circleCool>0)return;
+  // boucle presque fermée ?
   let cx=0,cy=0;trail.forEach(p=>{cx+=p.x;cy+=p.y});cx/=trail.length;cy/=trail.length;
-  // ellipse par ACP : un cercle tracé sur un plan incliné se projette en ellipse
-  let sxx=0,syy=0,sxy=0;trail.forEach(p=>{const dx=p.x-cx,dy=p.y-cy;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy;});
-  sxx/=trail.length;syy/=trail.length;sxy/=trail.length;
-  const tr=sxx+syy,det=sxx*syy-sxy*sxy,disc=Math.sqrt(Math.max(0,tr*tr/4-det));
-  const l1=tr/2+disc,l2=Math.max(1e-6,tr/2-disc);
-  let rot=.5*Math.atan2(2*sxy,sxx-syy);            // axe principal, dans (-π/2, π/2]
-  let ratio=Math.sqrt(l2/l1);
-  if(ratio<.22)return;                              // trop plat : c'est un trait, pas un cercle
-  if(ratio>.9){ratio=1;rot=0;}
-  const tmp={x:cx,y:cy,rot,ratio};
-  const rs=trail.map(p=>{const q=toLocal(tmp,p);return Math.hypot(q.x,q.y);});
-  const mr=rs.reduce((a,b)=>a+b,0)/rs.length;
-  const sd=Math.sqrt(rs.reduce((a,b)=>a+(b-mr)**2,0)/rs.length);
   let sum=0;for(let i=1;i<trail.length;i++){let da=Math.atan2(trail[i].y-cy,trail[i].x-cx)-Math.atan2(trail[i-1].y-cy,trail[i-1].x-cx);
     if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;sum+=da;}
-  if(Math.abs(sum)>Math.PI*1.7&&mr>35&&sd/mr<.32){
-    if(knobs.some(k=>Math.hypot(k.x-cx,k.y-cy)<k.r*1.2))return;
-    const r=Math.max(60,Math.min(150,mr));
-    knobs.push({x:cx,y:cy,r,rot,ratio,v:0,state:'idle',born:t,dwell:0,lastAng:null,lastStep:0,grabbed:false,grip:null});
-    if(knobs.length>4)knobs.shift();
-    trail=[];circleCool=.8;buzz([15,30,15,30,15]);
-  }
+  if(Math.abs(sum)<Math.PI*1.75)return;
+  const rs_=resample(trail,48);if(!rs_)return;
+  const E=fitEllipse(rs_.pts);if(!E||E.major<35||E.major>Math.max(W,H)*.6)return;
+  let ratio=E.minor/E.major;if(ratio<.22)return;     // trop plat : un trait
+  let rot=E.rot;if(ratio>.9){ratio=1;rot=0;}
+  const tmp={x:E.x,y:E.y,rot,ratio};
+  const rs=rs_.pts.map(p=>{const q=toLocal(tmp,p);return Math.hypot(q.x,q.y);});
+  const mr=rs.reduce((a,b)=>a+b,0)/rs.length,sd=Math.sqrt(rs.reduce((a,b)=>a+(b-mr)**2,0)/rs.length);
+  if(sd/mr>.22)return;                               // tracé trop irrégulier
+  if(knobs.some(k=>Math.hypot(k.x-E.x,k.y-E.y)<k.r*1.2))return;
+  const r=Math.max(60,Math.min(150,E.major));
+  const k={x:E.x,y:E.y,r,rot,ratio,n:nFromEllipse(rot,ratio),v:0,state:'idle',born:t,dwell:0,lastAng:null,lastStep:0,grabbed:false,grip:null,orientT:0,orienting:false};
+  knobs.push(k);if(knobs.length>4)knobs.shift();
+  trail=[];circleCool=.8;buzz([15,30,15,30,15]);
 }
 
 /* ---------- logique par frame ---------- */
@@ -167,7 +207,7 @@ function update(dt,t){
   circleCool=Math.max(0,circleCool-dt);
   if(hands&&video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
-    try{const r=hands.detectForVideo(video,performance.now());lm=r.landmarks&&r.landmarks[0]||null;}catch(e){}
+    try{const r=hands.detectForVideo(video,performance.now());lm=r.landmarks&&r.landmarks[0]||null;wl=r.worldLandmarks&&r.worldLandmarks[0]||null;}catch(e){}
   }
   let p='none';
   if(lm){
@@ -208,6 +248,17 @@ function update(dt,t){
     if(!held){act.lastAng=null;act.grip=null;}
     act.grabbed=held;
   }
+
+  // 🖐 main à plat au-dessus d'un knob : il prend le plan de la paume (suivi en direct)
+  knobs.forEach(k=>{
+    let over=false;
+    if(pose==='open'&&palm&&wl&&!k.grabbed){const q=toLocal(k,palm);over=Math.hypot(q.x,q.y)<k.r*1.4;}
+    k.orientT=over?k.orientT+dt:0;
+    const was=k.orienting;k.orienting=over&&k.orientT>.25;
+    if(k.orienting){let n=palmNormal();if(n){if(n[0]*k.n[0]+n[1]*k.n[1]+n[2]*k.n[2]<0)n=n.map(c=>-c);
+      k.n=k.n.map((c,i)=>c+(n[i]-c)*.25);const l=Math.hypot(...k.n)||1;k.n=k.n.map(c=>c/l);applyN(k);}}
+    if(k.orienting&&!was)buzz(12);
+  });
 
   // tracer un cercle (seulement sans knob actif)
   if(!act&&pose==='point'&&tip){trail.push({x:tip.x,y:tip.y,t});detectCircle(t);}
@@ -257,7 +308,7 @@ function drawKnob(k,t){
   g.fillStyle=on?'#fff':`rgba(200,255,255,${.4+dim*.4})`;g.textAlign='center';g.textBaseline='middle';
   g.font=`700 ${Math.round(r*.42)}px ui-monospace,Menlo,monospace`;g.fillText(Math.round(k.v)+'%',0,-r*.02);
   g.font=`600 ${Math.max(9,Math.round(r*.11))}px ui-monospace,Menlo,monospace`;g.fillStyle=`rgba(150,255,255,${.5+dim*.4})`;
-  g.fillText(on?(k.grabbed?'EN PRISE':'SAISIS-MOI'):k.state==='locked'?'VERROUILLÉ':'APPUIE',0,r*.36);
+  g.fillText(k.orienting?'ORIENTATION':on?(k.grabbed?'EN PRISE':'SAISIS-MOI'):k.state==='locked'?'VERROUILLÉ':'APPUIE',0,r*.36);
   // progression d'appui
   if(k.dwell>0){g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(0,0,r*.55,-Math.PI/2,-Math.PI/2+k.dwell/DWELL*Math.PI*2);g.stroke();}
   g.restore();
@@ -283,7 +334,7 @@ function ui(){
   $('#sHand').textContent=lm?'OK':'—';$('#sPose').textContent=(POSE_FR[pose]||'—')+(lm&&gripN?` · ${gripN} doigts`:'');
   $('#sMode').textContent=!armed?'VEILLE':activeIdx>=0?'KNOB ACTIF':'ARMÉ';
   if(!hands)return;
-  help(!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS LE KNOB À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':knobs.length?'☝️ CERCLE = NOUVEAU KNOB · INDEX AU CENTRE = ACTIVER':'☝️ TRACE UN CERCLE AVEC L\'INDEX');
+  help(!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS LE KNOB À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':knobs.length?'INDEX AU CENTRE = ACTIVER · 🖐 À PLAT DESSUS = ORIENTER':'☝️ TRACE UN CERCLE AVEC L\'INDEX');
 }
 
 let last=performance.now();
