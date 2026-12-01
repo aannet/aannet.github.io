@@ -32,7 +32,7 @@
 <div id="ov">
   <canvas id="hud"></canvas>
   <div id="top">
-    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b></div>
+    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b><br>KNOB <b id="sKnob">—</b></div>
     <div class="btns"><button id="flip">⇅</button><button id="clear">✕</button><button id="exit">QUITTER</button></div>
   </div>
   <div id="help"></div>
@@ -159,11 +159,12 @@ function readCamera(camTex,cw,ch){
 /* ---------- poses de la main ---------- */
 let lm=null;
 const d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.5);
-let gripN=0;
+let gripN=0,idxExt=false;
 function classify(L){
   const w=L[0],sc=d3(L[0],L[9]);
   const curl=(tip,mcp)=>d3(L[tip],w)/d3(L[mcp],w);
   const ext=(tip,pip)=>d3(L[tip],w)>d3(L[pip],w)*1.12;
+  idxExt=ext(8,6);
   const thumbOut=d3(L[4],L[5])>sc*.4;
   const claw=[[8,5],[12,9],[16,13]].filter(([t,m])=>{const c=curl(t,m);return c>1.15&&c<1.78;}).length;
   gripN=thumbOut?claw+1:0;
@@ -181,7 +182,8 @@ const toScreen=p=>({x:p.x*W,y:p.y*H});   // l'image caméra XR est alignée sur 
 let rawPose='none',rawCount=0,pose='none',poseSince=0,lastFistDur=0,fistEndT=-9;
 let armed=false,consumeOpen=false,burst=null;
 const knobs=[];let activeIdx=-1;const pendings=[];
-let tip=null,palm=null,scale=0,scaleHist=[],trail=[],circleCool=0,surfOK=false;
+let tip=null,palm=null,scale=0,scaleHist=[],trail=[],circleCool=0,surfOK=false,noIdxT=0,knobMsg='—';
+const TRAIL_WIN=4;          // secondes de tracé conservées : on peut dessiner lentement
 const DWELL=.6,START=Math.PI*.75,SWEEP=Math.PI*1.5;
 
 function onPoseChange(prev,next,t){
@@ -222,18 +224,24 @@ function fitEllipse(P){
   const rA=Math.sqrt(-f0/lA)*sc,rB=Math.sqrt(-f0/lB)*sc;
   return {x:x0*sc+mx,y:y0*sc+my,major:Math.max(rA,rB),minor:Math.min(rA,rB)};
 }
-function detectCircle(t){
-  trail=trail.filter(p=>t-p.t<1.6);
-  if(trail.length<16||circleCool>0||pendings.length)return;
-  let cx=0,cy=0;trail.forEach(p=>{cx+=p.x;cy+=p.y});cx/=trail.length;cy/=trail.length;
-  let sum=0;for(let i=1;i<trail.length;i++){let da=Math.atan2(trail[i].y-cy,trail[i].x-cx)-Math.atan2(trail[i-1].y-cy,trail[i-1].x-cx);
+function loopSum(seg){
+  let cx=0,cy=0;seg.forEach(p=>{cx+=p.x;cy+=p.y});cx/=seg.length;cy/=seg.length;
+  let sum=0;for(let i=1;i<seg.length;i++){let da=Math.atan2(seg[i].y-cy,seg[i].x-cx)-Math.atan2(seg[i-1].y-cy,seg[i-1].x-cx);
     if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;sum+=da;}
-  if(Math.abs(sum)<Math.PI*1.75)return;
-  const P=resample(trail,48);if(!P)return;
-  const E=fitEllipse(P);if(!E||E.major<35||E.major>Math.max(W,H)*.6||E.minor/E.major<.2)return;
-  // pas de doublon sur un knob existant
-  for(const k of knobs){const s=k.group.position.clone().project(vcam);if(Math.hypot((s.x+1)/2*W-E.x,(1-s.y)/2*H-E.y)<70)return;}
-  trail=[];circleCool=.8;buzz([15,30,15]);
+  return Math.abs(sum);
+}
+function detectCircle(t){
+  trail=trail.filter(p=>t-p.t<TRAIL_WIN);
+  if(trail.length<14||circleCool>0||pendings.length)return;
+  // on cherche la boucle la plus récente (≈290°), quel que soit le temps mis à la tracer
+  let seg=null;
+  for(let s0=trail.length-14;s0>=0;s0-=3){const c=trail.slice(s0);if(loopSum(c)>=Math.PI*1.6){seg=c;break;}}
+  if(!seg)return;
+  const P=resample(seg,48);if(!P)return;
+  const E=fitEllipse(P);
+  if(!E||E.major<30||E.major>Math.max(W,H)*.6||E.minor/E.major<.2){knobMsg='cercle rejeté';trail=[];return;}
+  for(const k of knobs){const s=k.group.position.clone().project(vcam);if(Math.hypot((s.x+1)/2*W-E.x,(1-s.y)/2*H-E.y)<70){knobMsg='déjà un knob ici';trail=[];return;}}
+  trail=[];circleCool=.8;buzz([15,30,15]);knobMsg='cercle OK, recherche surface…';
   requestPlacement(E);
 }
 
@@ -261,9 +269,10 @@ function createKnob(pos,quat,r,onSurface,hit,t){
   const inner=new THREE.Group();inner.rotation.y=ang;group.add(inner);
   const canvas=knobCanvas(),tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.6*r,2.6*r),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
-  mesh.rotation.x=-Math.PI/2;inner.add(mesh);
+  mesh.rotation.x=-Math.PI/2;mesh.renderOrder=2;inner.add(mesh);
+  const core=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.004,r*.06),16,12),new THREE.MeshBasicMaterial({color:0x88ffff}));core.position.y=.004;group.add(core);
   const k={group,inner,mesh,canvas,ctx:canvas.getContext('2d'),tex,r,v:0,state:'idle',born:t,dwell:0,lastAng:null,lastStep:0,grabbed:false,grip:null,anchor:null,onSurface,sig:''};
-  if(hit&&hit.createAnchor)hit.createAnchor().then(a=>{k.anchor=a;}).catch(()=>{});
+  try{if(hit&&hit.createAnchor)hit.createAnchor().then(a=>{k.anchor=a;}).catch(()=>{});}catch(e){}
   knobs.push(k);if(knobs.length>4){const o=knobs.shift();scene.remove(o.group);if(o.anchor)try{o.anchor.delete()}catch(e){}}
   buzz(onSurface?[10,30,10,30,40]:[15,30,15]);
 }
@@ -271,16 +280,16 @@ function processPendings(frame,t){
   for(let i=pendings.length-1;i>=0;i--){
     const p=pendings[i];p.frames++;let hit=null;
     if(p.source){const res=frame.getHitTestResults(p.source);if(res.length)hit=res[0];}
-    if(hit){
-      const hp=hit.getPose(refSpace);if(!hp)continue;
+    const hp=hit?hit.getPose(refSpace):null;
+    if(hp){
       const m=new THREE.Matrix4().fromArray(hp.transform.matrix),pos=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3();m.decompose(pos,q,s);
       const r=Math.max(.025,Math.min(.25,p.E.major*pos.distanceTo(p.origin)/fpx));
-      createKnob(pos,q,r,true,hit,t);
+      createKnob(pos,q,r,true,hit,t);knobMsg=`surface · ${pos.distanceTo(p.origin).toFixed(2)} m · Ø ${Math.round(r*200)} cm`;
     }else if(p.failed||p.frames>25){
       // aucune surface derrière : knob en l'air, face à moi, à 45 cm
       const pos=p.origin.clone().addScaledVector(p.dirWorld,.45);
       const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),p.dirWorld.clone().negate());
-      createKnob(pos,q,Math.max(.02,Math.min(.15,p.E.major*.45/fpx)),false,null,t);
+      createKnob(pos,q,Math.max(.02,Math.min(.15,p.E.major*.45/fpx)),false,null,t);knobMsg='pas de surface · en l\'air à 45 cm';
     }else continue;
     if(p.source)try{p.source.cancel()}catch(e){}
     pendings.splice(i,1);
@@ -336,8 +345,11 @@ function update(dt,t){
   }
 
   // cercle à l'index
-  if(!act&&pose==='point'&&tip){trail.push({x:tip.x,y:tip.y,t});detectCircle(t);}
-  else if(!act&&pose!=='point')trail=trail.filter(q=>t-q.t<.25);
+  if(!act&&lm&&idxExt&&rawPose!=='grab'&&rawPose!=='open'&&tip){
+    noIdxT=0;const l=trail[trail.length-1];
+    if(!l||Math.hypot(l.x-tip.x,l.y-tip.y)>2)trail.push({x:tip.x,y:tip.y,t});
+    detectCircle(t);
+  }else{noIdxT+=dt;if(noIdxT>.6)trail=[];}
 
   // appui : index au centre (dwell) ou poussée vers la caméra
   if(!act&&tip){
@@ -385,7 +397,7 @@ function drawHud(t){
   const g=hctx;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
   if(armed){g.strokeStyle='rgba(120,255,255,.4)';g.lineWidth=2;const m=12,c=26;
     [[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]].forEach(([x,y,sx,sy])=>{g.beginPath();g.moveTo(x,y+c*sy);g.lineTo(x,y);g.lineTo(x+c*sx,y);g.stroke();});}
-  if(trail.length>1){g.lineCap='round';for(let i=1;i<trail.length;i++){const f=1-(t-trail[i].t)/1.6;
+  if(trail.length>1){g.lineCap='round';for(let i=1;i<trail.length;i++){const f=Math.max(.15,1-(t-trail[i].t)/TRAIL_WIN);
     g.strokeStyle=`rgba(140,255,255,${f*.9})`;g.lineWidth=2+f*4;g.beginPath();g.moveTo(trail[i-1].x,trail[i-1].y);g.lineTo(trail[i].x,trail[i].y);g.stroke();}}
   if(lm){const P=lm.map(toScreen);g.strokeStyle=armed?'rgba(120,255,255,.55)':'rgba(255,255,255,.3)';g.lineWidth=1.5;g.beginPath();
     BONES.forEach(([a,b])=>{g.moveTo(P[a].x,P[a].y);g.lineTo(P[b].x,P[b].y);});g.stroke();
@@ -401,6 +413,7 @@ function drawHud(t){
 function ui(){
   $('#sCam').textContent=camOK?'OK':(camTried>30?'NON':'…');$('#sSurf').textContent=surfOK?'OK':'…';
   $('#sHand').textContent=lm?'OK':'—';$('#sPose').textContent=(POSE_FR[pose]||'—')+(lm&&gripN?` ${gripN}d`:'');
+  $('#sKnob').textContent=knobMsg+(knobs.length?` (${knobs.length})`:'');
   $('#sMode').textContent=!armed?'VEILLE':activeIdx>=0?'KNOB ACTIF':'ARMÉ';
   if(!camOK&&camTried>30){help('ACCÈS CAMÉRA REFUSÉ PAR LE NAVIGATEUR : PAS DE SUIVI DE MAIN');return;}
   help(!surfOK?'BALAYE LA PIÈCE POUR REPÉRER LES SURFACES':!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':
@@ -408,6 +421,8 @@ function ui(){
 }
 
 /* ---------- boucle XR ---------- */
+addEventListener('error',e=>{knobMsg='ERREUR '+(e.message||'').slice(0,60);});
+addEventListener('unhandledrejection',e=>{knobMsg='ERREUR '+String(e.reason&&e.reason.message||e.reason).slice(0,60);});
 let last=0;
 function onFrame(time,frame){
   const t=time/1000,dt=last?Math.min(.05,t-last):.016;last=t;
@@ -434,11 +449,8 @@ function onFrame(time,frame){
   knobs.forEach(k=>{if(k.anchor&&frame.trackedAnchors&&frame.trackedAnchors.has(k.anchor)){const ap=frame.getPose(k.anchor.anchorSpace,refSpace);
     if(ap){const m=new THREE.Matrix4().fromArray(ap.transform.matrix);m.decompose(k.group.position,k.group.quaternion,new THREE.Vector3());
       k.group.position.addScaledVector(new THREE.Vector3(0,1,0).applyQuaternion(k.group.quaternion),.003);}}});
-  scene.updateMatrixWorld(true);
-  processPendings(frame,t);
-  update(dt,t);
-  knobs.forEach(k=>paintKnob(k,t));
-  drawHud(t);ui();
+  try{scene.updateMatrixWorld(true);processPendings(frame,t);update(dt,t);knobs.forEach(k=>paintKnob(k,t));drawHud(t);ui();}
+  catch(e){knobMsg='ERREUR '+String(e.message||e).slice(0,60);console.error(e);}
   renderer.render(scene,cam);
 }
 </script>
