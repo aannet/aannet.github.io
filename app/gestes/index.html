@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>GESTES · AR v4.1.1</title>
+<title>GESTES · AR v4.2.0</title>
 <style>
   html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:#bff;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;touch-action:none;
@@ -32,14 +32,14 @@
 <div id="ov">
   <canvas id="hud"></canvas>
   <div id="top">
-    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b><br>KNOB <b id="sKnob">—</b><br><span style="opacity:.6">v4.1.1</span></div>
-    <div class="btns"><button id="flip">⇅</button><button id="clear">✕</button><button id="exit">QUITTER</button></div>
+    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b><br>CERCLE <b id="sKnob">—</b><br>POSE <b id="sPlace">—</b><br>VUE <b id="sView">—</b><br><span style="opacity:.6">v4.2.0</span></div>
+    <div class="btns"><button id="add">＋</button><button id="flip">⇅</button><button id="clear">✕</button><button id="exit">QUITTER</button></div>
   </div>
   <div id="help"></div>
 </div>
 <div id="start">
   <h1>GESTES · AR</h1>
-  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v4.1.1</div>
+  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v4.2.0</div>
   <ol>
     <li>Balaye la pièce quelques secondes : le réticule apparaît sur les surfaces reconnues</li>
     <li>✊ puis 🖐 : armer / désarmer</li>
@@ -115,6 +115,7 @@ $('#go').onclick=async()=>{
   session.addEventListener('end',()=>location.reload());
   renderer.setAnimationLoop(onFrame);
 };
+$('#add').onclick=()=>{addReq=true;};
 $('#exit').onclick=()=>session&&session.end();
 let flipY=true;$('#flip').onclick=()=>{flipY=!flipY;};
 $('#clear').onclick=()=>{knobs.forEach(k=>{scene.remove(k.group);if(k.anchor)try{k.anchor.delete()}catch(e){}});knobs.length=0;activeIdx=-1;};
@@ -183,7 +184,7 @@ const toScreen=p=>({x:p.x*W,y:p.y*H});   // l'image caméra XR est alignée sur 
 let rawPose='none',rawCount=0,pose='none',poseSince=0,lastFistDur=0,fistEndT=-9;
 let armed=false,consumeOpen=false,burst=null;
 const knobs=[];let activeIdx=-1;const pendings=[];
-let tip=null,palm=null,scale=0,scaleHist=[],trail=[],circleCool=0,surfOK=false,noIdxT=0,knobMsg='—';
+let tip=null,palm=null,scale=0,scaleHist=[],trail=[],circleCool=0,surfOK=false,noIdxT=0,knobMsg='—',placeMsg='—',lastCenterHit=null,addReq=false;
 const TRAIL_WIN=4;          // secondes de tracé conservées : on peut dessiner lentement
 const DWELL=.6,START=Math.PI*.75,SWEEP=Math.PI*1.5;
 
@@ -234,16 +235,20 @@ function loopSum(seg){
 function detectCircle(t){
   trail=trail.filter(p=>t-p.t<TRAIL_WIN);
   if(trail.length<14||circleCool>0||pendings.length)return;
-  // on cherche la boucle la plus récente (≈290°), quel que soit le temps mis à la tracer
-  let seg=null;
-  for(let s0=trail.length-14;s0>=0;s0-=3){const c=trail.slice(s0);if(loopSum(c)>=Math.PI*1.6){seg=c;break;}}
-  if(!seg)return;
-  const P=resample(seg,48);if(!P)return;
-  const E=fitEllipse(P);
-  if(!E||E.major<30||E.major>Math.max(W,H)*.6||E.minor/E.major<.2){knobMsg='cercle rejeté';trail=[];return;}
-  for(const k of knobs){const s=k.group.position.clone().project(vcam);if(Math.hypot((s.x+1)/2*W-E.x,(1-s.y)/2*H-E.y)<70){knobMsg='déjà un knob ici';trail=[];return;}}
-  trail=[];circleCool=.8;buzz([15,30,15]);knobMsg='cercle OK, recherche surface…';
-  requestPlacement(E);
+  let reason=null;
+  for(let s0=trail.length-14;s0>=0;s0-=3){
+    const seg=trail.slice(s0);if(loopSum(seg)<Math.PI*1.6)continue;
+    const P=resample(seg,48);if(!P)continue;
+    const E=fitEllipse(P);
+    if(!E){reason='forme';continue;}
+    if(E.major<25){reason='trop petit';continue;}
+    if(E.major>Math.max(W,H)*.6){reason='trop grand';continue;}
+    if(E.minor/E.major<.15){reason='trop plat';continue;}
+    for(const k of knobs){const q=k.group.position.clone().project(vcam);if(q.z<1&&Math.hypot((q.x+1)/2*W-E.x,(1-q.y)/2*H-E.y)<70){knobMsg='déjà un knob ici';trail=[];return;}}
+    trail=[];circleCool=.8;buzz([15,30,15]);knobMsg='OK → recherche surface';
+    requestPlacement(E);return;
+  }
+  if(reason)knobMsg='en cours ('+reason+')';
 }
 
 /* ---------- placement : hit test sur les vraies surfaces derrière le centre du cercle ---------- */
@@ -285,12 +290,12 @@ function processPendings(frame,t){
     if(hp){
       const m=new THREE.Matrix4().fromArray(hp.transform.matrix),pos=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3();m.decompose(pos,q,s);
       const r=Math.max(.025,Math.min(.25,p.E.major*pos.distanceTo(p.origin)/fpx));
-      createKnob(pos,q,r,true,hit,t);knobMsg=`surface · ${pos.distanceTo(p.origin).toFixed(2)} m · Ø ${Math.round(r*200)} cm`;
+      createKnob(pos,q,r,true,hit,t);placeMsg=`surface ${pos.distanceTo(p.origin).toFixed(2)}m Ø${Math.round(r*200)}cm`;
     }else if(p.failed||p.frames>25){
       // aucune surface derrière : knob en l'air, face à moi, à 45 cm
       const pos=p.origin.clone().addScaledVector(p.dirWorld,.45);
       const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),p.dirWorld.clone().negate());
-      createKnob(pos,q,Math.max(.02,Math.min(.15,p.E.major*.45/fpx)),false,null,t);knobMsg='pas de surface · en l\'air à 45 cm';
+      createKnob(pos,q,Math.max(.02,Math.min(.15,p.E.major*.45/fpx)),false,null,t);placeMsg='aucune surface → en l\'air 45cm';
     }else continue;
     if(p.source)try{p.source.cancel()}catch(e){}
     pendings.splice(i,1);
@@ -414,7 +419,10 @@ function drawHud(t){
 function ui(){
   $('#sCam').textContent=camOK?'OK':(camTried>30?'NON':'…');$('#sSurf').textContent=surfOK?'OK':'…';
   $('#sHand').textContent=lm?'OK':'—';$('#sPose').textContent=(POSE_FR[pose]||'—')+(lm&&gripN?` ${gripN}d`:'');
-  $('#sKnob').textContent=knobMsg+(knobs.length?` (${knobs.length})`:'');
+  $('#sKnob').textContent=knobMsg;$('#sPlace').textContent=placeMsg;
+  if(knobs.length){const k=knobs[knobs.length-1],q=k.group.position.clone().project(vcam),d=k.group.position.distanceTo(new THREE.Vector3().setFromMatrixPosition(vcam.matrixWorld));
+    const vis=q.z<1&&Math.abs(q.x)<1&&Math.abs(q.y)<1;$('#sView').textContent=`${knobs.length} knob · ${d.toFixed(2)}m · ${vis?'à l\'écran':'hors champ'}`;}
+  else $('#sView').textContent='0 knob';
   $('#sMode').textContent=!armed?'VEILLE':activeIdx>=0?'KNOB ACTIF':'ARMÉ';
   if(!camOK&&camTried>30){help('ACCÈS CAMÉRA REFUSÉ PAR LE NAVIGATEUR : PAS DE SUIVI DE MAIN');return;}
   help(!surfOK?'BALAYE LA PIÈCE POUR REPÉRER LES SURFACES':!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':
@@ -443,14 +451,16 @@ function onFrame(time,frame){
   }
   // réticule
   if(centerSource){const res=frame.getHitTestResults(centerSource);
-    if(res.length){const hp=res[0].getPose(refSpace);if(hp){reticle.visible=true;reticle.matrix.fromArray(hp.transform.matrix);surfOK=true;}}
-    else reticle.visible=false;}
+    if(res.length){const hp=res[0].getPose(refSpace);if(hp){reticle.visible=true;reticle.matrix.fromArray(hp.transform.matrix);surfOK=true;lastCenterHit=res[0];}}
+    else{reticle.visible=false;lastCenterHit=null;}}
   reticle.material.opacity=armed?.7:.3;
   // ancres
   knobs.forEach(k=>{if(k.anchor&&frame.trackedAnchors&&frame.trackedAnchors.has(k.anchor)){const ap=frame.getPose(k.anchor.anchorSpace,refSpace);
     if(ap){const m=new THREE.Matrix4().fromArray(ap.transform.matrix);m.decompose(k.group.position,k.group.quaternion,new THREE.Vector3());
       k.group.position.addScaledVector(new THREE.Vector3(0,1,0).applyQuaternion(k.group.quaternion),.003);}}});
-  try{scene.updateMatrixWorld(true);processPendings(frame,t);update(dt,t);knobs.forEach(k=>paintKnob(k,t));drawHud(t);ui();}
+  try{scene.updateMatrixWorld(true);
+    if(addReq){addReq=false;if(lastCenterHit){const hp=lastCenterHit.getPose(refSpace);if(hp){const m=new THREE.Matrix4().fromArray(hp.transform.matrix),pos=new THREE.Vector3(),q=new THREE.Quaternion();m.decompose(pos,q,new THREE.Vector3());createKnob(pos,q,.06,true,lastCenterHit,t);placeMsg='test ＋ sur réticule';}}else placeMsg='＋ : pas de surface au centre';}
+    processPendings(frame,t);update(dt,t);knobs.forEach(k=>paintKnob(k,t));drawHud(t);ui();}
   catch(e){knobMsg='ERREUR '+String(e.message||e).slice(0,60);console.error(e);}
   renderer.render(scene,cam);
 }
