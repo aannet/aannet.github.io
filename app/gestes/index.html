@@ -38,9 +38,9 @@
   <h1>GESTES</h1>
   <ol>
     <li>✊ puis 🖐 : armer / désarmer</li>
-    <li>☝️ trace un cercle : crée un knob</li>
+    <li>☝️ trace un cercle : crée un knob, posé dans le plan où tu l'as dessiné</li>
     <li>Garde l'index au centre du knob (ou pousse vers la caméra) : l'activer</li>
-    <li>Tourne l'index autour : sens horaire +, anti-horaire −</li>
+    <li>Saisis-le avec pouce + 2 doigts et tourne le poignet : sens horaire +, anti-horaire −</li>
     <li>✊ : verrouille le knob</li>
   </ol>
   <button id="go">LANCER</button>
@@ -88,17 +88,29 @@ function toScreen(p){
 
 /* ---------- poses ---------- */
 const d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.5);
+// courbure d'un doigt : distance bout↔poignet / distance jointure↔poignet
+// ≈1.9 tendu · 1.2–1.75 en griffe (saisie) · <1.15 replié dans le poing
+let gripN=0;
 function classify(L){
-  const w=L[0];
+  const w=L[0],sc=d3(L[0],L[9]);
+  const curl=(tip,mcp)=>d3(L[tip],w)/d3(L[mcp],w);
   const ext=(tip,pip)=>d3(L[tip],w)>d3(L[pip],w)*1.12;
+  // saisie : pouce sorti + au moins 2 doigts en griffe, bouts rapprochés sans pincer
+  const thumbOut=d3(L[4],L[5])>sc*.4;
+  const claw=[[8,5],[12,9],[16,13]].filter(([t,m])=>{const c=curl(t,m);return c>1.15&&c<1.78;}).length;
+  const t2m=d3(L[4],L[12]),t2i=d3(L[4],L[8]);
+  gripN=thumbOut?claw+1:0;
+  if(thumbOut&&claw>=2&&t2m<sc*1.05&&t2i>sc*.22)return 'grab';
   const I=ext(8,6),M=ext(12,10),R=ext(16,14),P=ext(20,18);
   const n=I+M+R+P;
-  if(n===0)return 'fist';
+  if(n===0&&curl(8,5)<1.3&&curl(12,9)<1.3)return 'fist';
   if(n===4)return 'open';
   if(I&&!M&&!R)return 'point';
   return 'other';
 }
-const POSE_FR={fist:'POING',open:'OUVERTE',point:'INDEX',other:'…',none:'—'};
+const POSE_FR={fist:'POING',open:'OUVERTE',point:'INDEX',grab:'SAISIE',other:'…',none:'—'};
+// repère local d'un knob : on « redresse » l'ellipse vue par la caméra en cercle
+function toLocal(k,p){const dx=p.x-k.x,dy=p.y-k.y,c=Math.cos(-k.rot),s=Math.sin(-k.rot);return {x:dx*c-dy*s,y:(dx*s+dy*c)/k.ratio};}
 let rawPose='none',rawCount=0,pose='none',poseSince=0,lastFistDur=0,fistEndT=-9;
 
 /* ---------- état ---------- */
@@ -126,15 +138,25 @@ function detectCircle(t){
   trail=trail.filter(p=>t-p.t<1.6);
   if(trail.length<16||circleCool>0)return;
   let cx=0,cy=0;trail.forEach(p=>{cx+=p.x;cy+=p.y});cx/=trail.length;cy/=trail.length;
-  const rs=trail.map(p=>Math.hypot(p.x-cx,p.y-cy));
+  // ellipse par ACP : un cercle tracé sur un plan incliné se projette en ellipse
+  let sxx=0,syy=0,sxy=0;trail.forEach(p=>{const dx=p.x-cx,dy=p.y-cy;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy;});
+  sxx/=trail.length;syy/=trail.length;sxy/=trail.length;
+  const tr=sxx+syy,det=sxx*syy-sxy*sxy,disc=Math.sqrt(Math.max(0,tr*tr/4-det));
+  const l1=tr/2+disc,l2=Math.max(1e-6,tr/2-disc);
+  let rot=.5*Math.atan2(2*sxy,sxx-syy);            // axe principal, dans (-π/2, π/2]
+  let ratio=Math.sqrt(l2/l1);
+  if(ratio<.22)return;                              // trop plat : c'est un trait, pas un cercle
+  if(ratio>.9){ratio=1;rot=0;}
+  const tmp={x:cx,y:cy,rot,ratio};
+  const rs=trail.map(p=>{const q=toLocal(tmp,p);return Math.hypot(q.x,q.y);});
   const mr=rs.reduce((a,b)=>a+b,0)/rs.length;
   const sd=Math.sqrt(rs.reduce((a,b)=>a+(b-mr)**2,0)/rs.length);
   let sum=0;for(let i=1;i<trail.length;i++){let da=Math.atan2(trail[i].y-cy,trail[i].x-cx)-Math.atan2(trail[i-1].y-cy,trail[i-1].x-cx);
     if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;sum+=da;}
   if(Math.abs(sum)>Math.PI*1.7&&mr>35&&sd/mr<.32){
     if(knobs.some(k=>Math.hypot(k.x-cx,k.y-cy)<k.r*1.2))return;
-    const r=Math.max(60,Math.min(130,mr));
-    knobs.push({x:cx,y:cy,r,v:0,state:'idle',born:t,dwell:0,lastAng:null,lastStep:0});
+    const r=Math.max(60,Math.min(150,mr));
+    knobs.push({x:cx,y:cy,r,rot,ratio,v:0,state:'idle',born:t,dwell:0,lastAng:null,lastStep:0,grabbed:false,grip:null});
     if(knobs.length>4)knobs.shift();
     trail=[];circleCool=.8;buzz([15,30,15,30,15]);
   }
@@ -163,16 +185,28 @@ function update(dt,t){
   if(!armed){trail=[];return;}
   const act=activeIdx>=0?knobs[activeIdx]:null;
 
-  // tourner le knob actif
-  if(act&&tip){
-    const d=Math.hypot(tip.x-act.x,tip.y-act.y);
-    if(d>act.r*.3&&d<act.r*2.6&&pose!=='fist'){
-      const a=Math.atan2(tip.y-act.y,tip.x-act.x);
-      if(act.lastAng!==null){let da=a-act.lastAng;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
-        if(Math.abs(da)<.7){act.v=Math.max(0,Math.min(100,act.v+da/(2*Math.PI)*100));
-          const step=Math.floor(act.v/5);if(step!==act.lastStep){act.lastStep=step;buzz(6);}}}
-      act.lastAng=a;
-    }else act.lastAng=null;
+  // tourner le knob actif : saisie à 3 doigts ou plus, l'angle de la prise fait tourner le knob
+  if(act){
+    let held=false;
+    if(lm&&rawPose==='grab'){
+      const P=lm.map(toScreen);
+      const tips=[4,8,12,16].map(i=>P[i]);
+      const gc=tips.slice(0,3).reduce((a,p)=>({x:a.x+p.x/3,y:a.y+p.y/3}),{x:0,y:0});
+      const lc=toLocal(act,gc);
+      if(Math.hypot(lc.x,lc.y)<act.r*1.5){
+        held=true;
+        // orientation de la prise = pouce → milieu (index+majeur), mesurée dans le plan du knob
+        const th=toLocal(act,P[4]),fm=toLocal(act,{x:(P[8].x+P[12].x)/2,y:(P[8].y+P[12].y)/2});
+        const a=Math.atan2(fm.y-th.y,fm.x-th.x);
+        if(act.grabbed&&act.lastAng!==null){let da=a-act.lastAng;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+          if(Math.abs(da)<.6){act.v=Math.max(0,Math.min(100,act.v+da/SWEEP*100));   // 270° de poignet = 100 %
+            const step=Math.floor(act.v/5);if(step!==act.lastStep){act.lastStep=step;buzz(6);}}}
+        if(!act.grabbed)buzz(15);
+        act.lastAng=a;act.grip=tips;
+      }
+    }
+    if(!held){act.lastAng=null;act.grip=null;}
+    act.grabbed=held;
   }
 
   // tracer un cercle (seulement sans knob actif)
@@ -183,7 +217,8 @@ function update(dt,t){
   if(!act&&tip){
     const push=scaleHist.length>3&&scale>scaleHist[0].s*1.18;
     knobs.forEach((k,i)=>{
-      const over=Math.hypot(tip.x-k.x,tip.y-k.y)<k.r*.55&&t-k.born>.6;
+      const q=toLocal(k,tip);
+      const over=Math.hypot(q.x,q.y)<k.r*.55&&t-k.born>.6;
       k.dwell=over?k.dwell+dt:0;
       if(over&&(k.dwell>=DWELL||push)){activeIdx=i;k.state='active';k.dwell=0;k.lastAng=null;trail=[];buzz([10,20,30]);}
     });
@@ -196,7 +231,10 @@ function knobColor(v,a){const h=185-v*1.45;return `hsla(${h},100%,62%,${a})`;}
 function drawKnob(k,t){
   const g=ctx,ap=Math.min(1,(t-k.born)/.45),e=1-Math.pow(1-ap,3),r=k.r*e;
   const on=k.state==='active',dim=on?1:k.state==='locked'?.55:.4;
-  g.save();g.translate(k.x,k.y);
+  // points de contact de la prise (en coordonnées écran, avant la mise à plat)
+  if(k.grip){g.save();g.fillStyle=knobColor(k.v,.9);g.shadowColor=knobColor(k.v,1);g.shadowBlur=12;
+    k.grip.forEach(p=>{g.beginPath();g.arc(p.x,p.y,5,0,7);g.fill();});g.restore();}
+  g.save();g.translate(k.x,k.y);g.rotate(k.rot);g.scale(1,k.ratio);   // knob posé dans le plan du cercle tracé
   // disque
   const grd=g.createRadialGradient(0,0,r*.2,0,0,r);grd.addColorStop(0,`rgba(0,40,50,${.55*dim})`);grd.addColorStop(1,`rgba(0,10,14,${.35*dim})`);
   g.fillStyle=grd;g.beginPath();g.arc(0,0,r*.78,0,7);g.fill();
@@ -219,7 +257,7 @@ function drawKnob(k,t){
   g.fillStyle=on?'#fff':`rgba(200,255,255,${.4+dim*.4})`;g.textAlign='center';g.textBaseline='middle';
   g.font=`700 ${Math.round(r*.42)}px ui-monospace,Menlo,monospace`;g.fillText(Math.round(k.v)+'%',0,-r*.02);
   g.font=`600 ${Math.max(9,Math.round(r*.11))}px ui-monospace,Menlo,monospace`;g.fillStyle=`rgba(150,255,255,${.5+dim*.4})`;
-  g.fillText(on?'ACTIF':k.state==='locked'?'VERROUILLÉ':'APPUIE',0,r*.36);
+  g.fillText(on?(k.grabbed?'EN PRISE':'SAISIS-MOI'):k.state==='locked'?'VERROUILLÉ':'APPUIE',0,r*.36);
   // progression d'appui
   if(k.dwell>0){g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(0,0,r*.55,-Math.PI/2,-Math.PI/2+k.dwell/DWELL*Math.PI*2);g.stroke();}
   g.restore();
@@ -242,10 +280,10 @@ function draw(t){
     g.lineWidth=3*(1-a)+1;g.beginPath();g.arc(burst.x,burst.y,20+a*Math.max(W,H)*.45,0,7);g.stroke();}}
 }
 function ui(){
-  $('#sHand').textContent=lm?'OK':'—';$('#sPose').textContent=POSE_FR[pose]||'—';
+  $('#sHand').textContent=lm?'OK':'—';$('#sPose').textContent=(POSE_FR[pose]||'—')+(lm&&gripN?` · ${gripN} doigts`:'');
   $('#sMode').textContent=!armed?'VEILLE':activeIdx>=0?'KNOB ACTIF':'ARMÉ';
   if(!hands)return;
-  help(!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'TOURNE L\'INDEX AUTOUR · ✊ VERROUILLE':knobs.length?'☝️ CERCLE = NOUVEAU KNOB · INDEX AU CENTRE = ACTIVER':'☝️ TRACE UN CERCLE AVEC L\'INDEX');
+  help(!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS LE KNOB À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':knobs.length?'☝️ CERCLE = NOUVEAU KNOB · INDEX AU CENTRE = ACTIVER':'☝️ TRACE UN CERCLE AVEC L\'INDEX');
 }
 
 let last=performance.now();
