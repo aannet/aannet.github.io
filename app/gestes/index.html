@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>GESTES · AR v4.4.0</title>
+<title>GESTES · AR v4.5.0</title>
 <style>
   html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:#bff;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;touch-action:none;
@@ -32,14 +32,14 @@
 <div id="ov">
   <canvas id="hud"></canvas>
   <div id="top">
-    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b> · <b id="sFps">—</b> fps<br>CERCLE <b id="sKnob">—</b><br>POSE <b id="sPlace">—</b><br>VUE <b id="sView">—</b><br><span style="opacity:.6">v4.4.0</span></div>
+    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b> · <b id="sFps">—</b> fps<br>CERCLE <b id="sKnob">—</b><br>POSE <b id="sPlace">—</b><br>VUE <b id="sView">—</b><br><span style="opacity:.6">v4.5.0</span></div>
     <div class="btns"><button id="add">＋</button><button id="flip">⇅</button><button id="clear">✕</button><button id="exit">QUITTER</button></div>
   </div>
   <div id="help"></div>
 </div>
 <div id="start">
   <h1>GESTES · AR</h1>
-  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v4.4.0</div>
+  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v4.5.0</div>
   <ol>
     <li>Balaye la pièce quelques secondes : le réticule apparaît sur les surfaces reconnues</li>
     <li>✊ puis 🖐 : armer / désarmer</li>
@@ -166,14 +166,15 @@ function readCamera(camTex,cw,ch){
 }
 
 /* ---------- poses de la main ---------- */
-let lm=null;
+let lm=null,wl=null;
 const d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.5);
-let gripN=0,idxExt=false;
+let gripN=0,idxExt=false,spread=false;
 function classify(L){
   const w=L[0],sc=d3(L[0],L[9]);
   const curl=(tip,mcp)=>d3(L[tip],w)/d3(L[mcp],w);
   const ext=(tip,pip)=>d3(L[tip],w)>d3(L[pip],w)*1.12;
   idxExt=ext(8,6);
+  spread=d3(L[8],L[12])>sc*.3&&d3(L[12],L[16])>sc*.26&&d3(L[16],L[20])>sc*.26&&d3(L[4],L[5])>sc*.45;
   const thumbOut=d3(L[4],L[5])>sc*.4;
   const claw=[[8,5],[12,9],[16,13]].filter(([t,m])=>{const c=curl(t,m);return c>1.15&&c<1.78;}).length;
   gripN=thumbOut?claw+1:0;
@@ -192,7 +193,8 @@ let rawPose='none',rawCount=0,pose='none',poseSince=0,lastFistDur=0,fistEndT=-9;
 let armed=false,consumeOpen=false,burst=null;
 const knobs=[];let activeIdx=-1;const pendings=[];
 let tip=null,palm=null,scale=0,scaleHist=[],trail=[],circleCool=0,surfOK=false,noIdxT=0,knobMsg='—',placeMsg='—',lastCenterHit=null,addReq=false;
-const TRAIL_WIN=4;          // secondes de tracé conservées : on peut dessiner lentement
+const TRAIL_WIN=4;
+let calib={t:0,anchor:null,samples:[],done:false},userPlane=null;const CALIB_T=3;          // secondes de tracé conservées : on peut dessiner lentement
 const DWELL=.6,START=Math.PI*.75,SWEEP=Math.PI*1.5;
 
 function onPoseChange(prev,next,t){
@@ -295,6 +297,17 @@ function processPendings(frame,t){
   for(let i=pendings.length-1;i>=0;i--){
     const p=pendings[i];p.frames++;let hit=null,kind='surface';
     if(p.source){const res=frame.getHitTestResults(p.source);if(res.length)hit=res[0];}
+    if(!hit&&userPlane&&p.frames>12){
+      const pl=new THREE.Plane().setFromNormalAndCoplanarPoint(userPlane.n,userPlane.pos),pos=new THREE.Vector3();
+      if(new THREE.Ray(p.origin,p.dirWorld).intersectPlane(pl,pos)&&pos.distanceTo(p.origin)<4){
+        const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),userPlane.n);
+        const r=Math.max(.025,Math.min(.25,p.E.major*pos.distanceTo(p.origin)/fpx));
+        createKnob(pos,q,r,true,null,t);placeMsg=`plan main ${pos.distanceTo(p.origin).toFixed(2)}m Ø${Math.round(r*200)}cm`;
+        if(p.source)try{p.source.cancel()}catch(e){}
+        if(p.psource)try{p.psource.cancel()}catch(e){}
+        pendings.splice(i,1);continue;
+      }
+    }
     if(!hit&&p.psource&&p.frames>12){const res=frame.getHitTestResults(p.psource);if(res.length){hit=res[0];kind='point 3D';}}
     const hp=hit?hit.getPose(refSpace):null;
     if(hp){
@@ -310,6 +323,55 @@ function processPendings(frame,t){
     if(p.source)try{p.source.cancel()}catch(e){}
     if(p.psource)try{p.psource.cancel()}catch(e){}
     pendings.splice(i,1);
+  }
+}
+
+/* ---------- plan défini par la main posée à plat (secours quand ARCore ne voit pas la surface) ---------- */
+// distance : taille réelle des os de la main (world landmarks, en m) / taille à l'écran (px) × focale
+// orientation : normale de la paume (poignet, base index, base auriculaire)
+function palmPose(){
+  if(!wl||!lm)return null;
+  const P=lm.map(toScreen);let Z=Infinity;
+  for(const [a,b] of [[0,9],[5,17],[0,5],[0,17],[5,9]]){
+    const dr=Math.hypot(wl[a].x-wl[b].x,wl[a].y-wl[b].y,wl[a].z-wl[b].z),dp=Math.hypot(P[a].x-P[b].x,P[a].y-P[b].y);
+    if(dp>4)Z=Math.min(Z,fpx*dr/dp);}           // le segment le moins raccourci par la perspective donne la bonne distance
+  if(!isFinite(Z)||Z>2.5)return null;
+  const c=[0,5,9,13,17].reduce((a,i)=>({x:a.x+P[i].x/5,y:a.y+P[i].y/5}),{x:0,y:0});
+  const camPos=new THREE.Vector3().setFromMatrixPosition(vcam.matrixWorld),q=new THREE.Quaternion().setFromRotationMatrix(vcam.matrixWorld);
+  const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(q);
+  const dir=new THREE.Vector3(c.x/W*2-1,1-c.y/H*2,.5).unproject(vcam).sub(camPos).normalize();
+  const pos=camPos.clone().addScaledVector(dir,Z/Math.max(.3,dir.dot(fwd)));
+  const w=wl[0],a=wl[5],b=wl[17],u=[a.x-w.x,a.y-w.y,a.z-w.z],v=[b.x-w.x,b.y-w.y,b.z-w.z];
+  // repère MediaPipe (x droite, y bas, z loin) → repère caméra three (x droite, y haut, z vers moi)
+  const n=new THREE.Vector3(u[1]*v[2]-u[2]*v[1],-(u[2]*v[0]-u[0]*v[2]),-(u[0]*v[1]-u[1]*v[0])).normalize().applyQuaternion(q);
+  if(n.dot(camPos.clone().sub(pos))<0)n.negate();   // normale tournée vers moi = hors de la surface
+  pos.addScaledVector(n,-.015);                      // la paume est ~1,5 cm au-dessus de la surface
+  return {pos,n};
+}
+const PLANE_F=`varying vec2 vUv;uniform float t;
+void main(){vec2 p=vUv-.5;float r=length(p)*2.;vec2 g=abs(fract(p*24.)-.5);float l=1.-smoothstep(0.,.07,min(g.x,g.y));
+float ring=smoothstep(.02,0.,abs(r-fract(t*.5)));float fade=smoothstep(1.,.3,r);gl_FragColor=vec4(1.,.75,.3,(l*.3+ring*.6)*fade);}`;
+const planeU={t:{value:0}};
+function setUserPlane(pos,n){
+  if(userPlane)scene.remove(userPlane.mesh);
+  const mesh=new THREE.Mesh(new THREE.CircleGeometry(.25,48).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:planeU,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:PLANE_F}));
+  mesh.position.copy(pos);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),n);scene.add(mesh);
+  userPlane={pos:pos.clone(),n:n.clone(),mesh};
+  const tilt=Math.round(THREE.MathUtils.radToDeg(Math.acos(Math.min(1,Math.abs(n.y)))));
+  placeMsg=`plan main défini · incl. ${tilt}°`;buzz([30,40,30,40,80]);
+}
+function updateCalib(dt){
+  const ok=armed&&activeIdx<0&&lm&&rawPose==='open'&&spread&&palm;
+  if(!ok){calib.t=0;calib.anchor=null;calib.samples=[];if(rawPose!=='open')calib.done=false;return;}
+  if(calib.done)return;
+  if(!calib.anchor||Math.hypot(palm.x-calib.anchor.x,palm.y-calib.anchor.y)>28){calib.t=0;calib.anchor={x:palm.x,y:palm.y};calib.samples=[];}
+  calib.t+=dt;const pp=palmPose();if(pp){calib.samples.push(pp);if(calib.samples.length>45)calib.samples.shift();}
+  if(calib.t>=CALIB_T&&calib.samples.length>=8){
+    const pos=new THREE.Vector3(),n=new THREE.Vector3(),ref=calib.samples[calib.samples.length-1].n;
+    calib.samples.forEach(s_=>{pos.add(s_.pos);n.add(s_.n.dot(ref)<0?s_.n.clone().negate():s_.n);});
+    pos.divideScalar(calib.samples.length);n.normalize();
+    setUserPlane(pos,n);calib.done=true;calib.t=0;
   }
 }
 
@@ -335,6 +397,7 @@ function update(dt,t){
   }else{tip=null;palm=null;scaleHist=[];}
   if(p===rawPose)rawCount++;else{rawPose=p;rawCount=1;}
   if(rawCount>=3&&p!==pose){const prev=pose;pose=p;onPoseChange(prev,p,t);}
+  updateCalib(dt);
   if(!armed){trail=[];return;}
   const act=activeIdx>=0?knobs[activeIdx]:null;
 
@@ -422,6 +485,9 @@ function drawHud(t){
   const act=activeIdx>=0?knobs[activeIdx]:null;
   if(act&&act.grip){g.fillStyle=knobColor(act.v,.95);g.shadowColor=knobColor(act.v,1);g.shadowBlur=12;
     act.grip.forEach(p=>{g.beginPath();g.arc(p.x,p.y,6,0,7);g.fill();});g.shadowBlur=0;}
+  if(calib.t>.3&&calib.anchor&&!calib.done){const f=Math.min(1,calib.t/CALIB_T);
+    g.strokeStyle='rgba(255,190,80,.95)';g.lineWidth=5;g.beginPath();g.arc(calib.anchor.x,calib.anchor.y,60,-Math.PI/2,-Math.PI/2+f*Math.PI*2);g.stroke();
+    g.fillStyle='rgba(255,210,120,.95)';g.font='600 12px ui-monospace,Menlo,monospace';g.textAlign='center';g.fillText('PLAN '+(CALIB_T-calib.t).toFixed(1)+'s',calib.anchor.x,calib.anchor.y+80);g.textAlign='left';}
   if(tip&&armed){g.strokeStyle='#aff';g.lineWidth=1.5;g.beginPath();g.arc(tip.x,tip.y,10,0,7);g.stroke();}
   if(pendings.length){g.strokeStyle='rgba(255,255,255,.8)';g.setLineDash([4,6]);pendings.forEach(p=>{g.beginPath();g.ellipse(p.E.x,p.E.y,p.E.major,p.E.minor,0,0,7);g.stroke();});g.setLineDash([]);}
   if(burst){const a=(t-burst.t)/.7;if(a>1)burst=null;else{g.strokeStyle=burst.on?`rgba(120,255,255,${1-a})`:`rgba(255,120,120,${1-a})`;
@@ -437,8 +503,8 @@ function ui(){
   else $('#sView').textContent='0 knob';
   $('#sMode').textContent=!armed?'VEILLE':activeIdx>=0?'KNOB ACTIF':'ARMÉ';
   if(!camOK&&camTried>30){help('ACCÈS CAMÉRA REFUSÉ PAR LE NAVIGATEUR : PAS DE SUIVI DE MAIN');return;}
-  help(!surfOK?'BALAYE LENTEMENT UNE SURFACE TEXTURÉE (PAS BLANCHE UNIE)':!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':
-    knobs.length?'☝️ CERCLE = NOUVEAU KNOB · INDEX AU CENTRE = ACTIVER':'☝️ TRACE UN CERCLE DEVANT UNE SURFACE');
+  help(!surfOK&&!userPlane&&!armed?'BALAYE UNE SURFACE TEXTURÉE · OU ARME ET POSE TA MAIN À PLAT 3 S':!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':
+    knobs.length?'☝️ CERCLE = NOUVEAU KNOB · INDEX AU CENTRE = ACTIVER':(surfOK||userPlane?'☝️ TRACE UN CERCLE DEVANT UNE SURFACE':'🖐 MAIN À PLAT, DOIGTS ÉCARTÉS, 3 S = DÉFINIR LE PLAN'));
 }
 
 /* ---------- boucle XR ---------- */
@@ -459,7 +525,7 @@ function onFrame(time,frame){
     if(hands&&binding&&v.camera&&doHands){
       let tex=null;try{tex=binding.getCameraImage(v.camera);}catch(e){}
       if(tex){camOK=true;const img=readCamera(tex,v.camera.width,v.camera.height);
-        try{const r=hands.detectForVideo(img,performance.now());lm=r.landmarks&&r.landmarks[0]||null;}catch(e){}}
+        try{const r=hands.detectForVideo(img,performance.now());lm=r.landmarks&&r.landmarks[0]||null;wl=r.worldLandmarks&&r.worldLandmarks[0]||null;}catch(e){}}
       else camTried++;
     }else if(!doHands){}else camTried++;
   }
@@ -467,7 +533,7 @@ function onFrame(time,frame){
   if(centerSource){const res=frame.getHitTestResults(centerSource);
     if(res.length){const hp=res[0].getPose(refSpace);if(hp){reticle.visible=true;reticle.matrix.fromArray(hp.transform.matrix);surfOK=true;lastCenterHit=res[0];}}
     else{reticle.visible=false;lastCenterHit=null;}}
-  reticle.material.opacity=armed?.7:.3;
+  reticle.material.opacity=armed?.7:.3;planeU.t.value=t;
   // ancres
   knobs.forEach(k=>{if(k.anchor&&frame.trackedAnchors&&frame.trackedAnchors.has(k.anchor)){const ap=frame.getPose(k.anchor.anchorSpace,refSpace);
     if(ap){const m=new THREE.Matrix4().fromArray(ap.transform.matrix);m.decompose(k.group.position,k.group.quaternion,new THREE.Vector3());
