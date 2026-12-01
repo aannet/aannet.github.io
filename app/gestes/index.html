@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>GESTES · AR v4.2.1</title>
+<title>GESTES · AR v4.3.0</title>
 <style>
   html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:#bff;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;touch-action:none;
@@ -32,14 +32,14 @@
 <div id="ov">
   <canvas id="hud"></canvas>
   <div id="top">
-    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b><br>CERCLE <b id="sKnob">—</b><br>POSE <b id="sPlace">—</b><br>VUE <b id="sView">—</b><br><span style="opacity:.6">v4.2.1</span></div>
+    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b><br>CERCLE <b id="sKnob">—</b><br>POSE <b id="sPlace">—</b><br>VUE <b id="sView">—</b><br><span style="opacity:.6">v4.3.0</span></div>
     <div class="btns"><button id="add">＋</button><button id="flip">⇅</button><button id="clear">✕</button><button id="exit">QUITTER</button></div>
   </div>
   <div id="help"></div>
 </div>
 <div id="start">
   <h1>GESTES · AR</h1>
-  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v4.2.1</div>
+  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v4.3.0</div>
   <ol>
     <li>Balaye la pièce quelques secondes : le réticule apparaît sur les surfaces reconnues</li>
     <li>✊ puis 🖐 : armer / désarmer</li>
@@ -115,12 +115,19 @@ $('#go').onclick=async()=>{
   session.addEventListener('end',()=>location.reload());
   renderer.setAnimationLoop(onFrame);
 };
-$('#add').onclick=()=>{addReq=true;};
-$('#exit').onclick=()=>session&&session.end();
-let flipY=true;$('#flip').onclick=()=>{flipY=!flipY;};
-$('#clear').onclick=()=>{knobs.forEach(k=>{scene.remove(k.group);if(k.anchor)try{k.anchor.delete()}catch(e){}});knobs.length=0;activeIdx=-1;};
+
+function onBtn(id,fn){const b=$('#'+id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn();b.style.background='rgba(120,255,255,.45)';setTimeout(()=>b.style.background='',150);});
+  b.addEventListener('beforexrselect',e=>e.preventDefault());}
+$('#top').addEventListener('beforexrselect',e=>e.preventDefault());
+onBtn('add',()=>{addReq=true;});
+onBtn('exit',()=>session&&session.end());
+let flipY=true;onBtn('flip',()=>{flipY=!flipY;});
+onBtn('clear',()=>{knobs.forEach(k=>{scene.remove(k.group);if(k.anchor)try{k.anchor.delete()}catch(e){}});knobs.length=0;activeIdx=-1;placeMsg='knobs effacés';});
 
 /* ---------- lecture de l'image caméra (WebXR camera-access) → ImageData pour MediaPipe ---------- */
+// après des appels GL bruts : vider le cache d'état de three PUIS re-binder la cible XR,
+// sinon three dessine dans le framebuffer par défaut, invisible en AR
+function restoreThree(){const rt=renderer.getRenderTarget();renderer.resetState();renderer.setRenderTarget(rt);}
 let rb=null,rbProg=null,rbBuf=null,rbLoc=0,rbT=null,rbF=null;
 function makeRB(w,h){
   const g=gl;
@@ -138,7 +145,7 @@ function makeRB(w,h){
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
   const fbo=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,fbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);
   const pix=new Uint8Array(w*h*4);
-  renderer.resetState();
+  restoreThree();
   return {w,h,fbo,tex,pix,img:new ImageData(new Uint8ClampedArray(pix.buffer),w,h)};
 }
 function readCamera(camTex,cw,ch){
@@ -154,7 +161,7 @@ function readCamera(camTex,cw,ch){
   g.drawArrays(g.TRIANGLE_STRIP,0,4);
   g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,rb.pix);
   g.disableVertexAttribArray(rbLoc);
-  renderer.resetState();
+  restoreThree();
   return rb.img;
 }
 
