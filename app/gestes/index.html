@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>GESTES · AR v4.5.0</title>
+<title>GESTES · AR v5.0.0</title>
 <style>
   html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:#bff;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;touch-action:none;
@@ -32,20 +32,20 @@
 <div id="ov">
   <canvas id="hud"></canvas>
   <div id="top">
-    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b> · <b id="sFps">—</b> fps<br>CERCLE <b id="sKnob">—</b><br>POSE <b id="sPlace">—</b><br>VUE <b id="sView">—</b><br><span style="opacity:.6">v4.5.0</span></div>
+    <div id="state">CAM <b id="sCam">—</b> · SURF <b id="sSurf">—</b><br>MAIN <b id="sHand">—</b> · <b id="sPose">—</b><br>MODE <b id="sMode">VEILLE</b> · <b id="sFps">—</b> fps<br>CERCLE <b id="sKnob">—</b><br>POSE <b id="sPlace">—</b><br>VUE <b id="sView">—</b><br><span style="opacity:.6">v5.0.0</span></div>
     <div class="btns"><button id="add">＋</button><button id="flip">⇅</button><button id="clear">✕</button><button id="exit">QUITTER</button></div>
   </div>
   <div id="help"></div>
 </div>
 <div id="start">
   <h1>GESTES · AR</h1>
-  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v4.5.0</div>
+  <div id="ver" style="font-size:12px;letter-spacing:.2em;color:#6cc;margin-top:-8px">v5.0.0</div>
   <ol>
-    <li>Balaye la pièce quelques secondes : le réticule apparaît sur les surfaces reconnues</li>
+    <li>Scan : balaye lentement de gauche à droite, les surfaces apparaissent en grille</li>
     <li>✊ puis 🖐 : armer / désarmer</li>
-    <li>☝️ trace un cercle devant une table ou un mur : le knob s'y colle</li>
-    <li>Index au centre (ou poussée vers la caméra) : l'activer</li>
-    <li>Saisis-le pouce + 2 doigts et tourne le poignet</li>
+    <li>☝️ trace un cercle sur une surface : le knob s'y pose</li>
+    <li>Index au centre du knob : l'activer, un rail apparaît à sa droite</li>
+    <li>✌️ index + majeur sur le rail, glisse : vers l'avant (ou vers le haut sur un mur) = +</li>
     <li>✊ : verrouille</li>
   </ol>
   <button id="go" disabled>CHARGEMENT…</button>
@@ -103,12 +103,12 @@ let session=null,refSpace=null,viewerSpace=null,centerSource=null,binding=null,c
 $('#go').onclick=async()=>{
   try{
     session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],
-      optionalFeatures:['camera-access','anchors','dom-overlay','local'],domOverlay:{root:$('#ov')}});
+      optionalFeatures:['camera-access','anchors','dom-overlay','local','plane-detection'],domOverlay:{root:$('#ov')}});
   }catch(e){err('Impossible de démarrer l\'AR ('+(e.message||e)+').');return;}
   await renderer.xr.setSession(session);
   refSpace=renderer.xr.getReferenceSpace();
   viewerSpace=await session.requestReferenceSpace('viewer');
-  try{centerSource=await session.requestHitTestSource({space:viewerSpace,entityTypes:['plane','point']});}
+  try{centerSource=await session.requestHitTestSource({space:viewerSpace,entityTypes:['plane']});}
   catch(e){centerSource=await session.requestHitTestSource({space:viewerSpace});}
   try{binding=new XRWebGLBinding(session,gl);}catch(e){binding=null;}
   $('#start').style.display='none';$('#ov').style.display='block';resize();
@@ -182,16 +182,18 @@ function classify(L){
   const I=ext(8,6),M=ext(12,10),R=ext(16,14),P=ext(20,18),n=I+M+R+P;
   if(n===0&&curl(8,5)<1.3&&curl(12,9)<1.3)return 'fist';
   if(n===4)return 'open';
+  if(I&&M&&!R&&!P)return 'two';
   if(I&&!M&&!R)return 'point';
   return 'other';
 }
-const POSE_FR={fist:'POING',open:'OUVERTE',point:'INDEX',grab:'SAISIE',other:'…',none:'—'};
+const POSE_FR={fist:'POING',open:'OUVERTE',point:'INDEX',two:'2 DOIGTS',grab:'SAISIE',other:'…',none:'—'};
 const toScreen=p=>({x:p.x*W,y:p.y*H});   // l'image caméra XR est alignée sur la vue
 
 /* ---------- état ---------- */
 let rawPose='none',rawCount=0,pose='none',poseSince=0,lastFistDur=0,fistEndT=-9;
 let armed=false,consumeOpen=false,burst=null;
 const knobs=[];let activeIdx=-1;const pendings=[];
+let scanDone=false;const planeMeshes=new Map();
 let tip=null,palm=null,scale=0,scaleHist=[],trail=[],circleCool=0,surfOK=false,noIdxT=0,knobMsg='—',placeMsg='—',lastCenterHit=null,addReq=false;
 const TRAIL_WIN=4;
 let calib={t:0,anchor:null,samples:[],done:false},userPlane=null;const CALIB_T=3;          // secondes de tracé conservées : on peut dessiner lentement
@@ -199,7 +201,7 @@ const DWELL=.6,START=Math.PI*.75,SWEEP=Math.PI*1.5;
 
 function onPoseChange(prev,next,t){
   if(prev==='fist')lastFistDur=t-poseSince,fistEndT=t;
-  if(next==='fist'&&activeIdx>=0){knobs[activeIdx].state='locked';activeIdx=-1;consumeOpen=true;buzz(25);}
+  if(next==='fist'&&activeIdx>=0){knobs[activeIdx].state='locked';knobs[activeIdx].rail.visible=false;knobs[activeIdx].fader=false;activeIdx=-1;consumeOpen=true;buzz(25);}
   if(next==='open'&&prev==='fist'&&lastFistDur>=.25&&t-fistEndT<.5){
     if(consumeOpen)consumeOpen=false;
     else{armed=!armed;trail=[];buzz(armed?[20,50,20]:40);if(palm)burst={x:palm.x,y:palm.y,t,on:armed};}
@@ -243,7 +245,7 @@ function loopSum(seg){
 }
 function detectCircle(t){
   trail=trail.filter(p=>t-p.t<TRAIL_WIN);
-  if(trail.length<14||circleCool>0||pendings.length)return;
+  if(!scanDone||trail.length<14||circleCool>0||pendings.length)return;
   let reason=null;
   for(let s0=trail.length-14;s0>=0;s0-=3){
     const seg=trail.slice(s0);if(loopSum(seg)<Math.PI*1.6)continue;
@@ -288,7 +290,12 @@ function createKnob(pos,quat,r,onSurface,hit,t){
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.6*r,2.6*r),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
   mesh.rotation.x=-Math.PI/2;mesh.renderOrder=2;inner.add(mesh);
   const core=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.004,r*.06),16,12),new THREE.MeshBasicMaterial({color:0x88ffff}));core.position.y=.004;group.add(core);
-  const k={group,inner,mesh,canvas,ctx:canvas.getContext('2d'),tex,r,v:0,state:'idle',born:t,dwell:0,lastAng:null,lastStep:0,grabbed:false,grip:null,anchor:null,onSurface,sig:''};
+  const railL=Math.max(.12,Math.min(.2,r*3)),railX=r*1.35+.035;
+  const rc=document.createElement('canvas');rc.width=128;rc.height=640;const rtex=new THREE.CanvasTexture(rc);rtex.colorSpace=THREE.SRGBColorSpace;
+  const rail=new THREE.Mesh(new THREE.PlaneGeometry(.04,railL+.03),new THREE.MeshBasicMaterial({map:rtex,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  rail.rotation.x=-Math.PI/2;rail.position.set(railX,.001,0);rail.visible=false;inner.add(rail);
+  const k={group,inner,mesh,canvas,ctx:canvas.getContext('2d'),tex,r,v:0,state:'idle',born:t,dwell:0,lastAng:null,lastStep:0,grabbed:false,grip:null,anchor:null,onSurface,sig:'',
+    rail,rc,rctx:rc.getContext('2d'),rtex,railL,railX,fader:false,fz:null,lastZ:null,rsig:''};
   try{if(hit&&hit.createAnchor)hit.createAnchor().then(a=>{k.anchor=a;}).catch(()=>{});}catch(e){}
   knobs.push(k);if(knobs.length>4){const o=knobs.shift();scene.remove(o.group);if(o.anchor)try{o.anchor.delete()}catch(e){}}
   buzz(onSurface?[10,30,10,30,40]:[15,30,15]);
@@ -297,81 +304,17 @@ function processPendings(frame,t){
   for(let i=pendings.length-1;i>=0;i--){
     const p=pendings[i];p.frames++;let hit=null,kind='surface';
     if(p.source){const res=frame.getHitTestResults(p.source);if(res.length)hit=res[0];}
-    if(!hit&&userPlane&&p.frames>12){
-      const pl=new THREE.Plane().setFromNormalAndCoplanarPoint(userPlane.n,userPlane.pos),pos=new THREE.Vector3();
-      if(new THREE.Ray(p.origin,p.dirWorld).intersectPlane(pl,pos)&&pos.distanceTo(p.origin)<4){
-        const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),userPlane.n);
-        const r=Math.max(.025,Math.min(.25,p.E.major*pos.distanceTo(p.origin)/fpx));
-        createKnob(pos,q,r,true,null,t);placeMsg=`plan main ${pos.distanceTo(p.origin).toFixed(2)}m Ø${Math.round(r*200)}cm`;
-        if(p.source)try{p.source.cancel()}catch(e){}
-        if(p.psource)try{p.psource.cancel()}catch(e){}
-        pendings.splice(i,1);continue;
-      }
-    }
-    if(!hit&&p.psource&&p.frames>12){const res=frame.getHitTestResults(p.psource);if(res.length){hit=res[0];kind='point 3D';}}
     const hp=hit?hit.getPose(refSpace):null;
     if(hp){
       const m=new THREE.Matrix4().fromArray(hp.transform.matrix),pos=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3();m.decompose(pos,q,s);
       const r=Math.max(.025,Math.min(.25,p.E.major*pos.distanceTo(p.origin)/fpx));
       createKnob(pos,q,r,true,hit,t);placeMsg=`${kind} ${pos.distanceTo(p.origin).toFixed(2)}m Ø${Math.round(r*200)}cm`;
     }else if(p.failed||p.frames>40){
-      // aucune surface derrière : knob en l'air, face à moi, à 45 cm
-      const pos=p.origin.clone().addScaledVector(p.dirWorld,.45);
-      const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),p.dirWorld.clone().negate());
-      createKnob(pos,q,Math.max(.02,Math.min(.15,p.E.major*.45/fpx)),false,null,t);placeMsg='aucune surface → en l\'air 45cm';
+      placeMsg='pas de surface ici → scanne cette zone';buzz([60,60,60]);
     }else continue;
     if(p.source)try{p.source.cancel()}catch(e){}
     if(p.psource)try{p.psource.cancel()}catch(e){}
     pendings.splice(i,1);
-  }
-}
-
-/* ---------- plan défini par la main posée à plat (secours quand ARCore ne voit pas la surface) ---------- */
-// distance : taille réelle des os de la main (world landmarks, en m) / taille à l'écran (px) × focale
-// orientation : normale de la paume (poignet, base index, base auriculaire)
-function palmPose(){
-  if(!wl||!lm)return null;
-  const P=lm.map(toScreen);let Z=Infinity;
-  for(const [a,b] of [[0,9],[5,17],[0,5],[0,17],[5,9]]){
-    const dr=Math.hypot(wl[a].x-wl[b].x,wl[a].y-wl[b].y,wl[a].z-wl[b].z),dp=Math.hypot(P[a].x-P[b].x,P[a].y-P[b].y);
-    if(dp>4)Z=Math.min(Z,fpx*dr/dp);}           // le segment le moins raccourci par la perspective donne la bonne distance
-  if(!isFinite(Z)||Z>2.5)return null;
-  const c=[0,5,9,13,17].reduce((a,i)=>({x:a.x+P[i].x/5,y:a.y+P[i].y/5}),{x:0,y:0});
-  const camPos=new THREE.Vector3().setFromMatrixPosition(vcam.matrixWorld),q=new THREE.Quaternion().setFromRotationMatrix(vcam.matrixWorld);
-  const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(q);
-  const dir=new THREE.Vector3(c.x/W*2-1,1-c.y/H*2,.5).unproject(vcam).sub(camPos).normalize();
-  const pos=camPos.clone().addScaledVector(dir,Z/Math.max(.3,dir.dot(fwd)));
-  const w=wl[0],a=wl[5],b=wl[17],u=[a.x-w.x,a.y-w.y,a.z-w.z],v=[b.x-w.x,b.y-w.y,b.z-w.z];
-  // repère MediaPipe (x droite, y bas, z loin) → repère caméra three (x droite, y haut, z vers moi)
-  const n=new THREE.Vector3(u[1]*v[2]-u[2]*v[1],-(u[2]*v[0]-u[0]*v[2]),-(u[0]*v[1]-u[1]*v[0])).normalize().applyQuaternion(q);
-  if(n.dot(camPos.clone().sub(pos))<0)n.negate();   // normale tournée vers moi = hors de la surface
-  pos.addScaledVector(n,-.015);                      // la paume est ~1,5 cm au-dessus de la surface
-  return {pos,n};
-}
-const PLANE_F=`varying vec2 vUv;uniform float t;
-void main(){vec2 p=vUv-.5;float r=length(p)*2.;vec2 g=abs(fract(p*24.)-.5);float l=1.-smoothstep(0.,.07,min(g.x,g.y));
-float ring=smoothstep(.02,0.,abs(r-fract(t*.5)));float fade=smoothstep(1.,.3,r);gl_FragColor=vec4(1.,.75,.3,(l*.3+ring*.6)*fade);}`;
-const planeU={t:{value:0}};
-function setUserPlane(pos,n){
-  if(userPlane)scene.remove(userPlane.mesh);
-  const mesh=new THREE.Mesh(new THREE.CircleGeometry(.25,48).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:planeU,transparent:true,depthWrite:false,side:THREE.DoubleSide,
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:PLANE_F}));
-  mesh.position.copy(pos);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),n);scene.add(mesh);
-  userPlane={pos:pos.clone(),n:n.clone(),mesh};
-  const tilt=Math.round(THREE.MathUtils.radToDeg(Math.acos(Math.min(1,Math.abs(n.y)))));
-  placeMsg=`plan main défini · incl. ${tilt}°`;buzz([30,40,30,40,80]);
-}
-function updateCalib(dt){
-  const ok=armed&&activeIdx<0&&lm&&rawPose==='open'&&spread&&palm;
-  if(!ok){calib.t=0;calib.anchor=null;calib.samples=[];if(rawPose!=='open')calib.done=false;return;}
-  if(calib.done)return;
-  if(!calib.anchor||Math.hypot(palm.x-calib.anchor.x,palm.y-calib.anchor.y)>28){calib.t=0;calib.anchor={x:palm.x,y:palm.y};calib.samples=[];}
-  calib.t+=dt;const pp=palmPose();if(pp){calib.samples.push(pp);if(calib.samples.length>45)calib.samples.shift();}
-  if(calib.t>=CALIB_T&&calib.samples.length>=8){
-    const pos=new THREE.Vector3(),n=new THREE.Vector3(),ref=calib.samples[calib.samples.length-1].n;
-    calib.samples.forEach(s_=>{pos.add(s_.pos);n.add(s_.n.dot(ref)<0?s_.n.clone().negate():s_.n);});
-    pos.divideScalar(calib.samples.length);n.normalize();
-    setUserPlane(pos,n);calib.done=true;calib.t=0;
   }
 }
 
@@ -385,6 +328,13 @@ function onKnob(k,sx,sy){
   const q=k.inner.worldToLocal(Q.clone());return {x:q.x/k.r,y:q.z/k.r};
 }
 
+function onKnobM(k,sx,sy){
+  ndc2.set(sx/W*2-1,1-sy/H*2);ray.setFromCamera(ndc2,vcam);
+  const n=new THREE.Vector3(0,1,0).applyQuaternion(k.group.getWorldQuaternion(new THREE.Quaternion()));
+  plane.setFromNormalAndCoplanarPoint(n,k.group.getWorldPosition(new THREE.Vector3()));
+  if(!ray.ray.intersectPlane(plane,Q))return null;
+  const q=k.inner.worldToLocal(Q.clone());return {x:q.x,z:q.z};
+}
 function update(dt,t){
   circleCool=Math.max(0,circleCool-dt);
   let p='none';
@@ -397,35 +347,35 @@ function update(dt,t){
   }else{tip=null;palm=null;scaleHist=[];}
   if(p===rawPose)rawCount++;else{rawPose=p;rawCount=1;}
   if(rawCount>=3&&p!==pose){const prev=pose;pose=p;onPoseChange(prev,p,t);}
-  updateCalib(dt);
   if(!armed){trail=[];return;}
   const act=activeIdx>=0?knobs[activeIdx]:null;
 
-  // rotation par saisie (≥3 doigts), mesurée dans le plan réel du knob
+  // fader : index + majeur posés sur le rail, on suit le DÉPLACEMENT le long du rail (pas la position absolue)
   if(act){
-    let held=false;
-    if(lm&&rawPose==='grab'){
-      const P=lm.map(toScreen),tips=[4,8,12,16].map(i=>P[i]);
-      const gc=tips.slice(0,3).reduce((a,q)=>({x:a.x+q.x/3,y:a.y+q.y/3}),{x:0,y:0});
-      const lc=onKnob(act,gc.x,gc.y);
-      if(lc&&Math.hypot(lc.x,lc.y)<1.6){
-        const th=onKnob(act,P[4].x,P[4].y),fm=onKnob(act,(P[8].x+P[12].x)/2,(P[8].y+P[12].y)/2);
-        if(th&&fm){
-          held=true;const a=Math.atan2(fm.y-th.y,fm.x-th.x);
-          if(act.grabbed&&act.lastAng!==null){let da=a-act.lastAng;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
-            if(Math.abs(da)<.6){act.v=Math.max(0,Math.min(100,act.v+da/SWEEP*100));
+    let on=false;
+    if(lm&&(rawPose==='two'||(act.fader&&pose==='two'))){
+      const P=lm.map(toScreen),m={x:(P[8].x+P[12].x)/2,y:(P[8].y+P[12].y)/2};
+      const q=onKnobM(act,m.x,m.y);
+      if(q){
+        const near=Math.abs(q.x-act.railX)<.07&&Math.abs(q.z)<act.railL/2+.05;
+        if(act.fader||near){
+          on=true;
+          act.fz=act.fz===null?q.z:act.fz+(q.z-act.fz)*.5;          // lissage
+          if(act.fader&&act.lastZ!==null){const dz=act.fz-act.lastZ;
+            if(Math.abs(dz)<.05){act.v=Math.max(0,Math.min(100,act.v-dz/act.railL*100));   // -z = vers l'avant / le haut
               const step=Math.floor(act.v/5);if(step!==act.lastStep){act.lastStep=step;buzz(6);}}}
-          if(!act.grabbed)buzz(15);
-          act.lastAng=a;act.grip=tips;
+          if(!act.fader)buzz(15);
+          act.lastZ=act.fz;act.grip=[P[8],P[12]];
         }
       }
     }
-    if(!held){act.lastAng=null;act.grip=null;}
-    act.grabbed=held;
+    if(!on){act.lastZ=null;act.fz=null;act.grip=null;}
+    act.fader=on;act.grabbed=on;
+    act.rail.visible=true;
   }
 
   // cercle à l'index
-  if(!act&&lm&&idxExt&&rawPose!=='grab'&&rawPose!=='open'&&tip){
+  if(!act&&lm&&idxExt&&rawPose!=='grab'&&rawPose!=='open'&&rawPose!=='two'&&pose!=='two'&&tip){
     noIdxT=0;const l=trail[trail.length-1];
     if(!l||Math.hypot(l.x-tip.x,l.y-tip.y)>2)trail.push({x:tip.x,y:tip.y,t});
     detectCircle(t);
@@ -445,7 +395,19 @@ function update(dt,t){
 
 /* ---------- rendu du knob dans sa texture ---------- */
 function knobColor(v,a){return `hsla(${185-v*1.45},100%,62%,${a})`;}
+function paintRail(k,t){
+  const sig=`${Math.round(k.v*4)}|${k.fader}|${k.state}`;if(sig===k.rsig)return;k.rsig=sig;
+  const g=k.rctx,Wc=128,Hc=640,m=40,y0=Hc-m,y1=m,yv=y0+(y1-y0)*k.v/100;g.clearRect(0,0,Wc,Hc);
+  g.fillStyle='rgba(0,20,26,.55)';g.beginPath();g.roundRect?g.roundRect(30,10,68,Hc-20,30):g.rect(30,10,68,Hc-20);g.fill();
+  g.strokeStyle='rgba(120,255,255,.35)';g.lineWidth=6;g.beginPath();g.moveTo(64,y1);g.lineTo(64,y0);g.stroke();
+  g.strokeStyle=knobColor(k.v,.95);g.shadowColor=knobColor(k.v,1);g.shadowBlur=k.fader?20:8;g.lineWidth=10;g.beginPath();g.moveTo(64,y0);g.lineTo(64,yv);g.stroke();g.shadowBlur=0;
+  for(let i=0;i<=10;i++){const y=y0+(y1-y0)*i/10;g.strokeStyle=`rgba(150,255,255,${i%5?.35:.8})`;g.lineWidth=3;g.beginPath();g.moveTo(i%5?44:36,y);g.lineTo(i%5?84:92,y);g.stroke();}
+  g.fillStyle=k.fader?'#fff':knobColor(k.v,.95);g.beginPath();g.roundRect?g.roundRect(14,yv-16,100,32,8):g.rect(14,yv-16,100,32);g.fill();
+  g.fillStyle='rgba(0,0,0,.6)';g.fillRect(24,yv-2,80,4);
+  k.rtex.needsUpdate=true;
+}
 function paintKnob(k,t){
+  if(k.rail.visible)paintRail(k,t);
   const ap=Math.min(1,(t-k.born)/.45),on=k.state==='active';
   const sig=`${Math.round(k.v*4)}|${k.state}|${k.grabbed}|${Math.round(k.dwell*30)}|${ap<1?t:0}|${on?Math.floor(t*20):0}`;
   if(sig===k.sig)return;k.sig=sig;
@@ -466,7 +428,7 @@ function paintKnob(k,t){
   g.fillStyle=on?'#fff':`rgba(200,255,255,${.45+dim*.4})`;g.textAlign='center';g.textBaseline='middle';
   g.font=`700 ${Math.round(r*.42)}px ui-monospace,Menlo,monospace`;g.fillText(Math.round(k.v)+'%',0,-r*.02);
   g.font=`600 ${Math.max(10,Math.round(r*.11))}px ui-monospace,Menlo,monospace`;g.fillStyle=`rgba(150,255,255,${.55+dim*.4})`;
-  g.fillText(on?(k.grabbed?'EN PRISE':'SAISIS-MOI'):k.state==='locked'?'VERROUILLÉ':'APPUIE',0,r*.36);
+  g.fillText(on?(k.fader?'RÉGLAGE':'✌️ SUR LE RAIL'):k.state==='locked'?'VERROUILLÉ':'APPUIE',0,r*.36);
   if(k.dwell>0){g.strokeStyle='#fff';g.lineWidth=6;g.beginPath();g.arc(0,0,r*.55,-Math.PI/2,-Math.PI/2+k.dwell/DWELL*Math.PI*2);g.stroke();}
   g.restore();k.tex.needsUpdate=true;
 }
@@ -475,6 +437,8 @@ function paintKnob(k,t){
 const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 function drawHud(t){
   const g=hctx;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
+  if(!scanDone){const a=Math.sin(t*2.2);g.fillStyle='rgba(140,255,255,.9)';g.font='700 34px ui-monospace,Menlo,monospace';g.textAlign='center';
+    g.fillText('←',W/2-90+a*20,H*.5);g.fillText('→',W/2+90+a*20,H*.5);g.font='600 13px ui-monospace,Menlo,monospace';g.fillText('SCAN',W/2,H*.5);g.textAlign='left';}
   if(armed){g.strokeStyle='rgba(120,255,255,.4)';g.lineWidth=2;const m=12,c=26;
     [[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]].forEach(([x,y,sx,sy])=>{g.beginPath();g.moveTo(x,y+c*sy);g.lineTo(x,y);g.lineTo(x+c*sx,y);g.stroke();});}
   if(trail.length>1){g.lineCap='round';for(let i=1;i<trail.length;i++){const f=Math.max(.15,1-(t-trail[i].t)/TRAIL_WIN);
@@ -494,7 +458,7 @@ function drawHud(t){
     g.lineWidth=3*(1-a)+1;g.beginPath();g.arc(burst.x,burst.y,20+a*Math.max(W,H)*.45,0,7);g.stroke();}}
 }
 function ui(){
-  $('#sCam').textContent=camOK?'OK':(camTried>30?'NON':'…');$('#sSurf').textContent=surfOK?'OK':'…';
+  $('#sCam').textContent=camOK?'OK':(camTried>30?'NON':'…');$('#sSurf').textContent=scanDone?(nPlanes?nPlanes+' plan'+(nPlanes>1?'s':''):'OK'):'scan…';
   $('#sHand').textContent=lm?'OK':'—';$('#sPose').textContent=(POSE_FR[pose]||'—')+(lm&&gripN?` ${gripN}d`:'');
   $('#sFps').textContent=Math.round(fps);
   $('#sKnob').textContent=knobMsg;$('#sPlace').textContent=placeMsg;
@@ -503,9 +467,32 @@ function ui(){
   else $('#sView').textContent='0 knob';
   $('#sMode').textContent=!armed?'VEILLE':activeIdx>=0?'KNOB ACTIF':'ARMÉ';
   if(!camOK&&camTried>30){help('ACCÈS CAMÉRA REFUSÉ PAR LE NAVIGATEUR : PAS DE SUIVI DE MAIN');return;}
-  help(!surfOK&&!userPlane&&!armed?'BALAYE UNE SURFACE TEXTURÉE · OU ARME ET POSE TA MAIN À PLAT 3 S':!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'SAISIS À 3 DOIGTS ET TOURNE · ✊ VERROUILLE':
-    knobs.length?'☝️ CERCLE = NOUVEAU KNOB · INDEX AU CENTRE = ACTIVER':(surfOK||userPlane?'☝️ TRACE UN CERCLE DEVANT UNE SURFACE':'🖐 MAIN À PLAT, DOIGTS ÉCARTÉS, 3 S = DÉFINIR LE PLAN'));
+  help(!scanDone?'BALAYE LENTEMENT DE GAUCHE À DROITE AU-DESSUS DE LA TABLE':!armed?'✊→🖐 POUR ARMER':activeIdx>=0?'✌️ INDEX + MAJEUR SUR LE RAIL, GLISSE · ✊ VERROUILLE':
+    knobs.length?'☝️ CERCLE = NOUVEAU KNOB · INDEX AU CENTRE = ACTIVER':'☝️ TRACE UN CERCLE SUR UNE SURFACE');
 }
+
+/* ---------- grilles des plans détectés par ARCore ---------- */
+const GRID_F=`varying vec2 vP;uniform float o;void main(){vec2 g=abs(fract(vP*10.)-.5);float l=1.-smoothstep(0.,.06,min(g.x,g.y));gl_FragColor=vec4(.4,1.,1.,(.06+l*.45)*o);}`;
+const gridU={o:{value:1}};
+const gridMat=new THREE.ShaderMaterial({uniforms:gridU,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  vertexShader:'varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:GRID_F});
+function updatePlanes(frame){
+  const set=frame.detectedPlanes;if(!set)return 0;
+  for(const [pl,m] of planeMeshes)if(!set.has(pl)){scene.remove(m.mesh);planeMeshes.delete(pl);}
+  set.forEach(pl=>{
+    let m=planeMeshes.get(pl);
+    if(!m||m.t!==pl.lastChangedTime){
+      if(m)scene.remove(m.mesh);
+      const sh=new THREE.Shape(pl.polygon.map(p=>new THREE.Vector2(p.x,p.z)));
+      const geo=new THREE.ShapeGeometry(sh).rotateX(Math.PI/2);
+      const mesh=new THREE.Mesh(geo,gridMat);mesh.matrixAutoUpdate=false;scene.add(mesh);
+      m={mesh,t:pl.lastChangedTime};planeMeshes.set(pl,m);
+    }
+    const ps=frame.getPose(pl.planeSpace,refSpace);if(ps){m.mesh.visible=true;m.mesh.matrix.fromArray(ps.transform.matrix);}else m.mesh.visible=false;
+  });
+  return set.size;
+}
+let nPlanes=0;
 
 /* ---------- boucle XR ---------- */
 addEventListener('error',e=>{knobMsg='ERREUR '+(e.message||'').slice(0,60);});
@@ -533,7 +520,10 @@ function onFrame(time,frame){
   if(centerSource){const res=frame.getHitTestResults(centerSource);
     if(res.length){const hp=res[0].getPose(refSpace);if(hp){reticle.visible=true;reticle.matrix.fromArray(hp.transform.matrix);surfOK=true;lastCenterHit=res[0];}}
     else{reticle.visible=false;lastCenterHit=null;}}
-  reticle.material.opacity=armed?.7:.3;planeU.t.value=t;
+  reticle.material.opacity=armed?.7:.3;
+  try{nPlanes=updatePlanes(frame);}catch(e){}
+  if(!scanDone&&(nPlanes>0||surfOK)){scanDone=true;buzz([20,40,20,40,60]);placeMsg='scan OK';}
+  gridU.o.value=armed?.35:1;
   // ancres
   knobs.forEach(k=>{if(k.anchor&&frame.trackedAnchors&&frame.trackedAnchors.has(k.anchor)){const ap=frame.getPose(k.anchor.anchorSpace,refSpace);
     if(ap){const m=new THREE.Matrix4().fromArray(ap.transform.matrix);m.decompose(k.group.position,k.group.quaternion,new THREE.Vector3());
