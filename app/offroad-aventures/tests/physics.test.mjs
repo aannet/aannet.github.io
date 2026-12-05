@@ -1,0 +1,119 @@
+// Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
+// Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
+import { generate, W, sample, wl, H } from '../js/world/terrain.js';
+import { car, wheels, ctrl, phys, step, control, resetCar, worldToStick, PH } from '../js/vehicle/physics.js';
+
+const AZ = Math.PI / 4;           // azimut caméra par défaut
+const FRAME = 1 / 60;
+const results = [];
+const up = () => { const q = car.q; return 1 - 2 * (q.x * q.x + q.z * q.z); }; // composante y de l'axe vertical de la caisse
+
+// Simule `sec` secondes ; `input(t)` renvoie un joystick écran ou null ; `each(t)` peut arrêter (true).
+function run(sec, input = () => null, each = () => false) {
+  for (let t = 0; t < sec; t += FRAME) {
+    const inp = input(t) || { x: 0, y: 0, mag: 0 };
+    control(FRAME, inp, AZ, 0);
+    for (let i = 0; i < 4; i++) step(PH);
+    if (each(t)) return t;
+  }
+  return sec;
+}
+// Pose le 4x4 en (x,z), tourné vers la direction monde (dx,dz).
+function place(x, z, dx, dz) { resetCar(x, z, Math.atan2(dx, dz)); }
+// Joystick qui tient un cap monde, avec une correction latérale optionnelle.
+const hold = (dx, dz, mag, corr = () => [0, 0]) => () => { const [cx, cz] = corr(); const l = Math.hypot(dx + cx, dz + cz); return worldToStick((dx + cx) / l, (dz + cz) / l, AZ, mag); };
+
+function test(name, fn) {
+  const t0 = performance.now();
+  let ok = false, info = '';
+  try { const r = fn(); ok = r.ok; info = r.info; } catch (e) { info = 'exception : ' + e.message; }
+  results.push({ name, ok, info, ms: performance.now() - t0 });
+}
+
+const SEED = +(process.argv[2] || 48213);   // node tests/physics.test.mjs 777
+const t0 = performance.now();
+generate(SEED);
+const genMs = performance.now() - t0;
+
+test('Génération déterministe (même graine = même île)', () => {
+  let sum = 0; for (let i = 0; i < H.length; i += 97) sum += H[i];
+  const snap = { sum: sum.toFixed(3), obst: W.obstacles.length, sx: W.spawn.x.toFixed(2), bridge: !!W.bridge, ford: !!W.ford };
+  generate(SEED);
+  let sum2 = 0; for (let i = 0; i < H.length; i += 97) sum2 += H[i];
+  const same = sum2.toFixed(3) === snap.sum && W.obstacles.length === snap.obst && W.spawn.x.toFixed(2) === snap.sx;
+  return { ok: same, info: `checksum ${snap.sum}, ${snap.obst} obstacles, pont ${snap.bridge}, gué ${snap.ford}` };
+});
+
+test('Au repos sur la plage : 4 roues au sol, immobile, à plat', () => {
+  const s = W.spawn; resetCar(s.x, s.z, s.yaw); run(3);
+  const allIn = wheels.every(w => w.contact), v = car.v.length();
+  return { ok: allIn && v < .05 && up() > .97, info: `vitesse ${v.toFixed(3)} m/s, axe vertical ${up().toFixed(3)}` };
+});
+
+// Cap le plus plat depuis le départ, au sec et sans obstacle sur 25 m (évite de foncer dans une colline).
+function flatHeading(s) {
+  let best = null;
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * 2 * Math.PI, dx = Math.sin(a), dz = Math.cos(a); let cost = 0, h0 = sample(s.x, s.z), ok = true;
+    for (let d = 2; d <= 25; d += 1.5) {
+      const x = s.x + dx * d, z = s.z + dz * d, h = sample(x, z);
+      if (h - wl(x, z) < .3 || W.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1.6)) { ok = false; break; }
+      cost += Math.abs(h - h0); h0 = h;
+    }
+    if (ok && (!best || cost < best.cost)) best = { a, cost };
+  }
+  return best ? best.a : s.yaw;
+}
+
+test('Accélération sur la plage : 0 → plus de 15 km/h en 4 s, sans se retourner', () => {
+  const s = W.spawn, a = flatHeading(s); resetCar(s.x, s.z, a);
+  run(4, hold(Math.sin(a), Math.cos(a), 1));
+  const kmh = car.v.length() * 3.6;
+  return { ok: kmh > 15 && kmh < 95 && up() > .8, info: `${kmh.toFixed(1)} km/h après 4 s` };
+});
+
+test('Traversée du gué à mi-gaz', () => {
+  const f = W.ford; if (!f) return { ok: true, info: 'pas de gué sur cette île' };
+  const ax = -f.tz, az = f.tx, u0 = -(f.w + 6);
+  place(f.x + ax * u0, f.z + az * u0, ax, az); run(1);
+  let maxDepth = 0;
+  const t = run(25, hold(ax, az, .5), () => {
+    const d = wl(car.p.x, car.p.z) - sample(car.p.x, car.p.z); maxDepth = Math.max(maxDepth, d);
+    const u = (car.p.x - f.x) * ax + (car.p.z - f.z) * az; return u > f.w + 3;
+  });
+  return { ok: t < 25 && maxDepth > .2 && maxDepth < 1.05 && up() > .8, info: `traversé en ${t.toFixed(1)} s, eau max ${maxDepth.toFixed(2)} m` };
+});
+
+test('Traversée du pont sans tomber', () => {
+  const b = W.bridge; if (!b) return { ok: true, info: 'pas de pont sur cette île' };
+  const u0 = -b.LA + .5;
+  place(b.cx + b.ax * u0, b.cz + b.az * u0, b.ax, b.az); run(.5);
+  let fell = false;
+  const lateral = () => { const v = (car.p.x - b.cx) * b.tx + (car.p.z - b.cz) * b.tz; return [-b.tx * v * .35, -b.tz * v * .35]; };
+  const t = run(20, hold(b.ax, b.az, .5, lateral), () => {
+    const u = (car.p.x - b.cx) * b.ax + (car.p.z - b.cz) * b.az;
+    if (u > -b.LA && u < b.LB && car.p.y < b.y(u) - .2) fell = true;
+    return u > b.LB + 1;
+  });
+  return { ok: t < 20 && !fell && up() > .85, info: `traversé en ${t.toFixed(1)} s, chute ${fell}` };
+});
+
+test('Vers le large : l\'eau dépasse 1,05 m (le moteur doit se noyer)', () => {
+  const s = W.spawn, dx = -Math.sin(s.yaw), dz = -Math.cos(s.yaw);
+  place(s.x, s.z, dx, dz); run(.5);
+  let maxDepth = 0;
+  const t = run(20, hold(dx, dz, 1), () => { maxDepth = Math.max(maxDepth, wl(car.p.x, car.p.z) - sample(car.p.x, car.p.z)); return maxDepth > 1.05 && phys.sub > .2; });
+  return { ok: t < 20, info: `eau ${maxDepth.toFixed(2)} m, immersion ${phys.sub.toFixed(2)} après ${t.toFixed(1)} s` };
+});
+
+test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {
+  const s = W.spawn; resetCar(s.x, s.z, s.yaw); run(.5);
+  const t1 = performance.now(); run(1, hold(Math.sin(s.yaw), Math.cos(s.yaw), 1)); const ms = performance.now() - t1;
+  return { ok: ms < 40, info: `${ms.toFixed(1)} ms pour 240 pas` };
+});
+
+let fails = 0;
+console.log(`Île ${SEED} générée en ${genMs.toFixed(0)} ms\n`);
+for (const r of results) { if (!r.ok) fails++; console.log(`${r.ok ? 'OK  ' : 'ÉCHEC'}  ${r.name}\n       ${r.info}`); }
+console.log(`\n${results.length - fails}/${results.length} scénarios verts`);
+process.exit(fails ? 1 : 0);

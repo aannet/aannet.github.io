@@ -1,0 +1,137 @@
+// Point d'entrée : assemble monde, véhicule, effets, interface et boucle de jeu.
+import { T, renderer, scene, camera, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
+import { water, buildView } from './render/world-view.js';
+import { W, generate, sample, wl, SURF } from './world/terrain.js';
+import { car, wheels, ctrl, phys, step, control, resetCar, setImpact, PH, REST } from './vehicle/physics.js';
+import { carG, wheelViz } from './vehicle/model.js';
+import { addMark, clearMarks, emit, updParticles } from './fx/particles.js';
+import { waterFX, clearWaterFX } from './fx/water.js';
+import { resetBirds, updBirds, birds, flocks } from './fx/birds.js';
+import { initAudio, toggleSound, burst, updAudio, impact, suspend } from './fx/audio.js';
+import { inp, initInput, keyInput, rotateView } from './ui/input.js';
+import { toast, tickToast, updateHud, perf, perfSample, perfTick, togglePerf } from './ui/hud.js';
+import { VERSION, MILESTONE } from './version.js';
+import { clamp, lerp, PI } from './util.js';
+
+const $ = id => document.getElementById(id);
+setImpact(impact);
+for (const wh of wheels) Object.assign(wh, { vis: REST, last: new T.Vector3(), hasLast: false, em: 0 });
+
+// --- état de jeu
+const G = { running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0 };
+function respawn(x, z, yaw) { resetCar(x, z, yaw); G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
+function newIsle(sd) {
+  generate(sd); buildView();
+  respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn };
+  resetBirds(); clearWaterFX(); clearMarks(); tgt.copy(car.p);
+  try { history.replaceState(null, '', '#ile-' + sd); } catch (e) {}
+  $('isleName').textContent = 'Île n° ' + sd;
+}
+
+// --- interface
+$('ver').textContent = 'v' + VERSION; $('verMs').textContent = MILESTONE; $('verChip').textContent = 'v' + VERSION;
+initInput({ onFirstTouch: () => { $('hint').style.opacity = 0; } });
+$('bRotL').onclick = () => rotateView(-1); $('bRotR').onclick = () => rotateView(1);
+$('bFix').onclick = () => {
+  $('bFix').classList.remove('pulse'); const h = sample(car.p.x, car.p.z);
+  const f = new T.Vector3(0, 0, 1).applyQuaternion(car.q);
+  if (wl(car.p.x, car.p.z) - h > .6) respawn(G.safe.x, G.safe.z, G.safe.yaw); else respawn(car.p.x, car.p.z, Math.atan2(f.x, f.z));
+};
+$('bSnd').onclick = () => { $('bSnd').classList.toggle('off', !toggleSound()); };
+$('bNew').onclick = () => newIsle(Math.floor(Math.random() * 90000) + 10000);
+$('isleTap').onclick = togglePerf;
+
+// --- résolution dynamique : baisse si les images ralentissent, remonte quand c'est fluide
+let dprT = 0;
+function adaptDpr(dt) {
+  dprT += dt; if (dprT < 2) return;
+  const d = getDpr();
+  if (perf.frameEma > 19 && d > 1.25) { setDpr(Math.max(1.25, d - .25)); dprT = 0; }
+  else if (perf.frameEma < 13 && d < maxDpr && dprT > 6) { setDpr(Math.min(maxDpr, d + .25)); dprT = 0; }
+}
+
+// --- boucle
+let acc = 0, last = performance.now();
+const _lead = new T.Vector3(), _u = new T.Vector3(), _f = new T.Vector3(), _r = new T.Vector3();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const rawMs = now - last, dt = Math.min(.05, rawMs / 1000); last = now; uTime.value += dt;
+  let physMs = 0;
+  if (G.running) {
+    keyInput();
+    const spd = control(dt, inp, view.az, G.stalled);
+    const p0 = performance.now();
+    acc += dt; let n = 0; while (acc >= PH && n < 14) { step(PH); acc -= PH; n++; } if (n >= 14) acc = 0;
+    physMs = performance.now() - p0;
+    // états de jeu : noyade, flanc, dernier point sûr
+    const gh = sample(car.p.x, car.p.z), wlc = wl(car.p.x, car.p.z), depth = wlc - gh;
+    if (!G.stalled) {
+      if (depth > 1.05 && car.p.y < wlc + .55) { G.drownT += dt; if (G.drownT > .4) { G.stalled = 2.6; toast('Moteur noyé — retour au rivage', 2400); impact(4); } } else G.drownT = 0;
+      if (depth > .55 && depth <= 1.05 && Math.random() < dt * .8) toast('Gué profond', 900);
+    } else { G.stalled -= dt; if (G.stalled <= 0) respawn(G.safe.x, G.safe.z, G.safe.yaw); }
+    if (phys.sub > .04 && G.prevSub <= .04 && car.v.length() > 2.5) {
+      for (let i = 0; i < 46; i++) { const a = Math.random() * 2 * PI, s = 1 + Math.random() * 3; emit(car.p.x + Math.cos(a) * 1.4, wlc + .1, car.p.z + Math.sin(a) * 2, Math.cos(a) * s + car.v.x * .3, 3 + Math.random() * 3.5, Math.sin(a) * s + car.v.z * .3, .9, .35, .7, .93, .97, 1, .9, 9.8, .6); }
+      burst(900, .5, .5); impact(3);
+    }
+    G.prevSub = phys.sub;
+    _u.set(0, 1, 0).applyQuaternion(car.q); _f.set(0, 0, 1).applyQuaternion(car.q); _r.set(1, 0, 0).applyQuaternion(car.q);
+    if (_u.y < .25 && car.v.length() < 1.2) { G.flipT += dt; if (G.flipT > 2.2 && !$('bFix').classList.contains('pulse')) { $('bFix').classList.add('pulse'); toast('Sur le flanc — touche redresser', 2200); } } else G.flipT = 0;
+    G.safeT += dt; if (G.safeT > .5) { G.safeT = 0; if (gh - wlc > .35 && _u.y > .85 && wheels.every(w => w.contact)) G.safe = { x: car.p.x, z: car.p.z, yaw: Math.atan2(_f.x, _f.z) }; }
+    // roues visibles, traces, particules
+    let rough = 0, inWater = false;
+    wheels.forEach((wh, i) => {
+      const V = wheelViz[i], L = wh.contact ? REST - wh.x : REST; wh.vis = lerp(wh.vis, L, wh.contact ? 1 : Math.min(1, dt * 10));
+      V.piv.position.set(wh.hp.x, wh.hp.y - wh.vis, wh.hp.z); V.piv.rotation.y = wh.front ? ctrl.steer : 0;
+      V.spin.rotation.x += wh.omega * dt;
+      if (!wh.contact) { wh.hasLast = false; return; }
+      rough += Math.abs(wh.x - REST * .4);
+      const wwl = wl(wh.cp.x, wh.cp.z), wet = wh.cp.y < wwl; if (wet) inWater = true;
+      const soft = !wet && wh.surf >= 1 && wh.surf <= 4;
+      if (soft) { if (!wh.hasLast) { wh.last.copy(wh.cp); wh.hasLast = true; } else if (wh.last.distanceTo(wh.cp) > .42) { addMark(wh.cp, wh.n, wh.wf, wh.surf >= 3 ? 1 : 0); wh.last.copy(wh.cp); } } else wh.hasLast = false;
+      const a = Math.abs(wh.vf), sp = wh.slip, r = Math.random;
+      if (wet && a > 1) { wh.em += a * dt * 5; while (wh.em >= 1) { wh.em--; emit(wh.cp.x, wwl + .05, wh.cp.z, -wh.wf.x * a * .25 + (r() - .5) * 1.5, 1.8 + r() * 2.6, -wh.wf.z * a * .25 + (r() - .5) * 1.5, .75, .22, .5, .92, .97, 1, .85, 9.8, .4); } }
+      else if (!wet) {
+        if ((wh.surf === 5 && sp < .2) || wh.surf === 7) { wh.em = 0; return; }
+        const col = wh.surf <= 2 ? [.88, .79, .6] : (wh.surf === 5 || wh.surf === 6) ? [.62, .6, .57] : [.56, .48, .34];
+        wh.em += ((a > 1.5 ? a * .5 : 0) + sp * ctrl.throttle * 30) * dt * (wh.surf === 3 ? .45 : 1);
+        while (wh.em >= 1) { wh.em--; const back = -(ctrl.gear > 0 ? 1 : -1) * (1 + sp * 2); emit(wh.cp.x + (r() - .5) * .3, wh.cp.y + .15, wh.cp.z + (r() - .5) * .3, wh.wf.x * back * (1 + r()) + (r() - .5) * .8, .5 + r() * 1.2, wh.wf.z * back * (1 + r()) + (r() - .5) * .8, 1.1 + r() * .8, .5, 1.8 + sp, col[0], col[1], col[2], .38, -.25, 1.6); }
+      }
+    });
+    waterFX(dt, wlc, depth, G.stalled);
+    if (wheels.some(w => w.contact && w.surf === 7)) { G.plankD += Math.abs(spd) * dt; if (G.plankD > .95) { G.plankD = 0; burst(260, .07, .16); } }
+    updBirds(dt);
+    updParticles(dt);
+    updAudio(spd, dt, rough, inWater, ctrl.throttle, wheels.reduce((s, w) => s + w.slip, 0) / 4, G.stalled);
+    carG.position.copy(car.p); carG.quaternion.copy(car.q);
+    G.hudT -= dt;
+    if (G.hudT <= 0) {
+      G.hudT = .1; const cw = wheels.find(w => w.contact);
+      updateHud({ kmh: Math.round(Math.abs(spd) * 3.6), gear: ctrl.gear > 0 ? 'D' : 'R', pitch: Math.asin(clamp(_f.y, -1, 1)) * 180 / PI, roll: Math.asin(clamp(-_r.y, -1, 1)) * 180 / PI,
+        surface: inWater ? (depth > .55 ? 'Gué profond' : 'Gué') : cw ? SURF[cw.surf] : 'En l\'air' });
+    }
+    tickToast(dt);
+  }
+  // caméra isométrique qui suit avec un peu d'avance
+  view.az += (view.azT - view.az) * Math.min(1, dt * 7);
+  _lead.set(car.v.x, 0, car.v.z).multiplyScalar(.55).add(car.p);
+  tgt.lerp(_lead, 1 - Math.exp(-dt * 4));
+  camera.position.set(tgt.x + Math.sin(view.az) * Math.cos(EL) * 150, tgt.y + Math.sin(EL) * 150, tgt.z + Math.cos(view.az) * Math.cos(EL) * 150);
+  camera.lookAt(tgt); camera.updateMatrixWorld(); cutU.value.set(car.p.x, car.p.y + .3, car.p.z).applyMatrix4(camera.matrixWorldInverse);
+  sun.position.copy(tgt).addScaledVector(SUN, 90); sun.target.position.copy(tgt);
+  water.position.set(Math.round(tgt.x / 2) * 2, 0, Math.round(tgt.z / 2) * 2);
+  renderer.render(scene, camera);
+  perfSample(rawMs, physMs); perfTick(dt); if (G.running) adaptDpr(dt);
+}
+
+// --- démarrage
+const m = location.hash.match(/^#ile-(\d{1,7})$/);
+newIsle(m ? +m[1] : Math.floor(Math.random() * 90000) + 10000);
+requestAnimationFrame(frame);
+const go = $('go'); go.disabled = false; go.textContent = 'Démarrer';
+go.onclick = () => { initAudio(); $('intro').remove(); G.running = true; $('hint').style.opacity = 1; setTimeout(() => $('hint').style.opacity = 0, 6000); };
+document.addEventListener('visibilitychange', () => { suspend(document.hidden); last = performance.now(); });
+window.__ready = true;
+// Accès de débogage (console / tests navigateur).
+window.__dbg = { G, W, car, wheels, inp, ctrl, sample, wl, tgt, birds, flocks, perf, VERSION,
+  setZoom: z => { view.zoom = z; frustum(); }, setRun: v => { G.running = v; }, togglePerf,
+  get bridge() { return W.bridge; }, get ford() { return W.ford; }, get river() { return W.river; }, get spawn() { return W.spawn; } };
