@@ -42,42 +42,56 @@ const GEO = {
 let parts = [];
 
 // --- boue : maillage fin (50 cm) qui suit la profondeur creusée par les roues
-const mudMat = cutaway(new T.MeshPhongMaterial({ vertexColors: true, transparent: true, shininess: 28, specular: 0x2c241a, flatShading: true }));
-const mud = { mesh: null, st: 2, nv: 0, base: null };
-const C_DRY = [.34, .26, .17], C_WET = [.21, .15, .095], C_DEEP = [.13, .1, .07];
-function mudVertex(i, j, pos, col) {
+const mudMat = cutaway(new T.MeshPhongMaterial({ vertexColors: true, transparent: true, shininess: 46, specular: 0x5a4c38, flatShading: true }));
+// Relief fin dans le shader : grain et mottes (normale perturbée par un bruit), taches de couleur, flaques brillantes.
+{
+  const cut = mudMat.onBeforeCompile;
+  mudMat.onBeforeCompile = s => {
+    cut(s);
+    s.vertexShader = 'attribute float aWet;varying float vWet;varying vec3 vMW;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWet=aWet;vMW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = NOISE + 'varying float vWet;varying vec3 vMW;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{vec2 q=vMW.xz;float big=vn(q*.22),c=vn(q*1.7)*.6+vn(q*5.3)*.4;diffuseColor.rgb*=mix(.62,1.12,big)*(.72+.5*c);float pud=smoothstep(.45,.85,vWet);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.075,.06),vWet*.6);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.36,.38),pud*.55*(.6+.4*vn(q*2.)));}')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{vec2 q=vMW.xz*2.4;float e=.08;float gx=vn(q+vec2(e,0.))-vn(q-vec2(e,0.))+.5*(vn(q*2.7+vec2(e,0.))-vn(q*2.7-vec2(e,0.)));float gz=vn(q+vec2(0.,e))-vn(q-vec2(0.,e))+.5*(vn(q*2.7+vec2(0.,e))-vn(q*2.7-vec2(0.,e)));float k=(1.-vWet*.95)*4.2;vec3 nV=normalize((viewMatrix*vec4(normalize(vec3(-gx*k,1.,-gz*k)),0.)).xyz);vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);normal=normalize(normal+nV-upV);}')
+      .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength*=.18+1.9*vWet;');
+  };
+}
+const mud = { mesh: null, st: 1, nv: 0, base: null };
+const C_DRY = [.36, .27, .17], C_WET = [.19, .135, .085], C_DEEP = [.11, .085, .06];
+function mudVertex(i, j, pos, col, wetA) {
   const M = MUD, st = mud.st, nv = mud.nv, ci = Math.min(M.n - 1, i * st), cj = Math.min(M.n - 1, j * st), c = cj * M.n + ci, v = j * nv + i;
   const d = M.depth[c], s = M.soft[c];
   pos[v * 3 + 1] = mud.base[v] - d;
   const wet = Math.min(1, Math.max(0, (d - M.base[c]) / .12 + s * .25)), deep = Math.min(1, Math.max(0, (d - .22) / .12));
   for (let q = 0; q < 3; q++) col[v * 4 + q] = (C_DRY[q] + (C_WET[q] - C_DRY[q]) * wet) * (1 - deep) + C_DEEP[q] * deep;
   col[v * 4 + 3] = Math.min(1, Math.max(0, (s - .03) / .25));
+  // humidité : fond des ornières et cuvettes (flaques), plus luisant
+  wetA[v] = Math.min(1, Math.max(0, (d - .06) / .12)) * s;
 }
 function buildMud() {
   if (!MUD.on) return;
   const M = MUD, st = mud.st, nv = mud.nv = Math.floor((M.n - 1) / st) + 1;
-  const pos = new Float32Array(nv * nv * 3), col = new Float32Array(nv * nv * 4), idx = [];
+  const pos = new Float32Array(nv * nv * 3), col = new Float32Array(nv * nv * 4), wet = new Float32Array(nv * nv), idx = [];
   mud.base = new Float32Array(nv * nv);
   for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) {
     const v = j * nv + i, x = M.x0 + i * st * M.cs, z = M.z0 + j * st * M.cs, c = Math.min(M.n - 1, j * st) * M.n + Math.min(M.n - 1, i * st);
     pos[v * 3] = x; pos[v * 3 + 2] = z; mud.base[v] = sample(x, z) + M.depth[c] + .015;
-    mudVertex(i, j, pos, col);
+    mudVertex(i, j, pos, col, wet);
     if (i < nv - 1 && j < nv - 1) { const a = v, b = v + 1, d = v + nv, e = v + nv + 1; if (M.soft[c] > 0 || M.soft[Math.min(M.n * M.n - 1, c + st * M.n + st)] > 0) idx.push(a, d, b, b, d, e); }
   }
   const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 4)); g.setIndex(idx);
-  g.attributes.position.setUsage(T.DynamicDrawUsage); g.attributes.color.setUsage(T.DynamicDrawUsage);
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 4)); g.setAttribute('aWet', new T.BufferAttribute(wet, 1)); g.setIndex(idx);
+  for (const a of ['position', 'color', 'aWet']) g.attributes[a].setUsage(T.DynamicDrawUsage);
   const m = add(new T.Mesh(g, mudMat)); m.receiveShadow = true; m.renderOrder = 1; mud.mesh = m;
 }
 // Met à jour les sommets touchés depuis la dernière image (rectangle sale tenu par la physique).
 export function updateMud() {
   const M = MUD, dr = M.dirty; if (!M.on || !mud.mesh || dr.i1 < dr.i0) return;
-  const st = mud.st, nv = mud.nv, g = mud.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array;
+  const st = mud.st, nv = mud.nv, g = mud.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, wet = g.attributes.aWet.array;
   const i0 = Math.max(0, Math.floor(dr.i0 / st)), i1 = Math.min(nv - 1, Math.ceil(dr.i1 / st)), j0 = Math.max(0, Math.floor(dr.j0 / st)), j1 = Math.min(nv - 1, Math.ceil(dr.j1 / st));
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) mudVertex(i, j, pos, col);
-  const P = g.attributes.position, Cc = g.attributes.color;
-  if (P.addUpdateRange) { P.clearUpdateRanges(); Cc.clearUpdateRanges(); P.addUpdateRange(j0 * nv * 3, (j1 - j0 + 1) * nv * 3); Cc.addUpdateRange(j0 * nv * 4, (j1 - j0 + 1) * nv * 4); }
-  P.needsUpdate = true; Cc.needsUpdate = true;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) mudVertex(i, j, pos, col, wet);
+  const P = g.attributes.position, Cc = g.attributes.color, Wt = g.attributes.aWet, rows = j1 - j0 + 1;
+  if (P.addUpdateRange) { for (const [A, w] of [[P, 3], [Cc, 4], [Wt, 1]]) { A.clearUpdateRanges(); A.addUpdateRange(j0 * nv * w, rows * nv * w); } }
+  P.needsUpdate = true; Cc.needsUpdate = true; Wt.needsUpdate = true;
   dr.i0 = M.n; dr.i1 = -1; dr.j0 = M.n; dr.j1 = -1;
 }
 const add = (m, own = true) => { scene.add(m); parts.push({ m, own }); return m; };

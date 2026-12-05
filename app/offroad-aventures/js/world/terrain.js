@@ -135,6 +135,8 @@ function createMud(sd) {
   const M = MUD, size = R * 2.8, n = Math.ceil(size / M.cs) + 1;
   Object.assign(M, { cx: best.cx, cz: best.cz, R, side: best.sg, n, x0: best.cx - size / 2, z0: best.cz - size / 2, soft: new Float32Array(n * n), depth: new Float32Array(n * n), base: new Float32Array(n * n) });
   const fp = best.p, fc = { cx: fp.x, cz: fp.z, ax: -fp.tz, az: fp.tx, tx: fp.tx, tz: fp.tz };
+  // vieilles traces qui traversent la zone (deux passages au hasard, légèrement courbes)
+  const tracks = [0, 1].map(() => { const a = rm() * PI, o = (rm() - .5) * R; return { ca: Math.cos(a), sa: Math.sin(a), o, bend: (rm() - .5) * .04 }; });
   const maskAt = (x, z) => {
     const d = Math.hypot(x - M.cx, z - M.cz) / R + .28 * m1(x / 9, z / 9);
     let m = smooth(1.05, .55, d); if (m <= 0) return 0;
@@ -145,9 +147,15 @@ function createMud(sd) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = M.x0 + i * M.cs, z = M.z0 + j * M.cs, k = j * n + i, mk = maskAt(x, z); if (mk <= 0) continue;
     const s = mk * (.78 + .22 * (m2(x / 6, z / 6) * .5 + .5)); M.soft[k] = s;
+    // relief de base : ondulations, mottes, cuvettes (flaques) et bosses
     let d = s * (.02 + .05 * (m1(x / 3 + 9, z / 3) * .5 + .5));
-    const dx = x - fc.cx, dz = z - fc.cz, v = Math.abs(dx * fc.tx + dz * fc.tz);   // ornières de la piste vers le gué
-    if (v < 1.5) d += s * .1 * Math.exp(-(((v - .78) / .22) ** 2));
+    d += s * .04 * m2(x / 1.1 + 3, z / 1.1);
+    d += s * .09 * smooth(.3, .75, m1(x / 7 + 20, z / 7));
+    d -= s * .06 * smooth(.35, .8, m2(x / 5 - 7, z / 5));
+    const rut = (v, depth) => { const a = Math.abs(v); if (a > 1.5) return 0; return depth * Math.exp(-(((a - .78) / .2) ** 2)) - depth * .35 * Math.exp(-(((a - 1.18) / .14) ** 2)) - depth * .35 * Math.exp(-(((a - .38) / .12) ** 2)); };
+    const dx = x - fc.cx, dz = z - fc.cz;
+    d += s * rut(dx * fc.tx + dz * fc.tz, .12);                                    // ornières de la piste vers le gué
+    for (const t of tracks) { const lx = x - M.cx, lz = z - M.cz, along = lx * t.ca + lz * t.sa, across = -lx * t.sa + lz * t.ca - t.o - along * along * t.bend; d += s * rut(across, .08); }
     M.depth[k] = d; M.base[k] = d;
   }
   // abaisse le terrain sous la boue pour qu'il ne la traverse jamais
