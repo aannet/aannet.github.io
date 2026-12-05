@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.6.0 (M1b, en test) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.6.2 (M1b, en test) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -30,13 +30,14 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.6.0 (M1b, en test)
 
 **M1a · v0.5.1** : vue 3D large ajoutée (PRÈS / LOIN / ISO). Validé.
 
-**M1b · la boue — v0.6.0** (en test, réglage 1/3)
-- Zone de boue déformable près du gué (grille 25 cm, ~900 m²), ornières sur la piste, placée sur toutes les îles (repli le long de la rivière).
+**M1b · la boue — v0.6.2** (en test, réglage 2/3)
+- Zone de boue déformable près du gué (grille 25 cm, ~900 m²), ornières sur la piste, placée sur toutes les îles (repli le long de la rivière). v0.6.1 : relief visuel (mottes, flaques, micro-relief).
 - Roues à vitesse simulée, courbe d'adhérence par sol, patinage qui creuse, résistance qui croît avec l'enfoncement.
 - Gamme courte L, blocage des différentiels (différentiels ouverts à glissement limité sinon), vitesse plafonnée à 40 km/h.
 - Mottes de boue, caisse qui se salit (l'eau lave), son au régime réel, conseil à l'écran quand on s'enterre.
 - Ponts : refus des sorties qui donnent sur un mur.
-- Tests : 13 scénarios ; île de référence 13/13 ; 7 îles sur 10 entièrement vertes, les 3 autres ont une boue plus facile ou plus raide que la moyenne.
+- v0.6.2, retour « trop facile » : la gamme haute ne passe plus (le moteur s'écroule à bas régime dans la boue), le patinage violent creuse au carré, le fond d'ornière est plus gras, l'écart adhérence/glisse est plus marqué. Mesure sur 10 îles, départ sur la sortie la plus molle, 30 s : gamme haute 0 à 1 île sur 10 ; gamme courte + blocage à 40-50 % de pédale 9 à 10 sur 10 ; gamme courte à fond 1 sur 10 ; enterré puis dosé en L + blocage 9 sur 10. Le blocage élargit la fenêtre de gaz (L à 50 % : 5/10 sans, 10/10 avec).
+- Tests : 14 scénarios, 15 îles entièrement vertes.
 
 ## Vitesse de développement recalée
 
@@ -77,7 +78,7 @@ Objectif joueur : « je me suis planté parce que j'ai trop accéléré, je m'en
 - Roue : vitesse de rotation simulée, taux de glissement, courbe d'adhérence par sol, enfoncement qui croît avec le patinage, résistance au roulement qui croît avec la profondeur.
 - Transmission : moteur à courbe de couple, gamme courte (L), blocage central puis blocage des ponts. Vitesse plafonnée vers 40 km/h.
 - Ornières persistantes (texture mise à jour par rectangles), caisse qui se salit, son indexé sur le vrai régime.
-- Tests ajoutés : « plein gaz dans la boue → bloqué en moins de 5 s », « gamme courte à 30 % de gaz → traverse en moins de 40 s ».
+- Tests ajoutés : « plein gaz en gamme haute → creuse, n'avance plus qu'au pas », « gamme courte + blocage à 45 % → 15 m en moins de 40 s », « gamme haute à mi-pédale reste en rade quand la gamme courte passe », « enterré puis sorti en L + blocage ».
 - Fini quand : la tension patiner/doser se ressent sans explication ; la gamme courte sert vraiment ; plus de 55 fps dans la boue.
 - Réglage du ressenti limité à 3 sessions.
 

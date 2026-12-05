@@ -1,7 +1,7 @@
 // Physique du Defender : corps rigide 6 DDL, 4 suspensions raycast, adhérence par sol.
 // Dépend seulement des classes mathématiques de three (pas du rendu) : testable sous Node.
 import { Vector3 as V3, Quaternion } from 'three';
-import { PI, clamp, lerp, wrap } from '../util.js';
+import { PI, clamp, lerp, wrap, smooth } from '../util.js';
 import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig } from '../world/terrain.js';
 
 export const PH = 1 / 240;                         // pas fixe de la physique
@@ -16,6 +16,10 @@ export const phys = { sub: 0, wmean: 0 };          // fraction immergée de la c
 export const drive = { low: false, lock: false };
 // f0 = poussée max (N), vmax = vitesse de roue max (m/s), iw = inertie roue + transmission ramenée (kg·m²)
 const GEARS = { H: { f0: 13500, vmax: 11, iw: 4 }, L: { f0: 21000, vmax: 4.2, iw: 9 }, R: { f0: 9000, vmax: 4, iw: 6 }, RL: { f0: 16000, vmax: 2.6, iw: 9 } };
+// Réglages de la boue et des différentiels (exposés pour les tests de réglage)
+export const TUNE = { pre: .55, bias: 3, bull: .4, dig: .035, settle: .16, slick: .35, lug: .35, dpow: 2 };
+let PRE = TUNE.pre, BIAS = TUNE.bias;
+export function applyTune() { PRE = TUNE.pre; BIAS = TUNE.bias; }
 export const gearDef = () => ctrl.gear > 0 ? (drive.low ? GEARS.L : GEARS.H) : (drive.low ? GEARS.RL : GEARS.R);
 // Courbe d'adhérence : montée jusqu'au pic (glissement kp), puis décroissance vers muk quand ça patine.
 function mu(kap, mup, muk, kp) {
@@ -68,7 +72,12 @@ export function step(dt) {
   let wm = 0; for (const wh of wheels) wm += wh.omega; wm /= 4; phys.wmean = wm;
   // poussée totale selon la vitesse moyenne des roues (différentiels ouverts : une roue qui patine fait chuter le couple de toutes)
   const rv = Math.max(0, ctrl.gear * wm * RAD / g.vmax), fTot = ctrl.throttle * g.f0 * clamp(1 - rv * rv, 0, 1);   // couple plein à bas régime, chute près de vmax
-  const Tw = ctrl.gear * fTot * RAD / 4, Tb = ctrl.brake * 2800 + (ctrl.hold ? 2500 : 0);
+  // gamme haute dans la boue : à bas régime le moteur s'écroule sous la charge (il faut des tours, donc du patinage).
+  //   La gamme courte reste dans sa plage de couple ; sur sol ferme l'embrayage compense, pas de pénalité.
+  let mudN = 0; for (const wh of wheels) if (wh.contact && wh.surf === 8) mudN++;
+  const lugF = drive.low ? 1 : 1 - (1 - TUNE.lug) * (mudN / 4) * (1 - smooth(0, .25, rv));
+  const fEng = fTot * lugF;
+  const Tw = ctrl.gear * fEng * RAD / 4, Tb = ctrl.brake * 2800 + (ctrl.hold ? 2500 : 0);
   const SUBW = 8, h = dt / SUBW;
   // 1) géométrie de contact de chaque roue
   for (const wh of wheels) {
@@ -81,16 +90,18 @@ export function step(dt) {
     wh.vf = _vp.dot(wh.wfp); wh.vs = _vp.dot(wh.sd); wh.N = wh.load;
     wh.inW = wh.cp.y < wl(wh.cp.x, wh.cp.z) - .05; const sf = wh.inW ? 0 : wh.surf;
     wh.mup = wh.inW ? .5 : MU[sf]; wh.muk = wh.inW ? .36 : MUK[sf]; wh.kp = wh.inW ? .2 : KP[sf]; wh.fxs = 0;
+    // boue : plus la roue est enfoncée, plus le fond est gras (chaque roue a son adhérence propre)
+    if (sf === 8) { const sk = Math.min(1, mudSink(wh.cp.x, wh.cp.z) / .3); wh.mup *= 1 - TUNE.slick * sk; wh.muk *= 1 - TUNE.slick * sk; }
   }
   // 2) dynamique des roues en sous-pas. Différentiels ouverts à glissement limité : le couple transmis
-  //    suit la roue qui accroche le moins (55 % garantis, comme un antipatinage) ; « Bloc. » rend tout rigide.
+  //    suit la roue qui accroche le moins (55 % garantis) ; « Bloc. » rend tout rigide.
   for (let k = 0; k < SUBW; k++) {
     for (const wh of wheels) wh.fxk = wh.N ? wh.N * mu((wh.omega * RAD - wh.vf) / Math.max(Math.abs(wh.vf), 1.5), wh.mup, wh.muk, wh.kp) : 0;
     let tq = [Tw, Tw, Tw, Tw];
     if (!drive.lock && Tw !== 0) {
       const r = wheels.map(wh => Math.abs(wh.fxk) * RAD), aT = Math.abs(Tw);
-      const axF = Math.min(aT, .55 * aT + 3 * Math.min(r[0], r[1])), axR = Math.min(aT, .55 * aT + 3 * Math.min(r[2], r[3]));
-      const c = Math.min(aT, .55 * aT + 3 * Math.min(axF, axR)) * Math.sign(Tw);
+      const axF = Math.min(aT, PRE * aT + BIAS * Math.min(r[0], r[1])), axR = Math.min(aT, PRE * aT + BIAS * Math.min(r[2], r[3]));
+      const c = Math.min(aT, PRE * aT + BIAS * Math.min(axF, axR)) * Math.sign(Tw);
       tq = [Math.min(Math.abs(c), axF) * Math.sign(Tw), Math.min(Math.abs(c), axF) * Math.sign(Tw), Math.min(Math.abs(c), axR) * Math.sign(Tw), Math.min(Math.abs(c), axR) * Math.sign(Tw)];
     }
     wheels.forEach((wh, i) => {
@@ -110,7 +121,7 @@ export function step(dt) {
     const slipV = Math.abs(wh.omega * RAD - wh.vf); wh.slip = Math.min(2, slipV / 3);
     // roulement : base du sol + effet bulldozer quand la roue est enfoncée dans la boue
     const sink = sf === 8 ? mudSink(wh.cp.x, wh.cp.z) : 0;
-    fl -= clamp(wh.vf * 4, -1, 1) * N * ((wh.inW ? .13 : CRR[sf]) + .4 * sink / RAD);
+    fl -= clamp(wh.vf * 4, -1, 1) * N * ((wh.inW ? .13 : CRR[sf]) + TUNE.bull * sink / RAD);
     // latéral, limité par ce que le patinage laisse de grip
     let fs = -wh.vs * (9000 + 50000 / (1 + Math.abs(wh.vf) * 2));
     const latCap = Math.sqrt(Math.max(0, (wh.mup * N) ** 2 - wh.fx * wh.fx));
@@ -119,7 +130,7 @@ export function step(dt) {
     const wc = _c.copy(wh.o).addScaledVector(_u, -(REST + RAD - wh.x - RAD)).sub(p);
     applyAt(Fv, wc);
     // la boue se creuse sous la roue : tassement par le poids, approfondissement par le patinage
-    if (sf === 8) mudDig(wh.cp.x, wh.cp.z, wh.wfp.x, wh.wfp.z, .035 * Math.min(slipV, 5) * dt, .14 * N / 5400);
+    if (sf === 8) mudDig(wh.cp.x, wh.cp.z, wh.wfp.x, wh.wfp.z, TUNE.dig * Math.pow(Math.min(slipV, 8) / 5, TUNE.dpow) * 5 * dt, TUNE.settle * N / 5400);   // le patinage violent creuse bien plus vite
   }
   // caisse contre le sol
   for (const c of CORNERS) {

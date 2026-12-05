@@ -8,10 +8,10 @@ export const H = new Float32Array(NP * NP), TT = new Uint8Array(N * N * 2);
 export const WL = new Float32Array(NP * NP), FX = new Float32Array(NP * NP), FZ = new Float32Array(NP * NP);
 // 0 fond marin, 1 sable mouillé, 2 sable, 3 herbe, 4 terre, 5 roche, 6 gravier, 7 pont, 8 boue
 // MU = adhérence au pic, MUK = adhérence en patinage franc, KP = glissement du pic, CRR = résistance au roulement
-export const MU  = [0.5, 0.72, 0.6, 0.86, 0.8, 0.95, 0.72, 0.9, 0.46];
-export const MUK = [0.4, 0.58, 0.44, 0.66, 0.62, 0.78, 0.58, 0.74, 0.25];
+export const MU  = [0.5, 0.72, 0.6, 0.86, 0.8, 0.95, 0.72, 0.9, 0.54];
+export const MUK = [0.4, 0.58, 0.44, 0.66, 0.62, 0.78, 0.58, 0.74, 0.29];
 export const KP  = [0.2, 0.15, 0.22, 0.12, 0.14, 0.1, 0.15, 0.1, 0.3];
-export const CRR = [0.12, 0.05, 0.09, 0.035, 0.045, 0.02, 0.06, 0.02, 0.09];
+export const CRR = [0.12, 0.05, 0.09, 0.035, 0.045, 0.02, 0.06, 0.02, 0.1];
 export const SURF = ['Fond marin', 'Sable mouillé', 'Sable', 'Herbe', 'Terre', 'Roche', 'Gravier', 'Pont', 'Boue'];
 
 // Boue : grille fine (25 cm) posée sur le terrain. depth = enfoncement (m, positif vers le bas),
