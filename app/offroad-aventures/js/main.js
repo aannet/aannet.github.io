@@ -39,7 +39,8 @@ $('bFix').onclick = () => {
 };
 $('bSnd').onclick = () => { $('bSnd').classList.toggle('off', !toggleSound()); };
 $('bNew').onclick = () => newIsle(Math.floor(Math.random() * 90000) + 10000);
-$('isleTap').onclick = togglePerf;
+const perfBtn = () => { togglePerf(); $('bPerf').classList.toggle('on', perf.shown); $('bPerf').setAttribute('aria-pressed', perf.shown); };
+$('isleTap').onclick = perfBtn; $('bPerf').onclick = perfBtn;
 
 // --- résolution dynamique : baisse si les images ralentissent, remonte quand c'est fluide
 let dprT = 0;

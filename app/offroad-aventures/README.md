@@ -51,5 +51,5 @@ tests/physics.test.mjs  scénarios de physique
 
 ## Performance
 
-Touchez le nom de l'île en jeu pour afficher fps, temps d'image, temps de physique, appels de rendu, triangles et résolution.
+Le bouton jauge (ou le nom de l'île) affiche fps, temps d'image, temps de physique, appels de rendu, triangles et résolution.
 La résolution s'adapte seule entre ×1,25 et ×2 selon la fluidité.
