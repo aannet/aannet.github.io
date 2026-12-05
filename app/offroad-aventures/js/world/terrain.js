@@ -18,18 +18,21 @@ export const SURF = ['Fond marin', 'Sable mouillé', 'Sable', 'Herbe', 'Terre', 
 // soft = souplesse 0..1 (0 = pas de boue). Le terrain dessous est abaissé de HL pour rester caché.
 export const HL = new Float32Array(NP * NP);
 // Pont suspendu : tablier en chaîne de nœuds (flèche d et roulis r par nœud), mis à jour par la physique.
-export const BR = { on: false, n: 0, u0: 0, du: 1, d: new Float32Array(0), dv: new Float32Array(0), r: new Float32Array(0), rv: new Float32Array(0), fz: new Float32Array(0), tq: new Float32Array(0) };
+export const BR = { on: false, broken: false, breakU: 0, n: 0, u0: 0, du: 1, d: new Float32Array(0), dv: new Float32Array(0), r: new Float32Array(0), rv: new Float32Array(0), fz: new Float32Array(0), tq: new Float32Array(0) };
 export function brAt(u) {   // flèche, pente de flèche, roulis à l'abscisse u du tablier
   if (!BR.on) { _br.d = 0; _br.s = 0; _br.r = 0; return _br; }
   const f = Math.min(BR.n - 1.001, Math.max(0, (u - BR.u0) / BR.du)), i = f | 0, a = f - i;
   _br.d = BR.d[i] + (BR.d[i + 1] - BR.d[i]) * a; _br.s = (BR.d[i + 1] - BR.d[i]) / BR.du; _br.r = BR.r[i] + (BR.r[i + 1] - BR.r[i]) * a; return _br;
 }
 const _br = { d: 0, s: 0, r: 0 };
+// Zones de boue : MUDS[0] === MUD (abords du gué), puis les fonds de vallée.
+export const MUDS = [];
+export function zoneAt(x, z, pad = 0) { for (const M of MUDS) { const mx = (x - M.x0) / M.cs, mz = (z - M.z0) / M.cs; if (mx >= pad && mz >= pad && mx < M.n - 1 - pad && mz < M.n - 1 - pad) return M; } return null; }
 export const MUD = { on: false, x0: 0, z0: 0, n: 0, cs: .25, cx: 0, cz: 0, R: 0, side: 1, soft: null, depth: null, base: null, dirty: null };
 
 // État du monde courant, partagé par la physique, le rendu et le jeu.
 export const W = {
-  seed: 0, river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
+  seed: 0, contract: null, river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
   spawn: { x: 0, z: 0, yaw: 0 }, obstacles: [], fordMarks: [],
   decor: { pine: [], oak: [], palm: [], rock: [], stump: [] }, geo: null, anchors: [],
 };
@@ -62,26 +65,26 @@ export function sample(x, z, yref = 1e9) {
   const h00 = H[k], h10 = H[k + 1], h01 = H[k + NP], h11 = H[k + NP + 1];
   if (fx + fz <= 1) { S.dx = (h10 - h00) / CS; S.dz = (h01 - h00) / CS; S.h = h00 + (h10 - h00) * fx + (h01 - h00) * fz; S.t = TT[(j * N + i) * 2]; }
   else { S.dx = (h11 - h01) / CS; S.dz = (h11 - h10) / CS; S.h = h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz); S.t = TT[(j * N + i) * 2 + 1]; }
-  if (MUD.on) {
-    const mx = (x - MUD.x0) / MUD.cs, mz = (z - MUD.z0) / MUD.cs, n = MUD.n;
-    if (mx >= 0 && mz >= 0 && mx < n - 1 && mz < n - 1) {
-      // hauteur d'origine : le terrain rendu est abaissé de HL sous la boue
-      const l00 = HL[k], l10 = HL[k + 1], l01 = HL[k + NP], l11 = HL[k + NP + 1];
-      if (fx + fz <= 1) { S.h += l00 + (l10 - l00) * fx + (l01 - l00) * fz; S.dx += (l10 - l00) / CS; S.dz += (l01 - l00) / CS; }
-      else { S.h += l11 + (l01 - l11) * (1 - fx) + (l10 - l11) * (1 - fz); S.dx += (l11 - l01) / CS; S.dz += (l11 - l10) / CS; }
-      const i = mx | 0, j = mz | 0, ax = mx - i, az = mz - j, q = j * n + i, D = MUD.depth;
+  // hauteur d'origine : le terrain rendu est abaissé de HL sous la boue
+  const l00 = HL[k], l10 = HL[k + 1], l01 = HL[k + NP], l11 = HL[k + NP + 1];
+  if (l00 || l10 || l01 || l11) {
+    if (fx + fz <= 1) { S.h += l00 + (l10 - l00) * fx + (l01 - l00) * fz; S.dx += (l10 - l00) / CS; S.dz += (l01 - l00) / CS; }
+    else { S.h += l11 + (l01 - l11) * (1 - fx) + (l10 - l11) * (1 - fz); S.dx += (l11 - l01) / CS; S.dz += (l11 - l10) / CS; }
+    const M = zoneAt(x, z);
+    if (M) {
+      const mx = (x - M.x0) / M.cs, mz = (z - M.z0) / M.cs, n = M.n, i = mx | 0, j = mz | 0, ax = mx - i, az = mz - j, q = j * n + i, D = M.depth;
       const d00 = D[q], d10 = D[q + 1], d01 = D[q + n], d11 = D[q + n + 1];
       const d0 = d00 + (d10 - d00) * ax, d1 = d01 + (d11 - d01) * ax;
       S.h -= d0 + (d1 - d0) * az;
-      S.dx -= ((d10 - d00) * (1 - az) + (d11 - d01) * az) / MUD.cs;
-      S.dz -= (d1 - d0) / MUD.cs;
-      if (MUD.soft[Math.round(mz) * n + Math.round(mx)] > .15) S.t = 8;
+      S.dx -= ((d10 - d00) * (1 - az) + (d11 - d01) * az) / M.cs;
+      S.dz -= (d1 - d0) / M.cs;
+      if (M.soft[Math.round(mz) * n + Math.round(mx)] > .15) S.t = 8;
     }
   }
   const b = W.bridge;
   if (b) {
     const dx = x - b.cx, dz = z - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz;
-    if (u > -b.LA && u < b.LB && Math.abs(v) < b.hw) {
+    if (u > -b.LA && u < b.LB && Math.abs(v) < b.hw && !(BR.broken && Math.abs(u - BR.breakU) < 6)) {
       const k = brAt(u), y = b.y(u) + k.d + k.r * v;
       if (y > S.h && yref > y - .4) { const d = (b.y(u + .05) - b.y(u - .05)) / .1 + k.s; S.h = y; S.dx = d * b.ax + k.r * b.tx; S.dz = d * b.az + k.r * b.tz; S.t = 7; }
     }
@@ -99,15 +102,14 @@ export function sample(x, z, yref = 1e9) {
 
 // Enfoncement local sous un point (pour la résistance au roulement), 0 hors boue.
 export function mudSink(x, z) {
-  if (!MUD.on) return 0;
-  const i = Math.round((x - MUD.x0) / MUD.cs), j = Math.round((z - MUD.z0) / MUD.cs);
-  if (i < 0 || j < 0 || i >= MUD.n || j >= MUD.n) return 0;
-  return Math.max(0, MUD.depth[j * MUD.n + i]);
+  const M = zoneAt(x, z); if (!M) return 0;
+  return Math.max(0, M.depth[Math.round((z - M.z0) / M.cs) * M.n + Math.round((x - M.x0) / M.cs)]);
 }
 // Une roue creuse : add = approfondissement (m) dû au patinage, settle = tassement visé (m) dû au poids.
 // (fx, fz) = sens de la roue. La boue chassée remonte en bourrelets sur les côtés.
 export function mudDig(x, z, fx, fz, add, settle) {
-  const M = MUD, n = M.n, ci = Math.round((x - M.x0) / M.cs), cj = Math.round((z - M.z0) / M.cs);
+  const M = zoneAt(x, z); if (!M) return;
+  const n = M.n, ci = Math.round((x - M.x0) / M.cs), cj = Math.round((z - M.z0) / M.cs);
   if (ci < 2 || cj < 2 || ci >= n - 2 || cj >= n - 2) return;
   const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const sx = -fz, sz = fx;
   for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
@@ -127,10 +129,10 @@ export function mudDig(x, z, fx, fz, add, settle) {
 
 // Pose la zone de boue près du gué (aléatoire séparé : ne change rien au reste de l'île).
 function createMud(sd) {
-  MUD.on = false; HL.fill(0);
+  MUD.on = false; HL.fill(0); MUDS.length = 0;
   const RP = W.river; if (!RP.length) return;
   const f = W.ford || RP[Math.floor(RP.length * .7)];
-  const rm = mulberry(sd * 31 + 7), m1 = perlin(rm), m2 = perlin(rm);
+  const rm = mulberry(sd * 31 + 7);
   const R = 20;
   const nearBridge = (x, z) => { const b = W.bridge; if (!b) return false; const dx = x - b.cx, dz = z - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz; return Math.abs(v) < 7 && u > -b.LA - 20 && u < b.LB + 20; };
   let best = null;
@@ -151,9 +153,14 @@ function createMud(sd) {
   // repli : ailleurs le long de la rivière, dans la vallée
   if (!best) for (let i = Math.floor(RP.length * .3); i < RP.length * .9; i += 4) if (RP[i].sf > .3) tryAt(RP[i], 5);
   if (!best) return;
-  const M = MUD, size = R * 2.8, n = Math.ceil(size / M.cs) + 1;
-  Object.assign(M, { cx: best.cx, cz: best.cz, R, side: best.sg, n, x0: best.cx - size / 2, z0: best.cz - size / 2, soft: new Float32Array(n * n), depth: new Float32Array(n * n), base: new Float32Array(n * n) });
-  const fp = best.p, fc = { cx: fp.x, cz: fp.z, ax: -fp.tz, az: fp.tx, tx: fp.tx, tz: fp.tz };
+  const fp = best.p;
+  fillMud(MUD, best.cx, best.cz, R, best.sg, rm, { cx: fp.x, cz: fp.z, tx: fp.tx, tz: fp.tz }, nearBridge);
+}
+
+// Remplit une zone : masque mou, relief de base, ornières (piste rut + 2 vieilles traces), terrain abaissé dessous.
+function fillMud(M, cx, cz, R, side, rm, fc, nearBridge) {
+  const m1 = perlin(rm), m2 = perlin(rm), size = R * 2.8, n = Math.ceil(size / .25) + 1;
+  Object.assign(M, { cs: .25, cx, cz, R, side, n, x0: cx - size / 2, z0: cz - size / 2, soft: new Float32Array(n * n), depth: new Float32Array(n * n), base: new Float32Array(n * n) });
   // vieilles traces qui traversent la zone (deux passages au hasard, légèrement courbes)
   const tracks = [0, 1].map(() => { const a = rm() * PI, o = (rm() - .5) * R; return { ca: Math.cos(a), sa: Math.sin(a), o, bend: (rm() - .5) * .04 }; });
   const maskAt = (x, z) => {
@@ -186,13 +193,37 @@ function createMud(sd) {
     if (mk > .01) { const L = .06 + .62 * Math.min(1, mk * 1.4); H[j * NP + i] -= L; HL[j * NP + i] = L; }
   }
   M.dirty = { i0: n, i1: -1, j0: n, j1: -1 };
-  M.on = true;
+  M.on = true; MUDS.push(M);
+}
+
+// Fonds de vallée : cuvettes de terre ferme loin de l'eau, du départ, du pont et du ravin (aléatoire séparé).
+function createValleyMud(sd) {
+  if (!MUDS.length) return;
+  const rv = mulberry(sd * 31 + 37);
+  const nearBridge = (x, z) => { const b = W.bridge; if (!b) return false; const dx = x - b.cx, dz = z - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz; return Math.abs(v) < 9 && u > -b.LA - 22 && u < b.LB + 22; };
+  for (const [slMax, ringMax] of [[.16, .42], [.24, .55]]) {
+    const cands = [];
+    for (let t = 0; t < 1400; t++) {
+      const x = (rv() - .5) * 250, z = (rv() - .5) * 250, h = sample(x, z), sl = Math.hypot(S.dx, S.dz);
+      if (h < 1.6 || h > 28 || sl > slMax || nearRiver(x, z, 12) || inGully(x, z, 10) || nearBridge(x, z) || Math.hypot(x - W.spawn.x, z - W.spawn.z) < 45) continue;
+      let ring = 0, ok = true;
+      for (let a = 0; a < 8 && ok; a++) for (const r of [8, 16]) { const px = x + Math.cos(a * .785) * r, pz = z + Math.sin(a * .785) * r, ph = sample(px, pz); if (ph - wl(px, pz) < .4 || Math.hypot(S.dx, S.dz) > ringMax) ok = false; ring += ph - h; }
+      if (ok) cands.push({ x, z, score: ring / 16 });       // > 0 : cuvette
+    }
+    cands.sort((a, b) => b.score - a.score);
+    for (const c of cands) {
+      if (MUDS.length >= 3) return;
+      if (c.score < -.3 || MUDS.some(M => Math.hypot(M.cx - c.x, M.cz - c.z) < M.R + 34)) continue;
+      const ang = rv() * PI, R = lerp(13, 16, rv());
+      fillMud({ on: false }, c.x, c.z, R, 1, rv, { cx: c.x, cz: c.z, tx: Math.cos(ang), tz: Math.sin(ang) }, nearBridge);
+    }
+  }
 }
 
 // Génère l'île complète pour une graine. L'ordre des tirages aléatoires est figé :
 // le changer modifierait toutes les îles déjà partagées (#ile-N).
 export function generate(sd) {
-  W.seed = sd; MUD.on = false; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);
+  W.seed = sd; MUD.on = false; MUDS.length = 0; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);
   const n1 = perlin(rnd), n2 = perlin(rnd), n3 = perlin(rnd);
   const fbm = (x, z) => n1(x, z) * .55 + n2(x * 2.03, z * 2.03) * .28 + n3(x * 4.1, z * 4.1) * .14 + n1(x * 8.3 + 5, z * 8.3) * .06;
   const hFn = (x, z, val = 1, mb = 0) => {
@@ -279,7 +310,7 @@ export function generate(sd) {
       const { p, ax, az, LA, LB, hA, hB } = bb, Lt = LA + LB, base = u => hA + (hB - hA) * (u + LA) / Lt, arch = Math.max(.35, p.sf + 1.45 - base(0));
       W.bridge = { cx: p.x, cz: p.z, ax, az, tx: p.tx, tz: p.tz, LA, LB, hw: 1.75, w: p.w, bed: p.bed, y: u => base(u) + arch * Math.sin(PI * clamp((u + LA) / Lt, 0, 1)) };
       const n = Math.max(6, Math.round(Lt / 1.1) + 1);
-      Object.assign(BR, { on: true, n, u0: -LA, du: Lt / (n - 1), d: new Float32Array(n), dv: new Float32Array(n), r: new Float32Array(n), rv: new Float32Array(n), fz: new Float32Array(n), tq: new Float32Array(n) });
+      Object.assign(BR, { on: true, broken: false, n, u0: -LA, du: Lt / (n - 1), d: new Float32Array(n), dv: new Float32Array(n), r: new Float32Array(n), rv: new Float32Array(n), fz: new Float32Array(n), tq: new Float32Array(n) });
       W.crossings.push(W.bridge);
     }
   }
@@ -366,9 +397,9 @@ export function generate(sd) {
     if (S.t === 2 && h > .45 && h < 1.4 && wl(x, z) < h - .3 && !nearRiver(x, z, 5) && !inGully(x, z, 2)) W.perches.push(new Vector3(x, h, z));
   }
   // --- boue : après tout le reste, avec son propre aléatoire
-  createMud(sd);
-  if (MUD.on) {
-    const inMud = (x, z, m) => { const i = Math.round((x - MUD.x0) / MUD.cs), j = Math.round((z - MUD.z0) / MUD.cs); if (i < 0 || j < 0 || i >= MUD.n || j >= MUD.n) return false; for (let b2 = -m; b2 <= m; b2++) for (let a2 = -m; a2 <= m; a2++) { const q = Math.min(MUD.n - 1, Math.max(0, j + b2)) * MUD.n + Math.min(MUD.n - 1, Math.max(0, i + a2)); if (MUD.soft[q] > .03) return true; } return false; };
+  createMud(sd); createValleyMud(sd);
+  if (MUDS.length) {
+    const inMud = (x, z, m) => MUDS.some(M => { const i = Math.round((x - M.x0) / M.cs), j = Math.round((z - M.z0) / M.cs); if (i < 0 || j < 0 || i >= M.n || j >= M.n) return false; for (let b2 = -m; b2 <= m; b2++) for (let a2 = -m; a2 <= m; a2++) { const q = Math.min(M.n - 1, Math.max(0, j + b2)) * M.n + Math.min(M.n - 1, Math.max(0, i + a2)); if (M.soft[q] > .03) return true; } return false; });
     for (const k in W.decor) W.decor[k] = W.decor[k].filter(d => !inMud(d.x, d.z, 6));
     W.obstacles = W.obstacles.filter(o => !o.d || !inMud(o.x, o.z, 6));
     W.perches = W.perches.filter(p => !inMud(p.x, p.z, 4));
@@ -384,6 +415,7 @@ export function generate(sd) {
       for (let v = 3; v < 6; v++) { nor[q0 + v * 3] = -dx / l; nor[q0 + v * 3 + 1] = 1 / l; nor[q0 + v * 3 + 2] = -dz / l; }
     }
   }
+  placeContract(sd);
   placeAnchors(sd);
   return W;
 }
@@ -429,14 +461,63 @@ function placeGully(sd) {
   W.planks = { cx: x, cz: z, ax: nx, az: nz, tx: gx, tz: gz, L: PL, off: .78, hw: .28, y0: (hA + hB) / 2 + .16, sl: (hB - hA) / (2 * PL) };
 }
 
+// Contrat : dépôt sur la plage près du départ, camp sur l'autre rive, jerricans, points de vue (aléatoire séparé).
+export const riverSide = (x, z) => { let b = null, bd = 1e18; for (const p of W.river) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } return b ? Math.sign((x - b.x) * -b.tz + (z - b.z) * b.tx) || 1 : 1; };
+export const BRIDGE_LIMIT = 2600, CARGO_KG = 650;
+function placeContract(sd) {
+  const rc = mulberry(sd * 31 + 41), sp = W.spawn, fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw);
+  const free = (x, z, r) => !W.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r);
+  const flat = (x, z, r, mx) => { for (let a = 0; a < 8; a++) { sample(x + Math.cos(a * .785) * r, z + Math.sin(a * .785) * r); if (Math.hypot(S.dx, S.dz) > mx) return false; } sample(x, z); return Math.hypot(S.dx, S.dz) < mx; };
+  const clearAround = (x, z, r) => { for (const k in W.decor) W.decor[k] = W.decor[k].filter(d => Math.hypot(d.x - x, d.z - z) > r); W.obstacles = W.obstacles.filter(o => !o.d || Math.hypot(o.x - x, o.z - z) > r); };
+  // dépôt : à quelques mètres devant le départ, sur sol plat hors de l'eau
+  let dock = { x: sp.x + fx * 10, z: sp.z + fz * 10 };
+  for (let t = 0; t < 400; t++) { const d = 7 + t * .06, a = (rc() - .5) * (t < 60 ? 1.4 : 6.28), x = sp.x + Math.sin(sp.yaw + a) * d, z = sp.z + Math.cos(sp.yaw + a) * d, h = sample(x, z); if (h - wl(x, z) > .4 && flat(x, z, 3, t < 200 ? .14 : .2) && !inGully(x, z, 4)) { dock = { x, z }; break; } }
+  clearAround(dock.x, dock.z, 8);
+  // camp : sur l'autre rive, loin de l'eau, plat, à 140-260 m du dépôt
+  const side0 = riverSide(dock.x, dock.z); let camp = null;
+  for (const [dmin, dmax, fl, nr] of [[140, 260, .14, 20], [100, 300, .18, 14], [60, 400, .24, 10], [40, 420, .3, 7]]) {
+    let best = null;
+    for (let t = 0; t < (fl > .2 ? 8000 : 2000); t++) {
+      const x = (rc() - .5) * 290, z = (rc() - .5) * 290, h = sample(x, z), d = Math.hypot(x - dock.x, z - dock.z);
+      if (d < dmin || d > dmax || h < 1.2 || h > 30 || h - wl(x, z) < 1 || !flat(x, z, fl > .25 ? 4 : 6, fl) || nearRiver(x, z, nr) || inGully(x, z, 10) || zoneAt(x, z, -60)) continue;
+      if (W.river.length && riverSide(x, z) === side0) continue;
+      if (W.bridge && Math.hypot(x - W.bridge.cx, z - W.bridge.cz) < 35) continue;
+      const cost = Math.abs(d - 190) * .02 + Math.hypot(S.dx, S.dz) * 10;
+      if (!best || cost < best.cost) best = { x, z, cost };
+    }
+    if (best) { camp = best; break; }
+  }
+  if (!camp) camp = { x: -dock.x * .6, z: -dock.z * .6 };
+  clearAround(camp.x, camp.z, 10);
+  W.obstacles.push({ x: camp.x + 6.5, z: camp.z + 3, r: 1.6, top: sample(camp.x + 6.5, camp.z + 3) + 2.2, d: 2 }, { x: camp.x - 6, z: camp.z + 4.5, r: 1.6, top: sample(camp.x - 6, camp.z + 4.5) + 2.2, d: 2 });   // tentes
+  // jerricans : trois, répartis (près du gué, à mi-chemin, côté camp), hors boue et hors eau
+  const jer = [];
+  const aims = [W.ford ? { x: W.ford.x, z: W.ford.z } : { x: (dock.x + camp.x) / 2, z: (dock.z + camp.z) / 2 }, { x: (dock.x * .6 + camp.x * .4), z: (dock.z * .6 + camp.z * .4) }, { x: camp.x * .7 + dock.x * .3, z: camp.z * .7 + dock.z * .3 }];
+  for (const a of aims) for (let t = 0; t < 200; t++) {
+    const r = 12 + rc() * 30, an = rc() * 2 * PI, x = a.x + Math.cos(an) * r, z = a.z + Math.sin(an) * r, h = sample(x, z);
+    if (h - wl(x, z) < .6 || Math.hypot(S.dx, S.dz) > .3 || zoneAt(x, z, -12) || inGully(x, z, 3) || nearRiver(x, z, 4) || !free(x, z, 2) || jer.some(j => Math.hypot(j.x - x, j.z - z) < 40)) continue;
+    jer.push({ x, z, taken: false }); break;
+  }
+  // points de vue : sommets dégagés (cairn) qui dévoilent la carte autour
+  const views = [];
+  for (let t = 0; t < 2500 && views.length < 3; t++) {
+    const x = (rc() - .5) * 260, z = (rc() - .5) * 260, h = sample(x, z);
+    if (h < 14 || Math.hypot(S.dx, S.dz) > .3 || !free(x, z, 3) || views.some(v => Math.hypot(v.x - x, v.z - z) < 90)) continue;
+    let top = true; for (let a = 0; a < 8 && top; a++) if (sample(x + Math.cos(a * .785) * 14, z + Math.sin(a * .785) * 14) > h + .3) top = false;
+    if (!top) continue;
+    views.push({ x, z, h, seen: false }); clearAround(x, z, 3); W.obstacles.push({ x, z, r: .6, top: h + 1.8, d: 2 });
+  }
+  W.contract = { dock, camp, jer, views, need: 2, kg: CARGO_KG };
+}
+
 // Points d'ancrage du treuil : arbres, rochers, et des souches posées autour de la boue
 // pour qu'on puisse toujours se tirer de la zone (aléatoire séparé, comme la boue).
 export const WINCH_LEN = 30;
 function placeAnchors(sd) {
   W.decor.stump = []; W.anchors = [];
-  if (MUD.on) {
-    const rs = mulberry(sd * 31 + 11), M = MUD;
-    const softAt = (x, z, m) => { const i = Math.round((x - M.x0) / M.cs), j = Math.round((z - M.z0) / M.cs); let mx = 0; for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < M.n && jj < M.n) mx = Math.max(mx, M.soft[jj * M.n + ii]); } return mx; };
+  const rs = mulberry(sd * 31 + 11);
+  for (const M of MUDS) {
+    const softAt = (x, z, m) => { let mx = 0; for (const Z of MUDS) { const i = Math.round((x - Z.x0) / Z.cs), j = Math.round((z - Z.z0) / Z.cs); for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < Z.n && jj < Z.n) mx = Math.max(mx, Z.soft[jj * Z.n + ii]); } } return mx; };
     const okAt = (x, z) => { const h = sample(x, z); return h - wl(x, z) > .3 && Math.hypot(S.dx, S.dz) < .55 && softAt(x, z, 3) < .12 && !nearRiver(x, z, 1.5) && !nearCross(x, z) && !W.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1.6); };
     const put = (x, z) => {
       const h = sample(x, z), sc = lerp(.85, 1.25, rs());

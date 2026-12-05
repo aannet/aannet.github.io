@@ -1,7 +1,7 @@
 // Rendu du monde : terrain à facettes, mer, rivière, écume du rivage, pont, balises, décor instancié.
 import { T, scene, uTime, cutaway } from './ctx.js';
 import { mergeParts, mt, NOISE } from './geom.js';
-import { W, H, WL, N, NP, CS, HALF, MUD, BR, brAt, sample } from '../world/terrain.js';
+import { W, H, WL, N, NP, CS, HALF, MUD, MUDS, BR, brAt, sample } from '../world/terrain.js';
 import { activeCam } from './ctx.js';
 import { PI } from '../util.js';
 
@@ -60,10 +60,11 @@ const mudMat = cutaway(new T.MeshPhongMaterial({ vertexColors: true, transparent
       .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength*=.18+1.9*vWet;');
   };
 }
-const mud = { mesh: null, st: 1, nv: 0, base: null };
+let mudV = [];   // une entrée par zone : { M, mesh, nv, base }
+const MST = 1;
 const C_DRY = [.36, .27, .17], C_WET = [.19, .135, .085], C_DEEP = [.11, .085, .06];
-function mudVertex(i, j, pos, col, wetA) {
-  const M = MUD, st = mud.st, nv = mud.nv, ci = Math.min(M.n - 1, i * st), cj = Math.min(M.n - 1, j * st), c = cj * M.n + ci, v = j * nv + i;
+function mudVertex(mud, i, j, pos, col, wetA) {
+  const M = mud.M, st = MST, nv = mud.nv, ci = Math.min(M.n - 1, i * st), cj = Math.min(M.n - 1, j * st), c = cj * M.n + ci, v = j * nv + i;
   const d = M.depth[c], s = M.soft[c];
   pos[v * 3 + 1] = mud.base[v] - d;
   const wet = Math.min(1, Math.max(0, (d - M.base[c]) / .12 + s * .25)), deep = Math.min(1, Math.max(0, (d - .22) / .12));
@@ -72,32 +73,33 @@ function mudVertex(i, j, pos, col, wetA) {
   // humidité : fond des ornières et cuvettes (flaques), plus luisant
   wetA[v] = Math.min(1, Math.max(0, (d - .06) / .12)) * s;
 }
-function buildMud() {
-  if (!MUD.on) return;
-  const M = MUD, st = mud.st, nv = mud.nv = Math.floor((M.n - 1) / st) + 1;
+function buildMud(M) {
+  const st = MST, nv = Math.floor((M.n - 1) / st) + 1, mud = { M, nv, base: new Float32Array(nv * nv), mesh: null };
   const pos = new Float32Array(nv * nv * 3), col = new Float32Array(nv * nv * 4), wet = new Float32Array(nv * nv), idx = [];
-  mud.base = new Float32Array(nv * nv);
   for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) {
     const v = j * nv + i, x = M.x0 + i * st * M.cs, z = M.z0 + j * st * M.cs, c = Math.min(M.n - 1, j * st) * M.n + Math.min(M.n - 1, i * st);
     pos[v * 3] = x; pos[v * 3 + 2] = z; mud.base[v] = sample(x, z) + M.depth[c] + .015;
-    mudVertex(i, j, pos, col, wet);
+    mudVertex(mud, i, j, pos, col, wet);
     if (i < nv - 1 && j < nv - 1) { const a = v, b = v + 1, d = v + nv, e = v + nv + 1; if (M.soft[c] > 0 || M.soft[Math.min(M.n * M.n - 1, c + st * M.n + st)] > 0) idx.push(a, d, b, b, d, e); }
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 4)); g.setAttribute('aWet', new T.BufferAttribute(wet, 1)); g.setIndex(idx);
   for (const a of ['position', 'color', 'aWet']) g.attributes[a].setUsage(T.DynamicDrawUsage);
   const m = add(new T.Mesh(g, mudMat)); m.receiveShadow = true; m.renderOrder = 1; mud.mesh = m;
+  mudV.push(mud);
 }
 // Met à jour les sommets touchés depuis la dernière image (rectangle sale tenu par la physique).
 export function updateMud() {
-  const M = MUD, dr = M.dirty; if (!M.on || !mud.mesh || dr.i1 < dr.i0) return;
-  const st = mud.st, nv = mud.nv, g = mud.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, wet = g.attributes.aWet.array;
-  const i0 = Math.max(0, Math.floor(dr.i0 / st)), i1 = Math.min(nv - 1, Math.ceil(dr.i1 / st)), j0 = Math.max(0, Math.floor(dr.j0 / st)), j1 = Math.min(nv - 1, Math.ceil(dr.j1 / st));
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) mudVertex(i, j, pos, col, wet);
-  const P = g.attributes.position, Cc = g.attributes.color, Wt = g.attributes.aWet, rows = j1 - j0 + 1;
-  if (P.addUpdateRange) { for (const [A, w] of [[P, 3], [Cc, 4], [Wt, 1]]) { A.clearUpdateRanges(); A.addUpdateRange(j0 * nv * w, rows * nv * w); } }
-  P.needsUpdate = true; Cc.needsUpdate = true; Wt.needsUpdate = true;
-  dr.i0 = M.n; dr.i1 = -1; dr.j0 = M.n; dr.j1 = -1;
+  for (const mud of mudV) {
+    const M = mud.M, dr = M.dirty; if (dr.i1 < dr.i0) continue;
+    const st = MST, nv = mud.nv, g = mud.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, wet = g.attributes.aWet.array;
+    const i0 = Math.max(0, Math.floor(dr.i0 / st)), i1 = Math.min(nv - 1, Math.ceil(dr.i1 / st)), j0 = Math.max(0, Math.floor(dr.j0 / st)), j1 = Math.min(nv - 1, Math.ceil(dr.j1 / st));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) mudVertex(mud, i, j, pos, col, wet);
+    const P = g.attributes.position, Cc = g.attributes.color, Wt = g.attributes.aWet, rows = j1 - j0 + 1;
+    if (P.addUpdateRange) { for (const [A, w] of [[P, 3], [Cc, 4], [Wt, 1]]) { A.clearUpdateRanges(); A.addUpdateRange(j0 * nv * w, rows * nv * w); } }
+    P.needsUpdate = true; Cc.needsUpdate = true; Wt.needsUpdate = true;
+    dr.i0 = M.n; dr.i1 = -1; dr.j0 = M.n; dr.j1 = -1;
+  }
 }
 const add = (m, own = true) => { scene.add(m); parts.push({ m, own }); return m; };
 
@@ -109,7 +111,7 @@ export function buildView() {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(W.geo.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(W.geo.nor, 3)); g.setAttribute('color', new T.BufferAttribute(W.geo.col, 3));
   const terrain = add(new T.Mesh(g, terrMat)); terrain.receiveShadow = true;
-  mud.mesh = null; buildMud();
+  mudV = []; for (const M of MUDS) buildMud(M);
   const RP = W.river;
   // ruban de la rivière (5 sommets par section)
   {

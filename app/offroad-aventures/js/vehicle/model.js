@@ -73,3 +73,11 @@ export const wheelViz = wheels.map(wh => {
   spin.castShadow = true; piv.add(spin); body.add(piv); piv.position.copy(wh.hp);
   return { piv, spin };
 });
+
+// Cargaison sanglée sur la galerie (visible quand le 4x4 est chargé).
+export const cargoG = (() => {
+  const p = [];
+  for (const [x, z, w, h, c] of [[-.38, -.35, .62, .48, 0x9a7a4c], [.36, -.4, .56, .42, 0x8a6c42], [0, -1.15, 1.25, .38, 0x6f7f4a]]) p.push([new T.BoxGeometry(w, h, .7), c, mt(x, 1.38 + h / 2, z)]);
+  p.push([new T.BoxGeometry(1.5, .04, .05), 0xf2a33a, mt(0, 1.88, -.38)], [new T.BoxGeometry(1.5, .04, .05), 0xf2a33a, mt(0, 1.79, -1.15)]);
+  const m = new T.Mesh(mergeParts(p), dirty(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), false)); m.castShadow = true; m.visible = false; body.add(m); return m;
+})();

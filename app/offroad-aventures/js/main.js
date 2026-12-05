@@ -4,7 +4,10 @@ import { water, buildView, updateMud, updateBridge } from './render/world-view.j
 import { W, MUD, generate, sample, wl, SURF } from './world/terrain.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from './vehicle/physics.js';
 import { drawCable, drawMarks, screenOf } from './render/winch-view.js';
-import { carG, wheelViz, dirtU } from './vehicle/model.js';
+import { carG, wheelViz, dirtU, cargoG } from './vehicle/model.js';
+import { C, tick as contractTick, startContract, target as contractTarget, TANK } from './game/contract.js';
+import { buildContractView, updateContractView } from './render/contract-view.js';
+import { buildMap, reveal, drawMap } from './ui/map.js';
 import { addMark, clearMarks, emit, updParticles } from './fx/particles.js';
 import { waterFX, clearWaterFX } from './fx/water.js';
 import { resetBirds, updBirds, birds, flocks } from './fx/birds.js';
@@ -19,14 +22,57 @@ setImpact(impact);
 for (const wh of wheels) Object.assign(wh, { vis: REST, last: new T.Vector3(), hasLast: false, em: 0 });
 
 // --- état de jeu
-const G = { running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
+const G = { drowned: false, revT: 0, running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
 function respawn(x, z, yaw) { resetCar(x, z, yaw); closeWinch(); chase.init = false; G.stuckT = 0; G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
 function newIsle(sd) {
-  generate(sd); buildView();
-  respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn };
+  generate(sd); buildView(); buildContractView(); buildMap();
+  newContract();
   resetBirds(); clearWaterFX(); clearMarks(); tgt.copy(car.p); G.dirt = 0; dirtU.value = 0;
   try { history.replaceState(null, '', '#ile-' + sd); } catch (e) {}
   $('isleName').textContent = 'Île ' + sd;
+}
+
+// --- contrat : départ au dépôt, deux livraisons au camp
+function newContract() {
+  startContract(); cargoG.visible = false; $('endc').classList.remove('on');
+  respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn }; G.revT = 0; reveal(car.p.x, car.p.z, 45);
+}
+const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function showEnd(ok, reason) {
+  const el = $('endc'); el.classList.toggle('ok', ok); el.classList.toggle('ko', !ok);
+  $('endT').textContent = ok ? 'Contrat rempli' : 'Contrat échoué';
+  $('endP').textContent = ok ? `${C.need} chargements livrés au camp.` : reason + (C.done ? ` — ${C.done}/${C.need} livré${C.done > 1 ? 's' : ''}.` : '.');
+  $('eT').textContent = fmtT(C.t); $('eD').textContent = Math.round(C.dist) + ' m'; $('eF').textContent = C.used.toFixed(1) + ' L'; $('eJ').textContent = C.jerTaken + ' / ' + (W.contract?.jer.length || 0);
+  el.classList.add('on'); $('eAgain').focus();
+}
+function onContract(ev) {
+  for (const e of ev) {
+    if (e.t === 'toast') toast(e.text, e.ms || 1800);
+    else if (e.t === 'loaded') { cargoG.visible = true; burst(500, .25, .4, 'thud'); toast(`Chargé : ${W.contract.kg} kg sur la galerie. Pont limité à 2,6 t`, 3200); }
+    else if (e.t === 'unloaded') { cargoG.visible = false; burst(500, .25, .4, 'thud'); if (C.state !== 'end') toast(`Livraison ${C.done}/${C.need} — retour au dépôt`, 2600); }
+    else if (e.t === 'jerrican') { burst(1400, .2, .3); toast('+15 L de carburant', 1600); }
+    else if (e.t === 'creak') { impact(2); burst(220, .6, .5); toast('Le pont craque : trop lourd !', 2000); }
+    else if (e.t === 'break') { impact(6); burst(160, 1.2, .7, 'thud'); toast('Le pont cède !', 2200); }
+    else if (e.t === 'end') { cargoG.visible = false; setTimeout(() => showEnd(e.ok, e.reason), e.ok ? 600 : 1500); }
+  }
+}
+$('eAgain').onclick = () => newContract();
+$('eNew').onclick = () => newIsle(Math.floor(Math.random() * 90000) + 10000);
+// carte : met le jeu en pause tant qu'elle est ouverte
+let mapOn = false;
+function openMap(on) { mapOn = on; $('mapv').classList.toggle('on', on); if (on) $('mapX').focus(); }
+$('bMap').onclick = () => openMap(true); $('mapX').onclick = () => openMap(false);
+$('mapc').onclick = () => openMap(false);
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'm') openMap(!mapOn); if (k === 'escape' && mapOn) openMap(false); });
+// objectif : nom, distance et flèche relative à la caméra
+function updObjective() {
+  const tg = contractTarget(), el = $('obj');
+  el.classList.toggle('load', C.state === 'load'); el.classList.toggle('deliver', C.state === 'deliver');
+  if (!tg) { $('objTxt').textContent = C.ok ? 'Contrat rempli' : 'Contrat'; $('objSub').textContent = ''; return; }
+  const dx = tg.x - car.p.x, dz = tg.z - car.p.z, d = Math.hypot(dx, dz), cy = view.mode === 'iso' ? view.az : chase.yaw, fx = -Math.sin(cy), fz = -Math.cos(cy);
+  $('objArr').style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`;
+  $('objTxt').textContent = `${tg.name} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}`;
+  $('objSub').textContent = C.loadT > 0 ? (C.state === 'load' ? 'chargement…' : 'déchargement…') : C.state === 'load' ? `charger ${C.done + 1}/${C.need}` : `livrer ${C.done + 1}/${C.need}`;
 }
 
 // --- interface
@@ -176,16 +222,18 @@ function frame(now) {
   requestAnimationFrame(frame);
   const rawMs = now - last, dt = Math.min(.05, rawMs / 1000); last = now; uTime.value += dt;
   let physMs = 0;
-  if (G.running) {
+  if (mapOn) drawMap($('mapc'), { x: car.p.x, z: car.p.z, yaw: Math.atan2(2 * (car.q.x * car.q.z + car.q.w * car.q.y), 1 - 2 * (car.q.x * car.q.x + car.q.y * car.q.y)) }, contractTarget(), uTime.value);
+  if (G.running && !mapOn) {
     keyInput();
-    const spd = settings.ctl === 'pilote' ? controlPilot(dt, pad, G.stalled) : control(dt, inp, view.mode === 'iso' ? view.az : chase.yaw, G.stalled);
+    const dry = C.fuel <= 0 || C.state === 'end' ? 1 : 0;   // panne sèche ou contrat terminé : moteur coupé
+    const spd = settings.ctl === 'pilote' ? controlPilot(dt, pad, G.stalled || dry) : control(dt, inp, view.mode === 'iso' ? view.az : chase.yaw, G.stalled || dry);
     const p0 = performance.now();
     acc += dt; let n = 0; while (acc >= PH && n < 14) { step(PH); acc -= PH; n++; } if (n >= 14) acc = 0;
     physMs = performance.now() - p0;
     // états de jeu : noyade, flanc, dernier point sûr
     const gh = sample(car.p.x, car.p.z), wlc = wl(car.p.x, car.p.z), depth = wlc - gh;
     if (!G.stalled) {
-      if (depth > 1.05 && car.p.y < wlc + .55) { G.drownT += dt; if (G.drownT > .4) { G.stalled = 2.6; toast('Moteur noyé — retour au rivage', 2400); impact(4); } } else G.drownT = 0;
+      if (depth > 1.05 && car.p.y < wlc + .55) { G.drownT += dt; if (G.drownT > .4) { G.stalled = 2.6; G.drowned = true; toast('Moteur noyé — retour au rivage', 2400); impact(4); } } else G.drownT = 0;
       if (depth > .55 && depth <= 1.05 && Math.random() < dt * .8) toast('Gué profond', 900);
     } else { G.stalled -= dt; if (G.stalled <= 0) respawn(G.safe.x, G.safe.z, G.safe.yaw); }
     if (phys.sub > .04 && G.prevSub <= .04 && car.v.length() > 2.5) {
@@ -236,6 +284,10 @@ function frame(now) {
     }
     if (G.stuckT === 0) G.stuckN = 0;
     updWinchUI(dt);
+    onContract(contractTick(dt, { upY: _u.y, drowned: G.drowned })); G.drowned = false;
+    updateContractView(C.state, C.loadT / 2.5, uTime.value);
+    G.revT -= dt; if (G.revT <= 0) { G.revT = .3; reveal(car.p.x, car.p.z, 36);
+      for (const v of W.contract?.views || []) if (!v.seen && Math.hypot(car.p.x - v.x, car.p.z - v.z) < 8) { v.seen = true; reveal(v.x, v.z, 150); burst(900, .3, .3); toast('Point de vue : la carte se dévoile', 2400); } }
     updateMud(); updateBridge();
     waterFX(dt, wlc, depth, G.stalled);
     if (wheels.some(w => w.contact && w.surf === 7)) { G.plankD += Math.abs(spd) * dt; if (G.plankD > .95) { G.plankD = 0; burst(260, .07, .16); } }
@@ -246,6 +298,9 @@ function frame(now) {
     G.hudT -= dt;
     if (G.hudT <= 0) {
       G.hudT = .1; const cw = wheels.find(w => w.contact);
+      updObjective();
+      $('fuelL').textContent = Math.ceil(C.fuel); $('fuelBar').style.width = (C.fuel / TANK * 100) + '%'; $('fuel').classList.toggle('low', C.fuel < 5);
+      $('mass').hidden = !cargoG.visible; $('mass').textContent = ((2200 + (cargoG.visible ? W.contract.kg : 0)) / 1000).toFixed(2).replace('.', ',') + ' t';
       $('bGear').textContent = ctrl.gear > 0 ? 'D' : 'R'; $('bGear').classList.toggle('rev', ctrl.gear < 0);
       updateHud({ kmh: Math.round(Math.abs(spd) * 3.6), gear: (ctrl.gear > 0 ? 'D' : 'R') + (drive.low ? '·L' : '') + (drive.lock ? '·B' : ''), pitch: Math.asin(clamp(_f.y, -1, 1)) * 180 / PI, roll: Math.asin(clamp(-_r.y, -1, 1)) * 180 / PI,
         surface: inWater ? (depth > .55 ? 'Gué profond' : 'Gué') : cw ? SURF[cw.surf] : 'En l\'air' });
@@ -270,6 +325,6 @@ go.onclick = () => { initAudio(); $('intro').remove(); G.running = true; $('hint
 document.addEventListener('visibilitychange', () => { suspend(document.hidden); last = performance.now(); });
 window.__ready = true;
 // Accès de débogage (console / tests navigateur).
-window.__dbg = { G, W, MUD, drive, winch, WU, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
+window.__dbg = { G, C, W, MUD, drive, winch, WU, openMap, newContract, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
   setZoom: z => { view.zoom = z; frustum(); }, setRun: v => { G.running = v; }, togglePerf,
   get bridge() { return W.bridge; }, get ford() { return W.ford; }, get river() { return W.river; }, get spawn() { return W.spawn; } };

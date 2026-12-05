@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.8.0 (M2b, en test) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.9.0 (M3, en test) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -47,12 +47,24 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.8.0 (M2b, en test)
 - Conseil gradué quand on accélère sans avancer : gamme courte + blocage, puis treuil (avec l'ancrage et sa distance), puis point sûr (bouton redresser).
 - Tests : 16 scénarios, 15 îles vertes. Nouveau : câble mou = 0 N, tendu il rapproche ; 6 pièges au hasard par île (enterré 5 s à plein gaz, cap au hasard) → sortie au treuil sans reset, 90 sur 90.
 
-**M2b · franchissements et HUD — v0.8.0** (en test, ajouté à la demande)
+**M2b · franchissements et HUD — v0.8.0** (livré)
 - HUD allégé : menu ☰ (nouvelle île, commandes, son, performances, version) ; en haut à droite seulement la vue et « redresser » ; une ligne compacte vitesse · rapport · sol ; inclinomètres qui n'apparaissent qu'au-delà de 12° (orange au-delà de 22-25°).
 - Ravin sec (aléatoire séparé) : 3,6 m de profondeur, parois d'un seul pas de grille, 48 m de long, creusé dans le sens de la pente ; deux planches de 56 cm à l'écartement des roues, abords plats et dégagés, quatre souches pour le treuil. 14 îles sur 15 en ont un (pas de site valable sur 55555).
 - Physique associée : le tablier et les planches ne portent que ce qui arrive par-dessus (plus de saut quand une roue passe dessous), points de contact sous le plancher, la caisse accroche le bois (on reste perché), plus de traction sur les parois trop raides.
 - Pont suspendu à la place du pont en bois : tablier de 3,5 m en chaîne de nœuds (flèche + roulis), pylônes, câbles porteurs, suspentes et haubans ; 30-41 cm de flèche sous le 4x4 selon la travée, 3-4° de roulis quand on roule décentré de 55 cm, calme en quelques secondes.
 - Tests : 19 scénarios, 15 îles vertes. Nouveaux : planches bien alignées → traversée ; décalé de 55 cm → chute ou 4x4 perché ; pont suspendu → flèche, roulis, retour au calme.
+
+**M3 · un contrat jouable — v0.9.0** (en test, session 1/2)
+- Contrat « ravitailler le camp » : charger au dépôt (près du départ, s'arrêter 2,5 s dans le cercle orange), livrer au camp sur l'autre rive (cercle vert), deux fois. Écran de fin : temps, distance, carburant, jerricans ; rejouer ou nouvelle île.
+- Cargaison de 650 kg sur la galerie (caisses visibles) : masse et inertie en plus, poids appliqué en hauteur ; le 4x4 accélère moins, s'enfonce et roule plus.
+- Choix de route : pont suspendu limité à 2,6 t (panneaux aux entrées) ; chargé (2,85 t) il craque puis cède passé un quart de la travée. À vide il tient. Restent le gué (1 m d'eau maximum, snorkel) et sa boue, ou les planches du ravin.
+- Échecs : cargaison noyée, cargaison renversée (4x4 couché plus de 1,5 s), panne sèche. À vide, une noyade renvoie au point sûr comme avant.
+- Carburant : réservoir de 40 L, consommation selon régime, pédale et charge (≈ 1,7 L/min tranquille chargé, 7 L/min en patinant) ; 3 jerricans de 15 L répartis (gué, mi-chemin, côté camp).
+- Carte plein écran (bouton carte, touche M, jeu en pause) : relief et zones de boue, brouillard levé à 36 m autour du 4x4, points de vue (cairns sur les sommets) qui dévoilent 150 m, repères dépôt, camp, jerricans vus, pont avec sa limite, gué, planches.
+- HUD : objectif en haut (nom, distance, flèche relative à la caméra, étape), jauge de carburant, masse quand on est chargé.
+- Boue : 3 zones (abords du gué + 2 fonds de vallée placés par règles) sur 14 îles sur 15, ancrages à moins de 24 m partout.
+- Tests : 23 scénarios, 15 îles vertes. Nouveaux : placement du contrat (camp sur l'autre rive), boucle charger/livrer ×2, pont chargé qui cède / à vide qui tient, rapports de consommation.
+- Reste pour la session 2 : mesurer la durée réelle d'une partie (cible 8-12 min) et régler réservoir, cargaison et distances d'après ton test.
 
 ## Vitesse de développement recalée
 

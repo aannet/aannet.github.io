@@ -7,7 +7,12 @@ import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, WINCH_LEN
 export const PH = 1 / 240;                         // pas fixe de la physique
 export const REST = .55, RAD = .42;                // suspension au repos, rayon de roue
 const KS = 22000, CB = 3200, CR = 4600, BUMP = .43, KAR = 7000;
-const MASS = 2200, G = 9.81, IB = new V3(1 / 4020, 1 / 4140, 1 / 1280);
+const MASS = 2200, G = 9.81, IB0 = new V3(1 / 4020, 1 / 4140, 1 / 1280), IB = IB0.clone();
+// Cargaison sur la galerie : masse en plus, posée haut (centre de gravité qui monte, plus de roulis).
+export const load = { kg: 0 }, CARGO_AT = new V3(0, 1.45, -.75);
+let MT = MASS; const _cgF = new V3(), _cgR = new V3();
+export function setLoad(kg) { load.kg = kg; MT = MASS + kg; const k = 1 + kg / 900; IB.set(IB0.x / k, IB0.y / (1 + kg / 1300), IB0.z / (1 + kg / 1600)); }
+export const totalMass = () => MT;
 
 export const car = { p: new V3(), v: new V3(), q: new Quaternion(), w: new V3() };
 export const ctrl = { drive: 0, brake: 0, hold: false, steer: 0, steerT: 0, gear: 1, throttle: 0 };
@@ -48,6 +53,7 @@ export function step(dt) {
   const { p, v, q, w } = car;
   _u.set(0, 1, 0).applyQuaternion(q); _f.set(0, 0, 1).applyQuaternion(q); _r.set(1, 0, 0).applyQuaternion(q);
   _F.set(0, -G * MASS, 0); _T.set(0, 0, 0);
+  if (load.kg) applyAt(_cgF.set(0, -G * load.kg, 0), _cgR.copy(CARGO_AT).applyQuaternion(q));   // poids de la cargaison, appliqué sur la galerie
   // suspensions : rayon le long de l'axe vertical de la caisse, résolu par Newton sur la surface
   for (const wh of wheels) {
     _o.copy(wh.hp).applyQuaternion(q).add(p);
@@ -157,11 +163,11 @@ export function step(dt) {
   if (winch.on) winchForce(dt);
   // eau (traînée + courant + flottaison partielle), air
   const wlp = wl(p.x, p.z); const sub = phys.sub = clamp((wlp - (p.y - .95)) / 1.9, 0, 1);
-  if (sub > 0) { current(p.x, p.z, _cur); const k = 1700 * sub; _F.x += (_cur.x * 1.3 - v.x) * k; _F.z += (_cur.z * 1.3 - v.z) * k; _F.y += -v.y * k + MASS * G * .3 * sub; _T.addScaledVector(w, -2600 * sub); }
+  if (sub > 0) { current(p.x, p.z, _cur); const k = 1700 * sub; _F.x += (_cur.x * 1.3 - v.x) * k; _F.z += (_cur.z * 1.3 - v.z) * k; _F.y += -v.y * k + MT * G * .3 * sub; _T.addScaledVector(w, -2600 * sub); }
   _F.addScaledVector(v, -1.4 * v.length());
   _T.addScaledVector(w, -260);
   // intégration semi-implicite
-  v.addScaledVector(_F, dt / MASS);
+  v.addScaledVector(_F, dt / MT);
   w.add(iinv(_T, _a).multiplyScalar(dt));
   p.addScaledVector(v, dt);
   _dq.set(w.x * dt * .5, w.y * dt * .5, w.z * dt * .5, 0).multiply(q);
@@ -175,8 +181,8 @@ export function step(dt) {
       const n = _b.set(dx / d, 0, dz / d); p.addScaledVector(n, (R - d) * .85);
       const r = _c.subVectors(_a, p); _vp.crossVectors(w, r).add(v); const vn = _vp.dot(n);
       if (vn < 0) {
-        _rn.crossVectors(r, n); const k = iinv(_rn, _k), den = 1 / MASS + n.dot(_kr.crossVectors(k, r));
-        const j = -(1.25) * vn / den; v.addScaledVector(n, j / MASS); w.addScaledVector(k, j); if (vn < -1.5) impactCb(-vn * 1.2);
+        _rn.crossVectors(r, n); const k = iinv(_rn, _k), den = 1 / MT + n.dot(_kr.crossVectors(k, r));
+        const j = -(1.25) * vn / den; v.addScaledVector(n, j / MT); w.addScaledVector(k, j); if (vn < -1.5) impactCb(-vn * 1.2);
       }
     }
   }
@@ -194,6 +200,10 @@ function bridgeStep(dt) {
     rv[i] += ((kr * (r[i - 1] + r[i + 1] - 2 * r[i]) - cr * rv[i] + tq[i]) / BI) * dt;
   }
   for (let i = 1; i < n - 1; i++) { d[i] += dv[i] * dt; r[i] += rv[i] * dt; }
+  if (BR.broken) for (let i = 1; i < n - 1; i++) {        // tablier rompu : chaque moitié pend depuis son pylône
+    const u = BR.u0 + i * BR.du, s = u < BR.breakU ? u - BR.u0 : BR.u0 + L - u, tgt = -Math.min(6, s * .8);
+    d[i] += (tgt - d[i]) * Math.min(1, dt * 3); dv[i] = 0;
+  }
   fz.fill(0); tq.fill(0);
 }
 

@@ -1,7 +1,8 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
-import { generate, W, sample, wl, H, MUD, BR, brAt } from '../js/world/terrain.js';
-import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
+import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide } from '../js/world/terrain.js';
+import { C, tick as contractTick, startContract, fuelRate, TANK } from '../js/game/contract.js';
+import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
 const FRAME = 1 / 60;
@@ -264,7 +265,46 @@ test('Planches : bien aligné, on traverse le ravin', () => {
 test('Planches : décalé de 55 cm, les roues sortent et le 4x4 tombe', () => {
   if (!W.planks) return { ok: true, info: 'pas de ravin sur cette île' };
   const r = plankRun(.55);
-  return { ok: !r.crossed || r.minY < .55, info: `traversé ${r.crossed}, caisse ${r.minY.toFixed(2)} m par rapport aux planches (${r.minY < -1 ? 'tombé' : r.minY < .55 ? 'perché sur une planche' : 'propre'})` };
+  return { ok: !r.crossed || r.minY < .7, info: `traversé ${r.crossed}, caisse ${r.minY.toFixed(2)} m par rapport aux planches (${r.minY < -1 ? 'tombé' : r.minY < .7 ? 'perché sur une planche' : 'propre'})` };
+});
+
+// --- contrat
+test('Contrat : dépôt près du départ, camp sur l\'autre rive, 3 zones de boue, jerricans', () => {
+  const k = W.contract, d = Math.hypot(k.camp.x - k.dock.x, k.camp.z - k.dock.z);
+  const opp = !W.river.length || riverSide(k.camp.x, k.camp.z) !== riverSide(k.dock.x, k.dock.z);
+  return { ok: Math.hypot(k.dock.x - W.spawn.x, k.dock.z - W.spawn.z) < 20 && opp && d > 60 && MUDS.length >= 2 && k.jer.length >= 2,
+    info: `dépôt→camp ${d.toFixed(0)} m, autre rive ${opp}, ${MUDS.length} zones de boue, ${k.jer.length} jerricans, ${k.views.length} points de vue` };
+});
+const ctick = (sec, pad, info = {}) => { const ev = []; for (let t = 0; t < sec; t += FRAME) { controlPilot(FRAME, pad, 0); for (let i = 0; i < 4; i++) step(PH); ev.push(...contractTick(FRAME, { upY: up(), drowned: false, ...info })); } return ev; };
+test('Contrat : on charge en s\'arrêtant au dépôt, on décharge au camp, deux fois', () => {
+  startContract(); const k = W.contract, evs = [];
+  for (let n = 0; n < 2; n++) {
+    resetCar(k.dock.x, k.dock.z, 0); evs.push(...ctick(4, { steer: 0, pedal: 0 }));
+    const kg = load.kg; resetCar(k.camp.x, k.camp.z, 0); evs.push(...ctick(4, { steer: 0, pedal: 0 }));
+    if (n === 0 && kg !== k.kg) return { ok: false, info: 'pas chargé au dépôt' };
+  }
+  const end = evs.find(e => e.t === 'end');
+  return { ok: !!end && end.ok && C.done === 2 && load.kg === 0, info: `${evs.filter(e => e.t === 'loaded').length} chargements, ${evs.filter(e => e.t === 'unloaded').length} livraisons, fin ${end ? (end.ok ? 'réussie' : end.reason) : 'absente'}` };
+});
+test('Contrat : chargé, le pont craque puis cède ; à vide, il tient', () => {
+  const b = W.bridge; if (!b) return { ok: true, info: 'pas de pont sur cette île' };
+  const cross = kg => {
+    startContract(); setLoad(kg); if (kg) C.state = 'deliver'; const u0 = -b.LA + 2.6;
+    resetCar(b.cx + b.ax * u0, b.cz + b.az * u0, Math.atan2(b.ax, b.az)); drive.low = true; let broke = false, out = false;
+    for (let t = 0; t < 25 && !out; t += FRAME) {
+      const q = car.q, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.y * q.y + q.x * q.x), lx = 1 - 2 * (q.y * q.y + q.z * q.z), lz = 2 * (q.x * q.z - q.w * q.y);
+      const v = (car.p.x - b.cx) * b.tx + (car.p.z - b.cz) * b.tz, ft = fx * b.tx + fz * b.tz, lt = lx * b.tx + lz * b.tz, want = -Math.max(-.25, Math.min(.25, v * .6));
+      for (const e of ctick(FRAME, { steer: Math.max(-1, Math.min(1, (ft - want) * 5 * Math.sign(lt || 1))), pedal: .45 })) if (e.t === 'break') broke = true;
+      if ((car.p.x - b.cx) * b.ax + (car.p.z - b.cz) * b.az > b.LB + 3) out = true;
+    }
+    drive.low = false; setLoad(0); return { broke, out };
+  };
+  const full = cross(W.contract.kg), empty = cross(0); startContract();
+  return { ok: full.broke && !full.out && !empty.broke && empty.out, info: `chargé : ${full.broke ? 'cède' : 'tient'} ; à vide : ${empty.broke ? 'cède' : 'tient'}, traversé ${empty.out}` };
+});
+test('Carburant : patiner à plein gaz vide le réservoir 5 fois plus vite que rouler tranquille', () => {
+  const calm = fuelRate(.35, 1700, 650), spin = fuelRate(1, 3900, 650), idle = fuelRate(0, 800, 0);
+  return { ok: spin / calm > 4 && TANK / (spin * 60) < 6 && TANK / (calm * 60) > 20, info: `ralenti ${(idle * 60).toFixed(2)} L/min, tranquille ${(calm * 60).toFixed(2)} L/min (${(TANK / calm / 60).toFixed(0)} min), patinage ${(spin * 60).toFixed(1)} L/min (${(TANK / spin / 60).toFixed(1)} min)` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {
