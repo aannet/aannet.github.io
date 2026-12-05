@@ -32,20 +32,24 @@ function newIsle(sd) {
 $('ver').textContent = 'v' + VERSION; $('verMs').textContent = MILESTONE; $('verChip').textContent = 'v' + VERSION;
 // réglages mémorisés (vue, commandes) — facultatif : le jeu marche sans stockage
 const saved = (() => { try { return JSON.parse(localStorage.getItem('oa-settings') || '{}'); } catch (e) { return {}; } })();
-view.mode = saved.view === 'iso' ? 'iso' : 'chase'; settings.ctl = saved.ctl === 'balade' ? 'balade' : 'pilote';
-const save = () => { try { localStorage.setItem('oa-settings', JSON.stringify({ view: view.mode, ctl: settings.ctl })); } catch (e) {} };
+const startView = ['near', 'far', 'iso'].includes(saved.view) ? saved.view : 'near'; settings.ctl = saved.ctl === 'balade' ? 'balade' : 'pilote';
+const save = () => { try { localStorage.setItem('oa-settings', JSON.stringify({ view: curView, ctl: settings.ctl })); } catch (e) {} };
 const HINTS = { pilote: 'Pouce gauche : volant · pouce droit : gaz / frein', balade: 'Pose un doigt et pousse vers où aller' };
+// Trois vues : 3D proche, 3D large (plus haut et plus loin, toujours derrière), isométrique.
+const VIEWS = { near: 'PRÈS', far: 'LOIN', iso: 'ISO' }, NEXT = { near: 'far', far: 'iso', iso: 'near' };
+let curView = 'near';
 function setView(m) {
-  view.mode = m; document.body.classList.toggle('iso', m === 'iso'); applyViewMode();
-  $('bView').textContent = m === 'iso' ? '3D' : 'ISO'; save();
+  curView = m; view.mode = m === 'iso' ? 'iso' : 'chase'; view.far = m === 'far';
+  document.body.classList.toggle('iso', m === 'iso'); applyViewMode();
+  $('bView').textContent = VIEWS[m]; $('bView').setAttribute('aria-label', 'Vue ' + VIEWS[m].toLowerCase() + ' — toucher pour changer'); save();
 }
 function setCtl(m) {
   setControlMode(m); $('bCtl').classList.toggle('on', m === 'balade'); $('bCtl').setAttribute('aria-pressed', m === 'balade');
   $('hint').textContent = HINTS[m]; save();
 }
 initInput({ onFirstTouch: () => { $('hint').style.opacity = 0; } });
-setView(view.mode); setCtl(settings.ctl);
-$('bView').onclick = () => setView(view.mode === 'iso' ? 'chase' : 'iso');
+setView(startView); setCtl(settings.ctl);
+$('bView').onclick = () => setView(NEXT[curView]);
 $('bCtl').onclick = () => setCtl(settings.ctl === 'pilote' ? 'balade' : 'pilote');
 $('bGear').onclick = () => toggleGear();
 addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'v') $('bView').click(); if (k === 'c') $('bCtl').click(); });
@@ -71,7 +75,7 @@ function adaptDpr(dt) {
 
 // --- caméras
 // 3D : derrière le véhicule, orbite au doigt, retour automatique, jamais sous le sol.
-const chase = { yaw: 0, off: 0, pitch: .36, init: false };
+const chase = { yaw: 0, off: 0, pitch: .36, init: false, k: 1 };
 const _ct = new T.Vector3();
 function updateCamera(dt) {
   if (view.mode === 'iso') {
@@ -86,13 +90,14 @@ function updateCamera(dt) {
   _f.set(0, 0, 1).applyQuaternion(car.q);
   const behind = Math.atan2(_f.x, _f.z) + PI;
   chase.off += camIn.dyaw; chase.pitch = clamp(chase.pitch + camIn.dpitch, .06, 1.2); camIn.dyaw = camIn.dpitch = 0;
-  if (performance.now() - camIn.lastDrag > 1600) { chase.off = wrap(chase.off) * Math.exp(-dt * 1.4); chase.pitch += (.36 - chase.pitch) * Math.min(1, dt * .8); }
+  if (performance.now() - camIn.lastDrag > 1600) { chase.off = wrap(chase.off) * Math.exp(-dt * 1.4); chase.pitch += ((view.far ? .5 : .36) - chase.pitch) * Math.min(1, dt * .8); }
   if (!chase.init) { chase.yaw = behind; chase.init = true; }
   chase.yaw += wrap(behind + chase.off - chase.yaw) * Math.min(1, dt * 3);
   // vise un peu devant le 4x4 pour le placer dans le tiers bas ; recule davantage en portrait
   _ct.set(car.p.x + Math.sin(behind) * -2.2, car.p.y + 1.2, car.p.z + Math.cos(behind) * -2.2);
   tgt.lerp(_ct, 1 - Math.exp(-dt * 10));
-  const portrait = innerWidth < innerHeight, dist = (portrait ? 14 : 10.5) / view.zoom3, cp = Math.cos(chase.pitch);
+  chase.k += ((view.far ? 1.75 : 1) - chase.k) * Math.min(1, dt * 3);   // transition douce entre proche et large
+  const portrait = innerWidth < innerHeight, dist = (portrait ? 14 : 10.5) * chase.k / view.zoom3, cp = Math.cos(chase.pitch);
   cam3.position.set(tgt.x + Math.sin(chase.yaw) * cp * dist, tgt.y + Math.sin(chase.pitch) * dist, tgt.z + Math.cos(chase.yaw) * cp * dist);
   const floor = Math.max(sample(cam3.position.x, cam3.position.z), wl(cam3.position.x, cam3.position.z)) + 1.2;
   if (cam3.position.y < floor) cam3.position.y = floor;

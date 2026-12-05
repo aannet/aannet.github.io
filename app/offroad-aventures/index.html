@@ -40,7 +40,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ic svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ic.off svg{stroke:var(--dim);opacity:.6}
 .ic.on{background:rgba(242,163,58,.38);border-color:var(--accent)}
-.ic.txt{font:700 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.03em}
+.ic.txt{font:700 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
 body:not(.iso) #bRotL,body:not(.iso) #bRotR{display:none}
 @media (max-height:520px){#tools{flex-direction:row}}
 .ic.pulse{animation:pl 1s ease-in-out infinite}
@@ -49,7 +49,7 @@ body:not(.iso) #bRotL,body:not(.iso) #bRotR{display:none}
 <div id="top">
   <div id="isle" class="pn"><button id="isleTap" aria-label="Afficher les performances"><b id="isleName">Île</b><small><span id="verChip">v</span> · graine procédurale</small></button><button class="btn" id="bNew">Nouvelle île</button></div>
   <div id="tools" class="pn">
-    <button class="ic txt" id="bView" aria-label="Changer de vue (3D / vue maquette)">ISO</button>
+    <button class="ic txt" id="bView" aria-label="Changer de vue">PRÈS</button>
     <button class="ic" id="bCtl" aria-label="Changer de commandes (pilote / balade)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5h6.4M13.8 10.5h6.4M12 14v6.3"/></svg></button>
     <button class="ic" id="bRotL" aria-label="Pivoter la vue à gauche"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4.5h4.5"/></svg></button>
     <button class="ic" id="bRotR" aria-label="Pivoter la vue à droite"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v4.5h-4.5"/></svg></button>
@@ -142,12 +142,12 @@ body.pilote #bGear{display:block}
 </style>
 <div id="intro">
   <div class="card pn">
-    <div id="vline"><span id="ver">v0.5.0</span><span id="verMs">M1a · commandes et caméra</span></div>
+    <div id="vline"><span id="ver">v0.5.1</span><span id="verMs">M1a · commandes et caméra</span></div>
     <h1>Offroad <span>aventures</span></h1>
     <p>Un Defender sur une île générée à chaque partie : collines, plage, rivière. Le 4x4 suit le relief roue par roue.</p>
     <ul>
       <li><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="13"/><circle cx="24" cy="12" r="5"/><path d="M18 18l5-5"/></svg><span>Pouce gauche : volant. Pouce droit : gaz vers le haut, frein vers le bas ; maintenu à l'arrêt, il passe la marche arrière.</span></li>
-      <li><svg viewBox="0 0 36 36"><circle cx="11" cy="22" r="4"/><circle cx="25" cy="12" r="4"/><path d="M8 10a12 12 0 0 1 10-5M28 26a12 12 0 0 1-10 5"/></svg><span>Glisse ailleurs pour tourner la caméra, pince pour zoomer. ISO bascule en vue maquette, le bouton volant passe en mode balade (joystick).</span></li>
+      <li><svg viewBox="0 0 36 36"><circle cx="11" cy="22" r="4"/><circle cx="25" cy="12" r="4"/><path d="M8 10a12 12 0 0 1 10-5M28 26a12 12 0 0 1-10 5"/></svg><span>Glisse ailleurs pour tourner la caméra, pince pour zoomer. Le bouton de vue alterne PRÈS, LOIN (plus haut, toujours derrière) et ISO (vue maquette). Le bouton volant passe en mode balade (joystick).</span></li>
       <li><svg viewBox="0 0 36 36"><path d="M4 22c4-3 7-3 10 0s7 3 10 0 7-3 8-1"/><path d="M4 28c4-3 7-3 10 0s7 3 10 0 7-3 8-1"/><path d="M14 16l3-8h6l3 8z"/></svg><span>Une rivière descend de la montagne : passe par le pont ou au gué balisé. Au-delà d'un mètre d'eau, le moteur se noie.</span></li>
     </ul>
     <button id="go" disabled>Chargement…</button>
