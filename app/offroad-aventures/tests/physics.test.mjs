@@ -1,7 +1,7 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
 import { generate, W, sample, wl, H } from '../js/world/terrain.js';
-import { car, wheels, ctrl, phys, step, control, resetCar, worldToStick, PH } from '../js/vehicle/physics.js';
+import { car, wheels, ctrl, phys, step, control, controlPilot, resetCar, worldToStick, PH } from '../js/vehicle/physics.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
 const FRAME = 1 / 60;
@@ -104,6 +104,34 @@ test('Vers le large : l\'eau dépasse 1,05 m (le moteur doit se noyer)', () => {
   let maxDepth = 0;
   const t = run(20, hold(dx, dz, 1), () => { maxDepth = Math.max(maxDepth, wl(car.p.x, car.p.z) - sample(car.p.x, car.p.z)); return maxDepth > 1.05 && phys.sub > .2; });
   return { ok: t < 20, info: `eau ${maxDepth.toFixed(2)} m, immersion ${phys.sub.toFixed(2)} après ${t.toFixed(1)} s` };
+});
+
+// --- commande pilote (volant + pédale)
+function runPilot(sec, pad) {
+  for (let t = 0; t < sec; t += FRAME) { const p = typeof pad === 'function' ? pad(t) : pad; controlPilot(FRAME, p, 0); for (let i = 0; i < 4; i++) step(PH); }
+}
+const heading = () => { const q = car.q; const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y); return Math.atan2(fx, fz); };
+const fwdSpeed = () => { const q = car.q; const fx = 2 * (q.x * q.z + q.w * q.y), fy = 2 * (q.y * q.z - q.w * q.x), fz = 1 - 2 * (q.x * q.x + q.y * q.y); return car.v.x * fx + car.v.y * fy + car.v.z * fz; };
+
+test('Pilote : gaz à fond puis volant à droite → le 4x4 tourne à droite', () => {
+  const s = W.spawn, a = flatHeading(s); resetCar(s.x, s.z, a); runPilot(.5, { steer: 0, pedal: 0 });
+  runPilot(2.5, { steer: 0, pedal: 1 }); const v = fwdSpeed(), h0 = heading();
+  runPilot(1.2, { steer: 1, pedal: .5 }); const dh = ((heading() - h0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  return { ok: v > 3 && dh < -.15 && up() > .8, info: `${(v * 3.6).toFixed(0)} km/h, cap ${(dh * 180 / Math.PI).toFixed(0)}° (négatif = droite)` };
+});
+
+test('Pilote : pédale en bas à l\'arrêt → marche arrière, puis haut → marche avant', () => {
+  const s = W.spawn, a = flatHeading(s); resetCar(s.x, s.z, a); runPilot(.5, { steer: 0, pedal: 0 });
+  runPilot(2, { steer: 0, pedal: -1 }); const back = fwdSpeed(), g1 = ctrl.gear;
+  runPilot(3, { steer: 0, pedal: 1 }); const fwd = fwdSpeed(), g2 = ctrl.gear;
+  return { ok: g1 < 0 && back < -1 && g2 > 0 && fwd > 1, info: `R à ${(back * 3.6).toFixed(0)} km/h, puis D à ${(fwd * 3.6).toFixed(0)} km/h` };
+});
+
+test('Pilote : pédale relâchée → le 4x4 s\'arrête et tient', () => {
+  const s = W.spawn, a = flatHeading(s); resetCar(s.x, s.z, a);
+  runPilot(2, { steer: 0, pedal: 1 }); runPilot(5, { steer: 0, pedal: 0 });
+  const v = car.v.length();
+  return { ok: v < .3, info: `vitesse résiduelle ${v.toFixed(2)} m/s` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

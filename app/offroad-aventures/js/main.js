@@ -1,17 +1,17 @@
 // Point d'entrée : assemble monde, véhicule, effets, interface et boucle de jeu.
-import { T, renderer, scene, camera, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
+import { T, renderer, scene, camera, cam3, activeCam, applyViewMode, viewDir, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
 import { water, buildView } from './render/world-view.js';
 import { W, generate, sample, wl, SURF } from './world/terrain.js';
-import { car, wheels, ctrl, phys, step, control, resetCar, setImpact, PH, REST } from './vehicle/physics.js';
+import { car, wheels, ctrl, phys, step, control, controlPilot, toggleGear, resetCar, setImpact, PH, REST } from './vehicle/physics.js';
 import { carG, wheelViz } from './vehicle/model.js';
 import { addMark, clearMarks, emit, updParticles } from './fx/particles.js';
 import { waterFX, clearWaterFX } from './fx/water.js';
 import { resetBirds, updBirds, birds, flocks } from './fx/birds.js';
 import { initAudio, toggleSound, burst, updAudio, impact, suspend } from './fx/audio.js';
-import { inp, initInput, keyInput, rotateView } from './ui/input.js';
+import { inp, pad, camIn, settings, setControlMode, initInput, keyInput, rotateView } from './ui/input.js';
 import { toast, tickToast, updateHud, perf, perfSample, perfTick, togglePerf } from './ui/hud.js';
 import { VERSION, MILESTONE } from './version.js';
-import { clamp, lerp, PI } from './util.js';
+import { clamp, lerp, wrap, PI } from './util.js';
 
 const $ = id => document.getElementById(id);
 setImpact(impact);
@@ -19,7 +19,7 @@ for (const wh of wheels) Object.assign(wh, { vis: REST, last: new T.Vector3(), h
 
 // --- état de jeu
 const G = { running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0 };
-function respawn(x, z, yaw) { resetCar(x, z, yaw); G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
+function respawn(x, z, yaw) { resetCar(x, z, yaw); chase.init = false; G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
 function newIsle(sd) {
   generate(sd); buildView();
   respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn };
@@ -30,7 +30,25 @@ function newIsle(sd) {
 
 // --- interface
 $('ver').textContent = 'v' + VERSION; $('verMs').textContent = MILESTONE; $('verChip').textContent = 'v' + VERSION;
+// réglages mémorisés (vue, commandes) — facultatif : le jeu marche sans stockage
+const saved = (() => { try { return JSON.parse(localStorage.getItem('oa-settings') || '{}'); } catch (e) { return {}; } })();
+view.mode = saved.view === 'iso' ? 'iso' : 'chase'; settings.ctl = saved.ctl === 'balade' ? 'balade' : 'pilote';
+const save = () => { try { localStorage.setItem('oa-settings', JSON.stringify({ view: view.mode, ctl: settings.ctl })); } catch (e) {} };
+const HINTS = { pilote: 'Pouce gauche : volant · pouce droit : gaz / frein', balade: 'Pose un doigt et pousse vers où aller' };
+function setView(m) {
+  view.mode = m; document.body.classList.toggle('iso', m === 'iso'); applyViewMode();
+  $('bView').textContent = m === 'iso' ? '3D' : 'ISO'; save();
+}
+function setCtl(m) {
+  setControlMode(m); $('bCtl').classList.toggle('on', m === 'balade'); $('bCtl').setAttribute('aria-pressed', m === 'balade');
+  $('hint').textContent = HINTS[m]; save();
+}
 initInput({ onFirstTouch: () => { $('hint').style.opacity = 0; } });
+setView(view.mode); setCtl(settings.ctl);
+$('bView').onclick = () => setView(view.mode === 'iso' ? 'chase' : 'iso');
+$('bCtl').onclick = () => setCtl(settings.ctl === 'pilote' ? 'balade' : 'pilote');
+$('bGear').onclick = () => toggleGear();
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'v') $('bView').click(); if (k === 'c') $('bCtl').click(); });
 $('bRotL').onclick = () => rotateView(-1); $('bRotR').onclick = () => rotateView(1);
 $('bFix').onclick = () => {
   $('bFix').classList.remove('pulse'); const h = sample(car.p.x, car.p.z);
@@ -51,6 +69,37 @@ function adaptDpr(dt) {
   else if (perf.frameEma < 13 && d < maxDpr && dprT > 6) { setDpr(Math.min(maxDpr, d + .25)); dprT = 0; }
 }
 
+// --- caméras
+// 3D : derrière le véhicule, orbite au doigt, retour automatique, jamais sous le sol.
+const chase = { yaw: 0, off: 0, pitch: .36, init: false };
+const _ct = new T.Vector3();
+function updateCamera(dt) {
+  if (view.mode === 'iso') {
+    view.az += (view.azT - view.az) * Math.min(1, dt * 7);
+    _lead.set(car.v.x, 0, car.v.z).multiplyScalar(.55).add(car.p);
+    tgt.lerp(_lead, 1 - Math.exp(-dt * 4));
+    camera.position.set(tgt.x + Math.sin(view.az) * Math.cos(EL) * 150, tgt.y + Math.sin(EL) * 150, tgt.z + Math.cos(view.az) * Math.cos(EL) * 150);
+    camera.lookAt(tgt); camera.updateMatrixWorld();
+    viewDir.subVectors(camera.position, tgt).normalize();
+    return;
+  }
+  _f.set(0, 0, 1).applyQuaternion(car.q);
+  const behind = Math.atan2(_f.x, _f.z) + PI;
+  chase.off += camIn.dyaw; chase.pitch = clamp(chase.pitch + camIn.dpitch, .06, 1.2); camIn.dyaw = camIn.dpitch = 0;
+  if (performance.now() - camIn.lastDrag > 1600) { chase.off = wrap(chase.off) * Math.exp(-dt * 1.4); chase.pitch += (.36 - chase.pitch) * Math.min(1, dt * .8); }
+  if (!chase.init) { chase.yaw = behind; chase.init = true; }
+  chase.yaw += wrap(behind + chase.off - chase.yaw) * Math.min(1, dt * 3);
+  // vise un peu devant le 4x4 pour le placer dans le tiers bas ; recule davantage en portrait
+  _ct.set(car.p.x + Math.sin(behind) * -2.2, car.p.y + 1.2, car.p.z + Math.cos(behind) * -2.2);
+  tgt.lerp(_ct, 1 - Math.exp(-dt * 10));
+  const portrait = innerWidth < innerHeight, dist = (portrait ? 14 : 10.5) / view.zoom3, cp = Math.cos(chase.pitch);
+  cam3.position.set(tgt.x + Math.sin(chase.yaw) * cp * dist, tgt.y + Math.sin(chase.pitch) * dist, tgt.z + Math.cos(chase.yaw) * cp * dist);
+  const floor = Math.max(sample(cam3.position.x, cam3.position.z), wl(cam3.position.x, cam3.position.z)) + 1.2;
+  if (cam3.position.y < floor) cam3.position.y = floor;
+  cam3.lookAt(tgt); cam3.updateMatrixWorld();
+  viewDir.subVectors(cam3.position, tgt).normalize();
+}
+
 // --- boucle
 let acc = 0, last = performance.now();
 const _lead = new T.Vector3(), _u = new T.Vector3(), _f = new T.Vector3(), _r = new T.Vector3();
@@ -60,7 +109,7 @@ function frame(now) {
   let physMs = 0;
   if (G.running) {
     keyInput();
-    const spd = control(dt, inp, view.az, G.stalled);
+    const spd = settings.ctl === 'pilote' ? controlPilot(dt, pad, G.stalled) : control(dt, inp, view.mode === 'iso' ? view.az : chase.yaw, G.stalled);
     const p0 = performance.now();
     acc += dt; let n = 0; while (acc >= PH && n < 14) { step(PH); acc -= PH; n++; } if (n >= 14) acc = 0;
     physMs = performance.now() - p0;
@@ -107,20 +156,18 @@ function frame(now) {
     G.hudT -= dt;
     if (G.hudT <= 0) {
       G.hudT = .1; const cw = wheels.find(w => w.contact);
+      $('bGear').textContent = ctrl.gear > 0 ? 'D' : 'R'; $('bGear').classList.toggle('rev', ctrl.gear < 0);
       updateHud({ kmh: Math.round(Math.abs(spd) * 3.6), gear: ctrl.gear > 0 ? 'D' : 'R', pitch: Math.asin(clamp(_f.y, -1, 1)) * 180 / PI, roll: Math.asin(clamp(-_r.y, -1, 1)) * 180 / PI,
         surface: inWater ? (depth > .55 ? 'Gué profond' : 'Gué') : cw ? SURF[cw.surf] : 'En l\'air' });
     }
     tickToast(dt);
   }
-  // caméra isométrique qui suit avec un peu d'avance
-  view.az += (view.azT - view.az) * Math.min(1, dt * 7);
-  _lead.set(car.v.x, 0, car.v.z).multiplyScalar(.55).add(car.p);
-  tgt.lerp(_lead, 1 - Math.exp(-dt * 4));
-  camera.position.set(tgt.x + Math.sin(view.az) * Math.cos(EL) * 150, tgt.y + Math.sin(EL) * 150, tgt.z + Math.cos(view.az) * Math.cos(EL) * 150);
-  camera.lookAt(tgt); camera.updateMatrixWorld(); cutU.value.set(car.p.x, car.p.y + .3, car.p.z).applyMatrix4(camera.matrixWorldInverse);
+  updateCamera(dt);
+  const cam = activeCam();
+  cutU.value.set(car.p.x, car.p.y + .3, car.p.z).applyMatrix4(cam.matrixWorldInverse);
   sun.position.copy(tgt).addScaledVector(SUN, 90); sun.target.position.copy(tgt);
   water.position.set(Math.round(tgt.x / 2) * 2, 0, Math.round(tgt.z / 2) * 2);
-  renderer.render(scene, camera);
+  renderer.render(scene, cam);
   perfSample(rawMs, physMs); perfTick(dt); if (G.running) adaptDpr(dt);
 }
 
@@ -133,6 +180,6 @@ go.onclick = () => { initAudio(); $('intro').remove(); G.running = true; $('hint
 document.addEventListener('visibilitychange', () => { suspend(document.hidden); last = performance.now(); });
 window.__ready = true;
 // Accès de débogage (console / tests navigateur).
-window.__dbg = { G, W, car, wheels, inp, ctrl, sample, wl, tgt, birds, flocks, perf, VERSION,
+window.__dbg = { G, W, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
   setZoom: z => { view.zoom = z; frustum(); }, setRun: v => { G.running = v; }, togglePerf,
   get bridge() { return W.bridge; }, get ford() { return W.ford; }, get river() { return W.river; }, get spawn() { return W.spawn; } };

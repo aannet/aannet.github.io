@@ -143,6 +143,30 @@ export function control(dt, inp, az, stalled) {
   return spd;
 }
 
+// Commande « pilote » : pad = {steer -1..1 (droite +), pedal -1..1 (gaz +, frein -)}.
+// Pédale en bas maintenue à l'arrêt → marche arrière (la pédale s'inverse : bas = gaz, haut = frein).
+let revT = 0;
+export function controlPilot(dt, pad, stalled) {
+  _f.set(0, 0, 1).applyQuaternion(car.q);
+  const spd = car.v.dot(_f), p = stalled ? 0 : pad.pedal;
+  ctrl.brake = 0; ctrl.hold = false; ctrl.throttle = 0;
+  if (ctrl.gear > 0 && p < -.15 && spd < .6) { revT += dt; if (revT > .3) { ctrl.gear = -1; revT = 0; } }
+  else if (ctrl.gear < 0 && p > .15 && spd > -.6) { revT += dt; if (revT > .3) { ctrl.gear = 1; revT = 0; } }
+  else revT = 0;
+  const intent = ctrl.gear > 0 ? p : -p;
+  if (intent > .05) ctrl.throttle = Math.pow(intent, 1.3);
+  else if (intent < -.05) ctrl.brake = -intent;
+  else if (Math.abs(spd) < .7) ctrl.hold = true;
+  else ctrl.brake = .2;                              // frein moteur (≈2,5 m/s²)
+  const maxS = .62 / (1 + Math.abs(spd) / 9);
+  ctrl.steerT = -clamp(pad.steer, -1, 1) * maxS;     // +x local = gauche du véhicule
+  ctrl.steer += clamp(ctrl.steerT - ctrl.steer, -2.6 * dt, 2.6 * dt);
+  ctrl.drive = ctrl.gear > 0 ? ctrl.throttle * 13500 * clamp(1 - Math.max(0, spd) / 25, 0, 1)
+                             : -ctrl.throttle * 9000 * clamp(1 - Math.max(0, -spd) / 8, 0, 1);
+  return spd;
+}
+export function toggleGear() { _f.set(0, 0, 1).applyQuaternion(car.q); if (Math.abs(car.v.dot(_f)) < 1.2) ctrl.gear = -ctrl.gear; return ctrl.gear; }
+
 // Inverse de la conversion écran → monde de control() : direction monde voulue → joystick.
 export function worldToStick(wx, wz, az, mag = 1) {
   const sa = Math.sin(az), ca = Math.cos(az);

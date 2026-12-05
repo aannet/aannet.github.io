@@ -1,5 +1,5 @@
 // Effets d'eau autour du véhicule : ondes éclairées (sillage en V), écume sur la coque, remous, gouttes.
-import { T, scene, uTime, SUN, EL, view } from '../render/ctx.js';
+import { T, scene, uTime, SUN, viewDir } from '../render/ctx.js';
 import { NOISE } from '../render/geom.js';
 import { clamp, lerp, PI } from '../util.js';
 import { current } from '../world/terrain.js';
@@ -64,7 +64,7 @@ export function waterFX(dt, wlc, depth, stalled) {
   layer.visible = colU.uA.value > .02 || uTime.value - lastSrc < 2.5;
   if (layer.visible) {
     layer.position.set(car.p.x, wlc + .06, car.p.z); colU.uCar.value.set(car.p.x, car.p.z, yaw); colU.uCur.value.set(cx, cz);
-    colU.uL.value.copy(SUN); colU.uV.value.set(Math.sin(view.az) * Math.cos(EL), Math.sin(EL), Math.cos(view.az) * Math.cos(EL));
+    colU.uL.value.copy(SUN); colU.uV.value.copy(viewDir);
   }
   if (inW && !wasIn) wave(car.p.x, car.p.z, .7);
   if (inW) {

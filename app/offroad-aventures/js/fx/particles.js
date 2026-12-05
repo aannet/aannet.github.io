@@ -29,7 +29,7 @@ const pV = new Float32Array(PMAX * 3), pL = new Float32Array(PMAX), pML = new Fl
 const pGeo = new T.BufferGeometry();
 pGeo.setAttribute('position', new T.BufferAttribute(pPos, 3)); pGeo.setAttribute('aColor', new T.BufferAttribute(pCol, 3)); pGeo.setAttribute('aAlpha', new T.BufferAttribute(pA, 1)); pGeo.setAttribute('aSize', new T.BufferAttribute(pSz, 1));
 const pMat = new T.ShaderMaterial({ uniforms: pU, transparent: true, depthWrite: false,
-  vertexShader: 'attribute vec3 aColor;attribute float aAlpha;attribute float aSize;uniform float uScale;varying vec3 vC;varying float vA;void main(){vC=aColor;vA=aAlpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=aSize*uScale;}',
+  vertexShader: 'attribute vec3 aColor;attribute float aAlpha;attribute float aSize;uniform float uScale;uniform float uScaleP;uniform float uPersp;varying vec3 vC;varying float vA;void main(){vC=aColor;vA=aAlpha;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=uPersp>.5?aSize*uScaleP/max(-mv.z,.3):aSize*uScale;}',
   fragmentShader: 'varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC,vA*smoothstep(.5,.15,d));}' });
 const pts = new T.Points(pGeo, pMat); pts.frustumCulled = false; pts.renderOrder = 3; scene.add(pts);
 let pNext = 0;

@@ -1,0 +1,104 @@
+# Offroad aventures — feuille de route
+
+Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.5.0 (M1a) · https://aannet.github.io/app/offroad-aventures/
+
+## Décisions prises
+
+| Sujet | Décision | Confiance |
+|---|---|---|
+| Caméra | Caméra 3D perspective derrière le véhicule, orbite au doigt. **Bouton de bascule** vers la vue isométrique actuelle (vue maquette). | 75 % |
+| Commandes | Volant au pouce gauche, pédale analogique gaz/frein au pouce droit, boutons D / R / L (gamme courte) et blocage. Le joystick absolu reste disponible en mode balade. | 80 % |
+| Profondeur de simulation | Arcade-sim : vitesse de roue simulée, patinage, enfoncement, 2 gammes, blocages en boutons. Pas d'embrayage manuel ni de modèle de pneu complet. Vitesse plafonnée vers 40 km/h. | 80 % |
+| Code | Modules ES sans build, three 0.160 par importmap, physique et terrain indépendants du rendu, tests de scénario sous Node. | 85 % |
+| Version | Semver visible sur l'écran d'accueil et en jeu (`js/version.js`). | — |
+
+## Fait
+
+**M0 · socle technique — v0.4.0 à 0.4.2**
+- 16 modules ES, physique et génération testables sous Node (`npm test`, 7 scénarios verts sur 7 graines).
+- Defender fusionné : ~120 maillages → 7. Scène complète : 19 appels de rendu, 183 k triangles.
+- Compteur de perf (bouton jauge), résolution dynamique ×1,25 à ×2.
+- Mesure S23 (5 déc.) : **60 fps, 16,7 ms par image, physique 0,23 ms**, en dézoom max. 60 fps est le plafond de l'écran : il reste de la marge.
+- Reste à vérifier : tenue de la résolution à ×2 après 10 min (chauffe). Non bloquant.
+
+**M1a · commandes et caméra — v0.5.0** (en test)
+- Caméra 3D derrière le véhicule (orbite au doigt, retour automatique, brouillard et ciel), bouton ISO / 3D pour la vue maquette.
+- Volant pouce gauche, pédale analogique pouce droit (frein puis marche arrière à l'arrêt), bouton D / R, frein moteur.
+- Mode balade (joystick absolu) via le bouton volant ; vue et commandes mémorisées.
+- 10 scénarios physiques verts sur 7 îles, dont 3 pour la commande pilote.
+
+## Vitesse de développement recalée
+
+M0 était estimé à 2 jours-homme. Il a pris environ **1 h de session** (code, tests, vérification, publication), plus un aller-retour de test sur le téléphone.
+
+Le code n'est donc plus le goulot d'étranglement. Ce qui limite maintenant :
+1. **Les boucles de test sur le téléphone.** Le ressenti (boue, dosage, caméra) ne se valide qu'en main. Compter 2 à 4 allers-retours par jalon qui touche aux sensations.
+2. **Le réglage fin.** Les jalons de pur code (M0, M2) passent en une session ; ceux de ressenti (M1b) demandent plusieurs sessions même si le code est rapide.
+3. **Ce que l'environnement de test ne voit pas** : ni la 3D réelle du viewer d'artifact, ni le téléphone. Les tests Node couvrent la physique, pas le rendu.
+
+Unité retenue : **la session** (1 à 2 h de travail avec l'IA + un test sur S23 entre deux).
+
+| Jalon | Estimation initiale | Estimation recalée | Confiance |
+|---|---|---|---|
+| M0 socle | 2 j-h | **fait, ~1 h** | — |
+| M1a commandes + caméra | (inclus dans M1 : 8-10 j-h) | 1 session + 1-2 tests | 75 % |
+| M1b boue + modèle de roue | (inclus dans M1) | 2-3 sessions + 3-4 tests | 60 % |
+| M2 treuil + récupération | 3-4 j-h | 1 session + 1 test | 80 % |
+| M3 un contrat jouable | 5-7 j-h | 2 sessions + 2 tests | 70 % |
+| M4 méta (argent, upgrades, île du jour) | 5-7 j-h | 2 sessions + tests à plusieurs | 60 % |
+| **Total M1-M4** | 23-30 j-h | **8-9 sessions**, soit 2 à 4 semaines au rythme soirées / week-ends | 65 % |
+
+Le risque principal n'est pas le volume mais **M1b** : rendre la boue amusante (ni collante, ni glissante) est un travail de réglage dont la durée ne se compresse pas avec l'IA.
+
+## Jalons
+
+### M1a · commandes et caméra — v0.5.0
+Objectif joueur : « je dose mon accélération et je vois enfin le relief ».
+- Caméra 3D perspective derrière le véhicule (FOV ~40°), glisser pour orbiter, retour automatique derrière le 4x4, pincer pour zoomer.
+- **Bouton de bascule de vue** : caméra 3D ↔ vue isométrique actuelle.
+- Commandes : volant (glissière) pouce gauche, pédale analogique pouce droit (haut = gaz, bas = frein puis marche arrière), boutons D / R.
+- Mode balade : le joystick absolu actuel, sélectionnable.
+- Fini quand : on traverse le gué et le pont aux nouvelles commandes sans frustration ; les deux vues marchent ; 60 fps conservés.
+
+### M1b · la boue — v0.6.0
+Objectif joueur : « je me suis planté parce que j'ai trop accéléré, je m'en suis sorti en dosant ».
+- Une zone de boue fixe en fond de vallée près du gué (~60 × 60 m), couche séparée par blocs de 16 m (64 × 64 texels de 25 cm).
+- Roue : vitesse de rotation simulée, taux de glissement, courbe d'adhérence par sol, enfoncement qui croît avec le patinage, résistance au roulement qui croît avec la profondeur.
+- Transmission : moteur à courbe de couple, gamme courte (L), blocage central puis blocage des ponts. Vitesse plafonnée vers 40 km/h.
+- Ornières persistantes (texture mise à jour par rectangles), caisse qui se salit, son indexé sur le vrai régime.
+- Tests ajoutés : « plein gaz dans la boue → bloqué en moins de 5 s », « gamme courte à 30 % de gaz → traverse en moins de 40 s ».
+- Fini quand : la tension patiner/doser se ressent sans explication ; la gamme courte sert vraiment ; plus de 55 fps dans la boue.
+- Réglage du ressenti limité à 3 sessions.
+
+### M2 · treuil et récupération — v0.7.0
+- Treuil sur arbres, rochers et poteaux (ancrages déjà connus), visée tactile, câble dessiné, contrainte de corde molle.
+- Détection « bloqué » avec suggestion d'action ; « recover » au dernier point sûr.
+- Fini quand : on sort de n'importe quel piège de la zone M1b sans reset.
+
+### M3 · un contrat jouable — v0.8.0
+- Cargaison (masse sur la galerie), carburant lié au régime et à la charge, jerricans.
+- Seuil de noyade lié au snorkel, limite de charge du pont.
+- 3-4 zones de boue placées par règles (fonds de vallée, abords du gué) ; carte avec brouillard et points de vue.
+- Fini quand : une session de 8-12 min avec un début, un choix de route, un échec possible et une fin.
+
+### M4 · méta — v0.9.0
+- Argent, 5 améliorations à effet mécanique lisible (pneus boue, snorkel, blocages, treuil, galerie).
+- Sauvegarde locale, île du jour à graine fixe, score temps / carburant.
+- Fini quand : l'envie de relancer une session existe chez au moins 3 testeurs sur 5.
+
+**v1.0** = M4 validé.
+
+## À ne pas faire
+
+Multijoueur, flotte de véhicules avant M4, embrayage manuel, modèle de pneu complet, dégâts par pièce, simulation GPU de la boue, mottes de boue physiques, météo, cycle jour/nuit, île plus grande, classement en ligne, retouches de l'eau et des goélands (déjà au niveau), déformation du maillage global du terrain.
+
+## Risques
+
+| Risque | Effet | Parade |
+|---|---|---|
+| Instabilité numérique roue/enfoncement à 240 Hz | Véhicule qui vibre ou s'envole | Intégration semi-implicite, limiteur anti-dépassement, tests de scénario |
+| Réglage de la boue interminable | M1b qui dérive | 3 sessions maximum, puis on fige |
+| Caméra 3D masquée par le relief | Perte de lisibilité | Coupe en transparence existante, recul et hauteur adaptatifs, bascule iso |
+| Chauffe du téléphone en session longue | Baisse de fps | Résolution dynamique déjà en place, budget 120 appels de rendu |
+| Commandes tactiles peu précises | Dosage impossible | Pédale analogique avec zone morte, retour visuel du % de gaz |
