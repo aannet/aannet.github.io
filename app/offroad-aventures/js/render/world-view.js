@@ -1,7 +1,8 @@
 // Rendu du monde : terrain à facettes, mer, rivière, écume du rivage, pont, balises, décor instancié.
 import { T, scene, uTime, cutaway } from './ctx.js';
 import { mergeParts, mt, NOISE } from './geom.js';
-import { W, H, WL, N, NP, CS, HALF, MUD, sample } from '../world/terrain.js';
+import { W, H, WL, N, NP, CS, HALF, MUD, BR, brAt, sample } from '../world/terrain.js';
+import { activeCam } from './ctx.js';
 import { PI } from '../util.js';
 
 // Mer : grille qui suit la caméra, vagues dans le shader.
@@ -43,7 +44,7 @@ const GEO = {
     [new T.CylinderGeometry(.34, .34, .07, 7), 0xf2a33a, mt(0, .5, 0)]]),
 };
 
-let parts = [];
+let parts = [], bridgeV = null;
 
 // --- boue : maillage fin (50 cm) qui suit la profondeur creusée par les roues
 const mudMat = cutaway(new T.MeshPhongMaterial({ vertexColors: true, transparent: true, shininess: 46, specular: 0x5a4c38, flatShading: true }));
@@ -143,22 +144,52 @@ export function buildView() {
     const sgm = new T.BufferGeometry(); sgm.setAttribute('position', new T.Float32BufferAttribute(fv, 3)); sgm.setAttribute('uv', new T.Float32BufferAttribute(fu, 2));
     const m = add(new T.Mesh(sgm, shoreMat)); m.renderOrder = 3; m.frustumCulled = false;
   }
-  // pont en bois (un maillage)
+  // pont suspendu : pylônes et ancrages fixes ; tablier, suspentes et câbles déformés à chaque image (updateBridge)
+  bridgeV = null;
   const b = W.bridge;
   if (b) {
-    const p = [], dy = u => (b.y(u + .05) - b.y(u - .05)) / .1; let n = 0;
-    for (let u = -b.LA - .4; u < b.LB + .4; u += .95, n++) {
-      const y = b.y(u), r = Math.atan(dy(u));
-      p.push([new T.BoxGeometry(.9, .13, 5.7), n % 2 ? 0x8b6a44 : 0x7a5b3a, mt(u, y - .07, 0, 0, 0, r)]);
-      for (const s2 of [-1, 1]) p.push([new T.BoxGeometry(1, .3, .22), 0x5f4630, mt(u, y - .25, s2 * 2.8, 0, 0, r)]);
-      if (n % 2 === 0 && u > -b.LA + 1.2 && u < b.LB - 1.2) for (const s2 of [-1, 1]) {
-        p.push([new T.BoxGeometry(.16, 1.15, .16), 0x5a4128, mt(u, y + .5, s2 * 2.85)]);
-        if (u + 1.9 < b.LB - 1.2) p.push([new T.BoxGeometry(1.95, .1, .1), 0x6e5236, mt(u + .95, b.y(u + .95) + 1.02, s2 * 2.85, 0, 0, Math.atan(dy(u + .95)))]);
+    const p = [], yA = b.y(-b.LA), yB = b.y(b.LB), TH = 4.6;
+    for (const [u, y, sg] of [[-b.LA - .3, yA, -1], [b.LB + .3, yB, 1]]) {
+      for (const s2 of [-1, 1]) {
+        p.push([new T.BoxGeometry(.38, TH + 1.2, .38), 0x5a4128, mt(u, y + TH / 2 - .5, s2 * (b.hw + .3))]);                    // pylône
+        p.push([new T.BoxGeometry(.6, .5, .6), 0x7c7468, mt(u, y - .6, s2 * (b.hw + .3))]);                                        // socle
+        const gu = u + sg * 5, gy = sample(b.cx + b.ax * gu + b.tx * s2 * (b.hw + .6), b.cz + b.az * gu + b.tz * s2 * (b.hw + .6));
+        const dx = gu - u, dy = gy - (y + TH), l = Math.hypot(dx, dy);
+        p.push([new T.BoxGeometry(l, .06, .06), 0x2e2a25, mt(u + dx / 2, y + TH + dy / 2, s2 * (b.hw + .3), 0, 0, Math.atan2(dy, dx))]);  // hauban arrière
+        p.push([new T.BoxGeometry(.7, .4, .7), 0x7c7468, mt(gu, gy + .1, s2 * (b.hw + .3))]);                                     // massif d'ancrage
       }
+      p.push([new T.BoxGeometry(.3, .3, 2 * b.hw + 1), 0x5a4128, mt(u, y + TH + .45, 0)]);                                          // traverse haute
+      p.push([new T.BoxGeometry(1.4, .5, 2 * b.hw + .4), 0x7c7468, mt(u + sg * .2, y - .3, 0)]);                                    // culée
     }
-    for (const u of [-b.w * .6, b.w * .6]) for (const s2 of [-1, 1]) { const y = b.y(u); p.push([new T.BoxGeometry(.4, y - b.bed + .3, .4), 0x4f3a26, mt(u, (y + b.bed) / 2 - .1, s2 * 2.1)]); }
     const m = add(new T.Mesh(mergeParts(p), vcMat()));
     m.position.set(b.cx, 0, b.cz); m.rotation.y = Math.atan2(-b.az, b.ax); m.castShadow = m.receiveShadow = true;
+    // pièces mobiles, instanciées
+    const nP = Math.ceil((b.LA + b.LB) / .5), nH = (BR.n - 2) * 2, nB = (BR.n - 1) * 2;
+    const iMat = () => cutaway(new T.MeshLambertMaterial({ flatShading: true }));
+    const planks = add(new T.InstancedMesh(new T.BoxGeometry(.42, .1, 2 * b.hw), iMat(), nP));
+    const beams = add(new T.InstancedMesh(new T.BoxGeometry(1, .22, .16), iMat(), nB));
+    const hang = add(new T.InstancedMesh(new T.BoxGeometry(.035, 1, .035), new T.MeshLambertMaterial({ color: 0x2e2a25 }), nH));
+    const c = new T.Color();
+    for (let i = 0; i < nP; i++) planks.setColorAt(i, c.setHex(i % 3 === 0 ? 0x7a5b3a : i % 3 === 1 ? 0x8b6a44 : 0x84643f));
+    for (let i = 0; i < nB; i++) beams.setColorAt(i, c.setHex(0x5f4630));
+    for (const im of [planks, beams, hang]) { im.castShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(T.DynamicDrawUsage); }
+    const cab = [-1, 1].map(() => { const g = new T.BufferGeometry(), pos = new Float32Array(33 * 2 * 3), idx = []; for (let i = 0; i < 32; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+      g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); const mm = add(new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x2e2a25, side: T.DoubleSide }))); mm.frustumCulled = false; return { g, pos }; });
+    bridgeV = { b, planks, beams, hang, cab, nP, TH };
+    updateBridge(true);
+  }
+  // deux planches sur le ravin, posées sur des traverses enterrées dans les berges
+  const pk = W.planks;
+  if (pk) {
+    const p = [], ry = Math.atan2(-pk.az, pk.ax), rz = Math.atan(pk.sl);
+    for (const s2 of [-1, 1]) {
+      p.push([new T.BoxGeometry(pk.L * 2, .2, pk.hw * 2 - .04), 0x8a6a45, mt(0, pk.y0 - .1, s2 * pk.off, 0, 0, rz)]);
+      p.push([new T.BoxGeometry(pk.L * 2 - .3, .04, .05), 0x5f4630, mt(0, pk.y0 + .005, s2 * pk.off + .1, 0, 0, rz)]);   // veine
+      p.push([new T.BoxGeometry(pk.L * 2 - .3, .04, .05), 0x5f4630, mt(0, pk.y0 + .005, s2 * pk.off - .12, 0, 0, rz)]);
+    }
+    for (const u of [-pk.L + .6, pk.L - .6]) p.push([new T.CylinderGeometry(.18, .18, 2.4, 7).rotateX(Math.PI / 2), 0x5e4127, mt(u, pk.y0 - .32 + pk.sl * u, 0)]);
+    const m = add(new T.Mesh(mergeParts(p), vcMat()));
+    m.position.set(pk.cx, 0, pk.cz); m.rotation.y = ry; m.castShadow = m.receiveShadow = true;
   }
   // balises du gué
   if (W.fordMarks.length) {
@@ -176,4 +207,52 @@ export function buildView() {
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     add(im, false);
   }
+}
+
+// Déforme le pont à chaque image selon l'état de la physique (flèche + roulis).
+const _m4 = new T.Matrix4(), _q4 = new T.Quaternion(), _e4 = new T.Euler(), _v4 = new T.Vector3(), _s4 = new T.Vector3(), _cp = new T.Vector3(), _ct = new T.Vector3(), _cs = new T.Vector3(), _ca = new T.Vector3();
+const W2 = (b, u, v, y, out) => out.set(b.cx + b.ax * u + b.tx * v, y, b.cz + b.az * u + b.tz * v);
+export function updateBridge(force) {
+  const V = bridgeV; if (!V) return;
+  const { b, planks, beams, hang, cab, nP, TH } = V, ry = Math.atan2(-b.az, b.ax), Lt = b.LA + b.LB;
+  const deckY = u => { const k = brAt(u); return b.y(u) + k.d; };
+  for (let i = 0; i < nP; i++) {
+    const u = -b.LA + (i + .5) * Lt / nP, k = brAt(u), y = b.y(u) + k.d, sl = (b.y(u + .05) - b.y(u - .05)) / .1 + k.s;
+    _q4.setFromEuler(_e4.set(k.r, ry, Math.atan(sl), 'YXZ')); // roulis autour de l'axe du pont
+    _m4.compose(W2(b, u, 0, y - .05, _v4), _q4, _s4.set(1, 1, 1)); planks.setMatrixAt(i, _m4);
+  }
+  let j = 0;
+  for (let i = 0; i < BR.n - 1; i++) {
+    const u0 = BR.u0 + i * BR.du, u1 = u0 + BR.du, um = (u0 + u1) / 2, k = brAt(um);
+    const y0 = deckY(u0), y1 = deckY(u1), sl = (y1 - y0) / BR.du;
+    for (const s2 of [-1, 1]) {
+      const y = (y0 + y1) / 2 + k.r * s2 * b.hw - .17;
+      _q4.setFromEuler(_e4.set(0, ry, Math.atan(sl), 'YXZ'));
+      _m4.compose(W2(b, um, s2 * (b.hw - .05), y, _v4), _q4, _s4.set(Math.hypot(BR.du, y1 - y0) + .02, 1, 1)); beams.setMatrixAt(j++, _m4);
+    }
+  }
+  // câbles porteurs : parabole entre les têtes de pylônes, abaissée comme le tablier qu'ils portent
+  const yA = b.y(-b.LA) + TH, yB = b.y(b.LB) + TH, cable0 = u => { const t = (u + b.LA) / Lt; return yA + (yB - yA) * t - (TH - 1.05 + (yA + yB) / 2 - TH - b.y((b.LB - b.LA) / 2)) * 4 * t * (1 - t); };
+  const cableY = (u, s2) => { const k = brAt(u), t = (u + b.LA) / Lt, w = Math.min(1, 4 * t * (1 - t) * 1.6); return cable0(u) + (k.d + k.r * s2 * b.hw) * w; };
+  j = 0;
+  for (let i = 1; i < BR.n - 1; i++) {
+    const u = BR.u0 + i * BR.du, k = brAt(u), yd = b.y(u) + k.d;
+    for (const s2 of [-1, 1]) {
+      const ye = yd + k.r * s2 * b.hw, yc = cableY(u, s2), h = Math.max(.05, yc - ye);
+      _m4.compose(W2(b, u, s2 * (b.hw + .08), ye + h / 2, _v4), _q4.identity(), _s4.set(1, h, 1)); hang.setMatrixAt(j++, _m4);
+    }
+  }
+  const cam = activeCam(); cam.getWorldPosition(_cp);
+  cab.forEach(({ g, pos }, si) => {
+    const s2 = si ? 1 : -1;
+    for (let i = 0; i <= 32; i++) {
+      const u = -b.LA - .3 + (Lt + .6) * i / 32; W2(b, u, s2 * (b.hw + .08), cableY(Math.max(-b.LA, Math.min(b.LB, u)), s2), _ct);
+      _ca.set(b.ax, (cableY(Math.min(b.LB, u + .1), s2) - cableY(Math.max(-b.LA, u - .1), s2)) / .2, b.az).normalize();
+      _cs.subVectors(_cp, _ct).cross(_ca).normalize().multiplyScalar(.045);
+      pos.set([_ct.x + _cs.x, _ct.y + _cs.y, _ct.z + _cs.z, _ct.x - _cs.x, _ct.y - _cs.y, _ct.z - _cs.z], i * 6);
+    }
+    g.attributes.position.needsUpdate = true;
+  });
+  planks.instanceMatrix.needsUpdate = beams.instanceMatrix.needsUpdate = hang.instanceMatrix.needsUpdate = true;
+  if (force) { planks.instanceColor.needsUpdate = beams.instanceColor.needsUpdate = true; }
 }

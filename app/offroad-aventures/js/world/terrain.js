@@ -17,11 +17,19 @@ export const SURF = ['Fond marin', 'Sable mouillé', 'Sable', 'Herbe', 'Terre', 
 // Boue : grille fine (25 cm) posée sur le terrain. depth = enfoncement (m, positif vers le bas),
 // soft = souplesse 0..1 (0 = pas de boue). Le terrain dessous est abaissé de HL pour rester caché.
 export const HL = new Float32Array(NP * NP);
+// Pont suspendu : tablier en chaîne de nœuds (flèche d et roulis r par nœud), mis à jour par la physique.
+export const BR = { on: false, n: 0, u0: 0, du: 1, d: new Float32Array(0), dv: new Float32Array(0), r: new Float32Array(0), rv: new Float32Array(0), fz: new Float32Array(0), tq: new Float32Array(0) };
+export function brAt(u) {   // flèche, pente de flèche, roulis à l'abscisse u du tablier
+  if (!BR.on) { _br.d = 0; _br.s = 0; _br.r = 0; return _br; }
+  const f = Math.min(BR.n - 1.001, Math.max(0, (u - BR.u0) / BR.du)), i = f | 0, a = f - i;
+  _br.d = BR.d[i] + (BR.d[i + 1] - BR.d[i]) * a; _br.s = (BR.d[i + 1] - BR.d[i]) / BR.du; _br.r = BR.r[i] + (BR.r[i + 1] - BR.r[i]) * a; return _br;
+}
+const _br = { d: 0, s: 0, r: 0 };
 export const MUD = { on: false, x0: 0, z0: 0, n: 0, cs: .25, cx: 0, cz: 0, R: 0, side: 1, soft: null, depth: null, base: null, dirty: null };
 
 // État du monde courant, partagé par la physique, le rendu et le jeu.
 export const W = {
-  seed: 0, river: [], bridge: null, ford: null, crossings: [], perches: [],
+  seed: 0, river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
   spawn: { x: 0, z: 0, yaw: 0 }, obstacles: [], fordMarks: [],
   decor: { pine: [], oak: [], palm: [], rock: [], stump: [] }, geo: null, anchors: [],
 };
@@ -41,10 +49,13 @@ export const nearRiver = (x, z, m) => W.river.some(p => (p.x - x) ** 2 + (p.z - 
 const crossUV = (c, x, z) => { const dx = x - c.cx, dz = z - c.cz; return [dx * c.ax + dz * c.az, dx * c.tx + dz * c.tz]; };
 export const onRoad = (x, z) => W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 2.4 && ((u > -c.LA - 16 && u < -c.LA + 1.5) || (u > c.LB - 1.5 && u < c.LB + 16)); });
 const nearCross = (x, z) => W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 6 && u > -c.LA - 18 && u < c.LB + 18; });
+// Ravin : distance au ravin (m) dans son repère, pour l'éviter (décor, boue, départ).
+export const inGully = (x, z, m) => { const g = W.gully; if (!g) return false; const dx = x - g.cx, dz = z - g.cz, s = dx * g.gx + dz * g.gz, a = dx * g.nx + dz * g.nz; return (Math.abs(s) < g.L + m && Math.abs(a) < g.wt + m) || (Math.abs(s) < 3.5 + m && Math.abs(a) < 18); };   // + couloir d'approche des planches
 
 // Échantillonne la surface (terrain à facettes + tablier du pont) : hauteur, pente, type de sol.
 export const S = { h: 0, dx: 0, dz: 0, t: 0 };
-export function sample(x, z) {
+// yref : hauteur du point qui interroge ; le tablier et les planches ne comptent que s'il n'est pas déjà dessous.
+export function sample(x, z, yref = 1e9) {
   const gx = (x + HALF) / CS, gz = (z + HALF) / CS;
   if (gx < 0 || gz < 0 || gx >= N || gz >= N) { S.h = -9; S.dx = 0; S.dz = 0; S.t = 0; return -9; }
   const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j, k = j * NP + i;
@@ -71,8 +82,16 @@ export function sample(x, z) {
   if (b) {
     const dx = x - b.cx, dz = z - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz;
     if (u > -b.LA && u < b.LB && Math.abs(v) < b.hw) {
-      const y = b.y(u);
-      if (y > S.h) { const d = (b.y(u + .05) - b.y(u - .05)) / .1; S.h = y; S.dx = d * b.ax; S.dz = d * b.az; S.t = 7; }
+      const k = brAt(u), y = b.y(u) + k.d + k.r * v;
+      if (y > S.h && yref > y - .4) { const d = (b.y(u + .05) - b.y(u - .05)) / .1 + k.s; S.h = y; S.dx = d * b.ax + k.r * b.tx; S.dz = d * b.az + k.r * b.tz; S.t = 7; }
+    }
+  }
+  const pk = W.planks;
+  if (pk) {
+    const dx = x - pk.cx, dz = z - pk.cz, u = dx * pk.ax + dz * pk.az, v = dx * pk.tx + dz * pk.tz;
+    if (Math.abs(u) < pk.L && (Math.abs(v - pk.off) < pk.hw || Math.abs(v + pk.off) < pk.hw)) {
+      const y = pk.y0 + pk.sl * u;
+      if (y > S.h - .02 && yref > y - .4) { S.h = y; S.dx = pk.sl * pk.ax; S.dz = pk.sl * pk.az; S.t = 7; }
     }
   }
   return S.h;
@@ -121,7 +140,7 @@ function createMud(sd) {
       const cx = p.x + pax * sg * (p.w + off), cz = p.z + paz * sg * (p.w + off); let ok = 0, sum = 0, sum2 = 0;
       for (let a = 0; a < 12; a++) for (const r of [0, 6, 12]) {
         const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, h = sample(x, z);
-        if (h - wl(x, z) > .25 && Math.hypot(S.dx, S.dz) < .3 && !nearBridge(x, z) && Math.hypot(x - W.spawn.x, z - W.spawn.z) > R + 8) ok++;
+        if (h - wl(x, z) > .25 && Math.hypot(S.dx, S.dz) < .3 && !nearBridge(x, z) && !inGully(x, z, 6) && Math.hypot(x - W.spawn.x, z - W.spawn.z) > R + 8) ok++;
         sum += h; sum2 += h * h;
       }
       const cost = sum2 / 36 - (sum / 36) ** 2 + (off - 22) ** 2 * .01 + pen;
@@ -188,7 +207,7 @@ export function generate(sd) {
   };
 
   // --- tracé de la rivière en plan : d'un massif intérieur jusqu'à la côte
-  WL.fill(-100); FX.fill(0); FZ.fill(0); W.bridge = null; W.river = []; W.ford = null; W.crossings = [];
+  WL.fill(-100); FX.fill(0); FZ.fill(0); W.bridge = null; BR.on = false; W.river = []; W.ford = null; W.crossings = [];
   const th0 = rnd() * 2 * PI, rS = lerp(26, 40, rnd()), sx = Math.sin(th0) * rS, sz = Math.cos(th0) * rS;
   const thm = th0 + (rnd() - .5) * .9; let mr = 60; while (mr < 175 && hFn(Math.sin(thm) * mr, Math.cos(thm) * mr) > -1.5) mr += 2;
   const mx = Math.sin(thm) * mr, mz = Math.cos(thm) * mr, dxm = mx - sx, dzm = mz - sz, dl = Math.hypot(dxm, dzm), pxn = -dzm / dl, pzn = dxm / dl, ph = rnd() * 10;
@@ -258,10 +277,13 @@ export function generate(sd) {
     }
     if (bb) {
       const { p, ax, az, LA, LB, hA, hB } = bb, Lt = LA + LB, base = u => hA + (hB - hA) * (u + LA) / Lt, arch = Math.max(.35, p.sf + 1.45 - base(0));
-      W.bridge = { cx: p.x, cz: p.z, ax, az, tx: p.tx, tz: p.tz, LA, LB, hw: 2.85, w: p.w, bed: p.bed, y: u => base(u) + arch * Math.sin(PI * clamp((u + LA) / Lt, 0, 1)) };
+      W.bridge = { cx: p.x, cz: p.z, ax, az, tx: p.tx, tz: p.tz, LA, LB, hw: 1.75, w: p.w, bed: p.bed, y: u => base(u) + arch * Math.sin(PI * clamp((u + LA) / Lt, 0, 1)) };
+      const n = Math.max(6, Math.round(Lt / 1.1) + 1);
+      Object.assign(BR, { on: true, n, u0: -LA, du: Lt / (n - 1), d: new Float32Array(n), dv: new Float32Array(n), r: new Float32Array(n), rv: new Float32Array(n), fz: new Float32Array(n), tq: new Float32Array(n) });
       W.crossings.push(W.bridge);
     }
   }
+  placeGully(sd);
   // --- facettes : type de sol et couleur par triangle
   const tri = N * N * 2, pos = new Float32Array(tri * 9), nor = new Float32Array(tri * 9), col = new Float32Array(tri * 9);
   const C = {}; ['d0e0b4', '2a6a73', 'c9b27c', 'ead7a2', '6f9a45', '8db35a', 'a6a560', '8c7550', '8a8580', 'aaa59b', 'a39a86', '3d6f6a', '9b7f55'].forEach(h => C[h] = new Color('#' + h));
@@ -298,18 +320,15 @@ export function generate(sd) {
     const a = rnd() * 2 * PI; let r = 165, ok = false;
     while (r > 10) { const x = Math.sin(a) * r, z = Math.cos(a) * r; if (sample(x, z) > .45) { ok = true; break; } r -= 1; }
     if (!ok) continue; r -= 4; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = sample(x, z);
-    if (h < 1.3 && Math.hypot(S.dx, S.dz) < .12 && h - wl(x, z) > .4 && !nearRiver(x, z, 8)) { W.spawn = { x, z, yaw: Math.atan2(-x, -z) }; break; }
+    if (h < 1.3 && Math.hypot(S.dx, S.dz) < .12 && h - wl(x, z) > .4 && !nearRiver(x, z, 8) && !inGully(x, z, 25)) { W.spawn = { x, z, yaw: Math.atan2(-x, -z) }; break; }
   }
   // --- obstacles fixes : poteaux du pont, balises du gué
   W.obstacles = []; W.fordMarks = [];
   const b = W.bridge;
   if (b) {
-    let n = 0;
-    for (let u = -b.LA - .4; u < b.LB + .4; u += .95, n++) {
-      const y = b.y(u);
-      if (n % 2 === 0 && u > -b.LA + 1.2 && u < b.LB - 1.2) for (const s2 of [-1, 1])
-        W.obstacles.push({ x: b.cx + b.ax * u + b.tx * s2 * 2.85, z: b.cz + b.az * u + b.tz * s2 * 2.85, r: .16, top: y + 3 });
-    }
+    // suspentes au bord du tablier (garde-corps) et pieds des pylônes
+    for (let i = 1; i < BR.n - 1; i++) { const u = BR.u0 + i * BR.du; for (const s2 of [-1, 1]) W.obstacles.push({ x: b.cx + b.ax * u + b.tx * s2 * (b.hw + .08), z: b.cz + b.az * u + b.tz * s2 * (b.hw + .08), r: .07, top: b.y(u) + 3 }); }
+    for (const u of [-b.LA - .3, b.LB + .3]) for (const s2 of [-1, 1]) W.obstacles.push({ x: b.cx + b.ax * u + b.tx * s2 * (b.hw + .3), z: b.cz + b.az * u + b.tz * s2 * (b.hw + .3), r: .22, top: b.y(u) + 6 });
   }
   const fd = W.ford;
   if (fd) {
@@ -326,7 +345,7 @@ export function generate(sd) {
     for (let a = 0; a < count * 40 && n < count; a++) {
       const x = (rnd() - .5) * 300, z = (rnd() - .5) * 300, h = sample(x, z), sl = Math.hypot(S.dx, S.dz), t = S.t;
       if (Math.hypot(x - W.spawn.x, z - W.spawn.z) < 12 || !test(h, sl, t, x, z)) continue;
-      if (wl(x, z) > h - .4 || nearRiver(x, z, 2.5) || nearCross(x, z)) continue;
+      if (wl(x, z) > h - .4 || nearRiver(x, z, 2.5) || nearCross(x, z) || inGully(x, z, 2.5)) continue;
       if (W.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + rad * 1.6)) continue;
       const s = lerp(sMin, sMax, rnd()), ry = rnd() * 2 * PI;
       const sy = rock ? s * lerp(.5, .85, rnd()) : s;
@@ -344,7 +363,7 @@ export function generate(sd) {
   W.perches = [];
   for (let a = 0; a < 4000 && W.perches.length < 40; a++) {
     const x = (rnd() - .5) * 300, z = (rnd() - .5) * 300, h = sample(x, z);
-    if (S.t === 2 && h > .45 && h < 1.4 && wl(x, z) < h - .3 && !nearRiver(x, z, 5)) W.perches.push(new Vector3(x, h, z));
+    if (S.t === 2 && h > .45 && h < 1.4 && wl(x, z) < h - .3 && !nearRiver(x, z, 5) && !inGully(x, z, 2)) W.perches.push(new Vector3(x, h, z));
   }
   // --- boue : après tout le reste, avec son propre aléatoire
   createMud(sd);
@@ -367,6 +386,47 @@ export function generate(sd) {
   }
   placeAnchors(sd);
   return W;
+}
+
+// Ravin sec franchi par deux planches à l'écartement des roues (aléatoire séparé).
+// Il suit la pente (comme un ravinement) : les deux berges du passage sont à la même hauteur.
+const GL = 24, GD = 3.6, GWF = 2.1, GWT = 2.5, PL = 5.3;   // parois quasi verticales : un seul pas de grille entre le fond et la berge
+function placeGully(sd) {
+  W.gully = null; W.planks = null;
+  const rg = mulberry(sd * 31 + 23); let best = null;
+  const farCross = (x, z) => !W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 30 && u > -c.LA - 30 && u < c.LB + 30; });
+  for (let t = 0; t < 1800 && !(t >= 900 && best); t++) {
+    const relax = t >= 900, x = (rg() - .5) * 260, z = (rg() - .5) * 260, h = sample(x, z), sl = Math.hypot(S.dx, S.dz);
+    if (h < 3.5 || h > 34 || sl > (relax ? .3 : .2) || nearRiver(x, z, relax ? 11 : 16) || !farCross(x, z)) continue;
+    const ang = sl > .04 ? Math.atan2(-S.dx, -S.dz) : rg() * 2 * PI, gx = Math.sin(ang), gz = Math.cos(ang), nx = gz, nz = -gx;
+    let ok = true, rough = 0;
+    for (let s2 = -GL; s2 <= GL && ok; s2 += 4) for (const a of [-PL - 2, 0, PL + 2]) {
+      const px = x + gx * s2 + nx * a, pz = z + gz * s2 + nz * a, ph = sample(px, pz);
+      if (ph - wl(px, pz) < (a ? 1 : GD + .5) || Math.hypot(S.dx, S.dz) > (relax ? .7 : .55) || nearRiver(px, pz, relax ? 4 : 6) || !farCross(px, pz)) ok = false;
+    }
+    if (!ok) continue;
+    const hA = sample(x - nx * PL, z - nz * PL), hB = sample(x + nx * PL, z + nz * PL);
+    // abords plats sur 9 m de chaque côté : on arrive droit, sans dévers ni marche
+    let side = 0;
+    for (const a of [-PL - 9, -PL - 6, -PL - 3, -PL + 1, PL - 1, PL + 3, PL + 6, PL + 9]) {
+      const ph = sample(x + nx * a, z + nz * a), line = hA + (hB - hA) * (a + PL) / (2 * PL);
+      rough += Math.abs(ph - line) * (Math.abs(a) < PL + 4 ? 1 : .4); side = Math.max(side, Math.abs(S.dx * gx + S.dz * gz), Math.abs(S.dx * nx + S.dz * nz) * .7);
+    }
+    if (side > (relax ? .3 : .2)) continue;
+    const cost = Math.abs(hA - hB) * 2 + rough + Math.abs(h - 9) * .05;
+    if (Math.abs(hA - hB) < (relax ? .9 : .6) && rough < (relax ? 4.5 : 3) && (!best || cost < best.cost)) best = { cost, x, z, gx, gz, nx, nz, hA, hB };
+  }
+  if (!best) return;
+  const { x, z, gx, gz, nx, nz, hA, hB } = best;
+  W.gully = { cx: x, cz: z, gx, gz, nx, nz, L: GL, D: GD, wt: GWT };
+  // creusement : fond plat, parois raides, profondeur qui s'éteint aux deux bouts
+  const r = GL + 2, i0 = Math.max(0, Math.floor((x - r + HALF) / CS)), i1 = Math.min(N, Math.ceil((x + r + HALF) / CS)), j0 = Math.max(0, Math.floor((z - r + HALF) / CS)), j1 = Math.min(N, Math.ceil((z + r + HALF) / CS));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const px = -HALF + i * CS - x, pz = -HALF + j * CS - z, s2 = px * gx + pz * gz, a = Math.abs(px * nx + pz * nz);
+    if (Math.abs(s2) > GL || a > GWT) continue;
+    H[j * NP + i] -= GD * (1 - smooth(GWF, GWT, a)) * (1 - smooth(GL - 9, GL, Math.abs(s2)));
+  }
+  W.planks = { cx: x, cz: z, ax: nx, az: nz, tx: gx, tz: gz, L: PL, off: .78, hw: .28, y0: (hA + hB) / 2 + .16, sl: (hB - hA) / (2 * PL) };
 }
 
 // Points d'ancrage du treuil : arbres, rochers, et des souches posées autour de la boue
@@ -400,6 +460,13 @@ function placeAnchors(sd) {
       if (!done) break;
     }
   }
+  // quatre souches aux abords des planches : repères du passage et ancrages pour sortir du ravin
+  const pk = W.planks;
+  if (pk) { const rp = mulberry(sd * 31 + 29); for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+    const u = sa * (PL + 2.2), v = sb * 3.1, x = pk.cx + pk.ax * u + pk.tx * v, z = pk.cz + pk.az * u + pk.tz * v, h = sample(x, z), sc = lerp(.9, 1.15, rp());
+    if (h - wl(x, z) < .3) continue;
+    W.decor.stump.push({ x, y: h - .06, z, ry: rp() * 2 * PI, sx: sc, sy: sc, sz: sc, l: lerp(.9, 1.05, rp()) }); W.obstacles.push({ x, z, r: .34 * sc, top: h + .75, d: 1 });
+  } }
   const D = W.decor;
   for (const d of D.pine) W.anchors.push({ x: d.x, z: d.z, y: d.y + 1.05, kind: 'Pin', r: .2 * d.sx });
   for (const d of D.oak) W.anchors.push({ x: d.x, z: d.z, y: d.y + 1.05, kind: 'Chêne', r: .22 * d.sx });

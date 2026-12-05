@@ -6,10 +6,18 @@ let toastT = 0;
 export function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.add('on'); toastT = ms / 1000; }
 export function tickToast(dt) { if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); } }
 
+let tiltOn = false;
 export function updateHud({ kmh, gear, pitch, roll, surface }) {
   $('kmh').textContent = kmh; $('gear').textContent = gear;
-  $('gPitch').setAttribute('transform', `rotate(${(-pitch).toFixed(1)})`); $('gRoll').setAttribute('transform', `rotate(${roll.toFixed(1)})`);
-  $('tPitch').textContent = 'Pente ' + Math.round(Math.abs(pitch)) + '°'; $('tRoll').textContent = 'Dévers ' + Math.round(Math.abs(roll)) + '°';
+  // inclinomètres : apparaissent au-delà de 12°, disparaissent sous 8° (pas de clignotement)
+  const ap = Math.abs(pitch), ar = Math.abs(roll), m = Math.max(ap, ar);
+  if (m > 12) tiltOn = true; else if (m < 8) tiltOn = false;
+  $('hud').classList.toggle('tilt', tiltOn);
+  if (tiltOn) {
+    $('gPitch').setAttribute('transform', `rotate(${(-pitch).toFixed(1)})`); $('gRoll').setAttribute('transform', `rotate(${roll.toFixed(1)})`);
+    $('tPitch').textContent = Math.round(ap) + '°'; $('tRoll').textContent = Math.round(ar) + '°';
+    $('iPitch').classList.toggle('warn', ap > 25); $('iRoll').classList.toggle('warn', ar > 22);
+  }
   $('surf').textContent = surface;
 }
 

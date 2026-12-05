@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.7.0 (M2, en test) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.8.0 (M2b, en test) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -39,13 +39,20 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.7.0 (M2, en test) 
 - v0.6.2, retour « trop facile » : la gamme haute ne passe plus (le moteur s'écroule à bas régime dans la boue), le patinage violent creuse au carré, le fond d'ornière est plus gras, l'écart adhérence/glisse est plus marqué. Mesure sur 10 îles, départ sur la sortie la plus molle, 30 s : gamme haute 0 à 1 île sur 10 ; gamme courte + blocage à 40-50 % de pédale 9 à 10 sur 10 ; gamme courte à fond 1 sur 10 ; enterré puis dosé en L + blocage 9 sur 10. Le blocage élargit la fenêtre de gaz (L à 50 % : 5/10 sans, 10/10 avec).
 - Tests : 14 scénarios, 15 îles entièrement vertes.
 
-**M2 · treuil et récupération — v0.7.0** (en test)
+**M2 · treuil et récupération — v0.7.0** (livré)
 - Treuil avant de 30 m (bouton crochet, touche T) : visée avec repères sur les 8 ancrages les mieux placés, choix au doigt ou par flèches, la caméra recule et cadre le 4x4 et l'ancrage, aperçu du câble.
 - Câble raide tendu, mou sinon (flèche dessinée), couleur qui vire à l'orange avec l'effort ; enroulage 0,7 m/s qui ralentit sous la charge (calage à 38 kN), reprise rapide du mou, arrêt automatique près de l'ancrage ; dérouler, décrocher. Son du moteur de treuil.
 - Ancrage derrière le 4x4 : traction par le point arrière (câble renvoyé), il faut reculer.
 - Ancrages : pins, chênes, palmiers, rochers, et une couronne de souches autour de la boue (aléatoire séparé) ; chaque point de boue a un ancrage à moins de 24 m sur les 15 îles testées.
 - Conseil gradué quand on accélère sans avancer : gamme courte + blocage, puis treuil (avec l'ancrage et sa distance), puis point sûr (bouton redresser).
 - Tests : 16 scénarios, 15 îles vertes. Nouveau : câble mou = 0 N, tendu il rapproche ; 6 pièges au hasard par île (enterré 5 s à plein gaz, cap au hasard) → sortie au treuil sans reset, 90 sur 90.
+
+**M2b · franchissements et HUD — v0.8.0** (en test, ajouté à la demande)
+- HUD allégé : menu ☰ (nouvelle île, commandes, son, performances, version) ; en haut à droite seulement la vue et « redresser » ; une ligne compacte vitesse · rapport · sol ; inclinomètres qui n'apparaissent qu'au-delà de 12° (orange au-delà de 22-25°).
+- Ravin sec (aléatoire séparé) : 3,6 m de profondeur, parois d'un seul pas de grille, 48 m de long, creusé dans le sens de la pente ; deux planches de 56 cm à l'écartement des roues, abords plats et dégagés, quatre souches pour le treuil. 14 îles sur 15 en ont un (pas de site valable sur 55555).
+- Physique associée : le tablier et les planches ne portent que ce qui arrive par-dessus (plus de saut quand une roue passe dessous), points de contact sous le plancher, la caisse accroche le bois (on reste perché), plus de traction sur les parois trop raides.
+- Pont suspendu à la place du pont en bois : tablier de 3,5 m en chaîne de nœuds (flèche + roulis), pylônes, câbles porteurs, suspentes et haubans ; 30-41 cm de flèche sous le 4x4 selon la travée, 3-4° de roulis quand on roule décentré de 55 cm, calme en quelques secondes.
+- Tests : 19 scénarios, 15 îles vertes. Nouveaux : planches bien alignées → traversée ; décalé de 55 cm → chute ou 4x4 perché ; pont suspendu → flèche, roulis, retour au calme.
 
 ## Vitesse de développement recalée
 
@@ -95,13 +102,13 @@ Objectif joueur : « je me suis planté parce que j'ai trop accéléré, je m'en
 - Détection « bloqué » avec suggestion d'action ; « recover » au dernier point sûr.
 - Fini quand : on sort de n'importe quel piège de la zone M1b sans reset.
 
-### M3 · un contrat jouable — v0.8.0
+### M3 · un contrat jouable — v0.9.0
 - Cargaison (masse sur la galerie), carburant lié au régime et à la charge, jerricans.
 - Seuil de noyade lié au snorkel, limite de charge du pont.
 - 3-4 zones de boue placées par règles (fonds de vallée, abords du gué) ; carte avec brouillard et points de vue.
 - Fini quand : une session de 8-12 min avec un début, un choix de route, un échec possible et une fin.
 
-### M4 · méta — v0.9.0
+### M4 · méta — v0.10.0
 - Argent, 5 améliorations à effet mécanique lisible (pneus boue, snorkel, blocages, treuil, galerie).
 - Sauvegarde locale, île du jour à graine fixe, score temps / carburant.
 - Fini quand : l'envie de relancer une session existe chez au moins 3 testeurs sur 5.

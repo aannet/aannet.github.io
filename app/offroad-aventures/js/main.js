@@ -1,6 +1,6 @@
 // Point d'entrée : assemble monde, véhicule, effets, interface et boucle de jeu.
 import { T, renderer, scene, camera, cam3, activeCam, applyViewMode, viewDir, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
-import { water, buildView, updateMud } from './render/world-view.js';
+import { water, buildView, updateMud, updateBridge } from './render/world-view.js';
 import { W, MUD, generate, sample, wl, SURF } from './world/terrain.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from './vehicle/physics.js';
 import { drawCable, drawMarks, screenOf } from './render/winch-view.js';
@@ -26,11 +26,11 @@ function newIsle(sd) {
   respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn };
   resetBirds(); clearWaterFX(); clearMarks(); tgt.copy(car.p); G.dirt = 0; dirtU.value = 0;
   try { history.replaceState(null, '', '#ile-' + sd); } catch (e) {}
-  $('isleName').textContent = 'Île n° ' + sd;
+  $('isleName').textContent = 'Île ' + sd;
 }
 
 // --- interface
-$('ver').textContent = 'v' + VERSION; $('verMs').textContent = MILESTONE; $('verChip').textContent = 'v' + VERSION;
+$('ver').textContent = 'v' + VERSION; $('verMs').textContent = MILESTONE; $('verChip').textContent = 'v' + VERSION; $('msChip').textContent = MILESTONE;
 // réglages mémorisés (vue, commandes) — facultatif : le jeu marche sans stockage
 const saved = (() => { try { return JSON.parse(localStorage.getItem('oa-settings') || '{}'); } catch (e) { return {}; } })();
 const startView = ['near', 'far', 'iso'].includes(saved.view) ? saved.view : 'near'; settings.ctl = saved.ctl === 'balade' ? 'balade' : 'pilote';
@@ -45,13 +45,13 @@ function setView(m) {
   $('bView').textContent = VIEWS[m]; $('bView').setAttribute('aria-label', 'Vue ' + VIEWS[m].toLowerCase() + ' — toucher pour changer'); save();
 }
 function setCtl(m) {
-  setControlMode(m); $('bCtl').classList.toggle('on', m === 'balade'); $('bCtl').setAttribute('aria-pressed', m === 'balade');
+  setControlMode(m); $('ctlState').textContent = m === 'balade' ? 'joystick' : 'volant + pédale'; $('bCtl').setAttribute('aria-checked', m === 'balade');
   $('hint').textContent = HINTS[m]; save();
 }
 initInput({ onFirstTouch: () => { $('hint').style.opacity = 0; }, onTap: (x, y) => pickAnchor(x, y) });
 setView(startView); setCtl(settings.ctl);
 $('bView').onclick = () => setView(NEXT[curView]);
-$('bCtl').onclick = () => setCtl(settings.ctl === 'pilote' ? 'balade' : 'pilote');
+$('bCtl').onclick = () => { setCtl(settings.ctl === 'pilote' ? 'balade' : 'pilote'); menu(false); };
 $('bGear').onclick = () => toggleGear();
 const fwdSpd = () => { const f = new T.Vector3(0, 0, 1).applyQuaternion(car.q); return car.v.dot(f); };
 function setLow(on) {
@@ -68,10 +68,15 @@ $('bFix').onclick = () => {
   const f = new T.Vector3(0, 0, 1).applyQuaternion(car.q);
   if (wl(car.p.x, car.p.z) - h > .6 || wheels.some(w => w.surf === 8)) respawn(G.safe.x, G.safe.z, G.safe.yaw); else respawn(car.p.x, car.p.z, Math.atan2(f.x, f.z));
 };
-$('bSnd').onclick = () => { $('bSnd').classList.toggle('off', !toggleSound()); };
-$('bNew').onclick = () => newIsle(Math.floor(Math.random() * 90000) + 10000);
-const perfBtn = () => { togglePerf(); $('bPerf').classList.toggle('on', perf.shown); $('bPerf').setAttribute('aria-pressed', perf.shown); };
-$('isleTap').onclick = perfBtn; $('bPerf').onclick = perfBtn;
+$('bSnd').onclick = () => { const on = toggleSound(); $('bSnd').classList.toggle('on', on); $('bSnd').setAttribute('aria-checked', on); $('sndState').textContent = on ? 'activé' : 'coupé'; };
+$('bNew').onclick = () => { menu(false); newIsle(Math.floor(Math.random() * 90000) + 10000); };
+const perfBtn = () => { togglePerf(); $('bPerf').classList.toggle('on', perf.shown); $('bPerf').setAttribute('aria-checked', perf.shown); $('perfState').textContent = perf.shown ? 'affichées' : 'masquées'; };
+$('bPerf').onclick = () => { perfBtn(); menu(false); };
+// menu ☰ : se ferme au choix, à un toucher ailleurs ou avec Échap
+function menu(on) { $('menu').classList.toggle('on', on); $('bMenu').setAttribute('aria-expanded', on); $('bMenu').classList.toggle('on', on); }
+$('bMenu').onclick = e => { e.stopPropagation(); menu(!$('menu').classList.contains('on')); };
+addEventListener('pointerdown', e => { if ($('menu').classList.contains('on') && !e.target.closest('#menu,#bMenu')) menu(false); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 
 // --- treuil : visée (repères sur les ancrages à portée), puis enrouler / dérouler / décrocher
 const WU = { aim: false, cands: [], sel: 0, candT: 0 };
@@ -231,7 +236,7 @@ function frame(now) {
     }
     if (G.stuckT === 0) G.stuckN = 0;
     updWinchUI(dt);
-    updateMud();
+    updateMud(); updateBridge();
     waterFX(dt, wlc, depth, G.stalled);
     if (wheels.some(w => w.contact && w.surf === 7)) { G.plankD += Math.abs(spd) * dt; if (G.plankD > .95) { G.plankD = 0; burst(260, .07, .16); } }
     updBirds(dt);

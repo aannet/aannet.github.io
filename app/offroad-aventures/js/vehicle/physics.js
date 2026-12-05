@@ -2,7 +2,7 @@
 // Dépend seulement des classes mathématiques de three (pas du rendu) : testable sous Node.
 import { Vector3 as V3, Quaternion } from 'three';
 import { PI, clamp, lerp, wrap, smooth } from '../util.js';
-import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, WINCH_LEN } from '../world/terrain.js';
+import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, WINCH_LEN, BR } from '../world/terrain.js';
 
 export const PH = 1 / 240;                         // pas fixe de la physique
 export const REST = .55, RAD = .42;                // suspension au repos, rayon de roue
@@ -41,7 +41,7 @@ const _a = new V3(), _b = new V3(), _c = new V3(), _vp = new V3(), _iq = new Qua
 const _rn = new V3(), _k = new V3(), _kr = new V3();
 function iinv(v, out) { _iq.copy(car.q).invert(); out.copy(v).applyQuaternion(_iq); out.set(out.x * IB.x, out.y * IB.y, out.z * IB.z).applyQuaternion(car.q); return out; }
 function applyAt(F, r) { _F.add(F); _T.add(_a.crossVectors(r, F)); }
-const CORNERS = [[-.85, -.45, 2.1], [.85, -.45, 2.1], [-.85, -.45, -2.15], [.85, -.45, -2.15], [-.85, 1.15, 1], [.85, 1.15, 1], [-.85, 1.15, -2], [.85, 1.15, -2], [0, 1.4, -.6], [-.85, .3, 2.2], [.85, .3, 2.2]].map(a => new V3(...a));
+const CORNERS = [[-.85, -.45, 2.1], [.85, -.45, 2.1], [-.85, -.45, -2.15], [.85, -.45, -2.15], [0, -.5, 1.2], [0, -.5, -1.2], [-.5, -.5, 0], [.5, -.5, 0], [-.85, 1.15, 1], [.85, 1.15, 1], [-.85, 1.15, -2], [.85, 1.15, -2], [0, 1.4, -.6], [-.85, .3, 2.2], [.85, .3, 2.2]].map(a => new V3(...a));
 const CIRC = [1.55, 0, -1.55];
 
 export function step(dt) {
@@ -53,8 +53,9 @@ export function step(dt) {
     _o.copy(wh.hp).applyQuaternion(q).add(p);
     let t = 1e9;
     if (_u.y > .12) {
-      sample(_o.x, _o.z); t = (_o.y - S.h) / _u.y;
-      for (let k = 0; k < 3; k++) { const x = _o.x - _u.x * t, z = _o.z - _u.z * t, y = _o.y - _u.y * t; sample(x, z); let gp = -_u.y + S.dx * _u.x + S.dz * _u.z; if (gp > -.1) gp = -.1; t -= (y - S.h) / gp; }
+      const yr = _o.y - REST - RAD + .3;   // bas de roue : ignore ce qui est au-dessus (planche vue d'en dessous)
+      sample(_o.x, _o.z, yr); t = (_o.y - S.h) / _u.y;
+      for (let k = 0; k < 3; k++) { const x = _o.x - _u.x * t, z = _o.z - _u.z * t, y = _o.y - _u.y * t; sample(x, z, yr); let gp = -_u.y + S.dx * _u.x + S.dz * _u.z; if (gp > -.1) gp = -.1; t -= (y - S.h) / gp; }
     }
     const was = wh.contact;
     if (t < REST + RAD) {
@@ -65,6 +66,13 @@ export function step(dt) {
       wh.cp.copy(_o).addScaledVector(_u, -t); wh.n.set(-S.dx, 1, -S.dz).normalize(); wh.surf = S.t;
     } else { wh.contact = false; wh.x = 0; wh.load = 0; }
   }
+  // le pont suspendu porte les roues : charge verticale et couple de roulis répartis sur ses nœuds
+  if (BR.on) { const b = W.bridge; for (const wh of wheels) if (wh.contact && wh.surf === 7) {
+    const dx = wh.cp.x - b.cx, dz = wh.cp.z - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz;
+    if (u <= -b.LA || u >= b.LB || Math.abs(v) > b.hw + .2) continue;
+    const f = (u - BR.u0) / BR.du, i = Math.min(BR.n - 2, f | 0), a = f - i, F = wh.load * wh.n.y;
+    BR.fz[i] -= F * (1 - a); BR.fz[i + 1] -= F * a; BR.tq[i] -= F * v * (1 - a); BR.tq[i + 1] -= F * v * a;
+  } bridgeStep(dt); }
   // barres antiroulis
   for (const [a, b] of [[0, 1], [2, 3]]) { const A = wheels[a], B = wheels[b]; if (A.contact && B.contact) { const d = KAR * (A.x - B.x); A.load = Math.max(0, A.load + d); B.load = Math.max(0, B.load - d); } }
   // pneus : roue à vitesse simulée, patinage, enfoncement, latéral, cercle de friction
@@ -87,7 +95,7 @@ export function step(dt) {
     applyAt(_b.copy(_u).multiplyScalar(wh.load), _c.subVectors(_o, p));
     const n = wh.n; wh.wfp.copy(wh.wf).addScaledVector(n, -wh.wf.dot(n)).normalize(); wh.sd.crossVectors(n, wh.wfp).normalize();
     _c.subVectors(wh.cp, p); _vp.crossVectors(w, _c).add(v);
-    wh.vf = _vp.dot(wh.wfp); wh.vs = _vp.dot(wh.sd); wh.N = wh.load;
+    wh.vf = _vp.dot(wh.wfp); wh.vs = _vp.dot(wh.sd); wh.N = wh.load * clamp((n.dot(_u) - .35) / .5, 0, 1);   // sur une paroi raide, le pneu n'a plus d'appui pour tracter
     wh.inW = wh.cp.y < wl(wh.cp.x, wh.cp.z) - .05; const sf = wh.inW ? 0 : wh.surf;
     wh.mup = wh.inW ? .5 : MU[sf]; wh.muk = wh.inW ? .36 : MUK[sf]; wh.kp = wh.inW ? .2 : KP[sf]; wh.fxs = 0;
     // boue : plus la roue est enfoncée, plus le fond est gras (chaque roue a son adhérence propre)
@@ -134,13 +142,13 @@ export function step(dt) {
   }
   // caisse contre le sol
   for (const c of CORNERS) {
-    _a.copy(c).applyQuaternion(q).add(p); const h = sample(_a.x, _a.z);
+    _a.copy(c).applyQuaternion(q).add(p); const h = sample(_a.x, _a.z, _a.y);
     if (_a.y < h) {
       const n = _b.set(-S.dx, 1, -S.dz).normalize(), d = (h - _a.y) * n.y, r = _c.subVectors(_a, p);
       _vp.crossVectors(w, r).add(v); const vn = _vp.dot(n);
       if (vn < -3) impactCb(-vn * .8);
       const fn = Math.max(0, 180000 * d - 14000 * vn);
-      _vp.addScaledVector(n, -vn); const ft = Math.min(fn * .6, _vp.length() * 6000);
+      _vp.addScaledVector(n, -vn); const ft = Math.min(fn * (S.t === 7 ? 1.3 : .6), _vp.length() * 6000);   // le bois accroche la caisse : on reste perché
       const F = _a.copy(n).multiplyScalar(fn); if (_vp.lengthSq() > 1e-6) F.addScaledVector(_vp.normalize(), -ft);
       applyAt(F, r);
     }
@@ -172,6 +180,21 @@ export function step(dt) {
       }
     }
   }
+}
+
+// --- Pont suspendu : corde tendue (flèche) + torsion (roulis), extrémités fixées aux pylônes, amortie.
+//     Flèche statique sous le 4x4 ≈ P·L / 4T : ~35 cm au milieu d'une travée de 20 m.
+const BT = 310000, BM = 170, BTR = 900000, BI = 170;
+function bridgeStep(dt) {
+  const n = BR.n, k = BT / BR.du, kr = BTR / BR.du, L = BR.du * (n - 1);
+  const w1 = PI / L * Math.sqrt(BT / (BM / BR.du)), c = 2 * .12 * w1 * BM, cr = 2 * .14 * w1 * 2.2 * BI;
+  const { d, dv, r, rv, fz, tq } = BR;
+  for (let i = 1; i < n - 1; i++) {
+    dv[i] += ((k * (d[i - 1] + d[i + 1] - 2 * d[i]) - c * dv[i] + fz[i]) / BM) * dt;
+    rv[i] += ((kr * (r[i - 1] + r[i + 1] - 2 * r[i]) - cr * rv[i] + tq[i]) / BI) * dt;
+  }
+  for (let i = 1; i < n - 1; i++) { d[i] += dv[i] * dt; r[i] += rv[i] * dt; }
+  fz.fill(0); tq.fill(0);
 }
 
 // --- Treuil (pare-chocs avant). Câble de 30 m, raide quand il est tendu, mou sinon.

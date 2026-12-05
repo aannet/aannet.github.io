@@ -1,6 +1,6 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
-import { generate, W, sample, wl, H, MUD } from '../js/world/terrain.js';
+import { generate, W, sample, wl, H, MUD, BR, brAt } from '../js/world/terrain.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
@@ -219,6 +219,52 @@ test('Treuil : on sort de 6 pièges au hasard dans la boue, sans reset', () => {
   }
   drive.low = drive.lock = false;
   return { ok: fails === 0, info: out.join(' · ') };
+});
+
+test('Pont suspendu : le tablier plie sous le 4x4, penche s\'il roule décentré, puis se calme', () => {
+  const b = W.bridge; if (!b) return { ok: true, info: 'pas de pont sur cette île' };
+  const u0 = -b.LA + 2.6, off = .55; resetCar(b.cx + b.ax * u0 + b.tx * off, b.cz + b.az * u0 + b.tz * off, Math.atan2(b.ax, b.az)); drive.low = true;
+  let sag = 0, roll = 0, t = 0, out = false;
+  for (; t < 30; t += FRAME) {
+    const q = car.q, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.y * q.y + q.x * q.x), lx = 1 - 2 * (q.y * q.y + q.z * q.z), lz = 2 * (q.x * q.z - q.w * q.y);
+    const v = (car.p.x - b.cx) * b.tx + (car.p.z - b.cz) * b.tz, ft = fx * b.tx + fz * b.tz, lt = lx * b.tx + lz * b.tz;
+    const want = -Math.max(-.25, Math.min(.25, (v - off) * .6)), steer = Math.max(-1, Math.min(1, (ft - want) * 5 * Math.sign(lt || 1)));
+    controlPilot(FRAME, { steer, pedal: .4 }, 0); for (let i = 0; i < 4; i++) step(PH);
+    for (let i = 0; i < BR.n; i++) { sag = Math.min(sag, BR.d[i]); roll = Math.max(roll, Math.abs(BR.r[i])); }
+    if ((car.p.x - b.cx) * b.ax + (car.p.z - b.cz) * b.az > b.LB + 4) { out = true; break; }
+  }
+  drive.low = false; runPilot(6, { steer: 0, pedal: 0 }); let rest = 0; for (let i = 0; i < BR.n; i++) rest = Math.max(rest, Math.abs(BR.d[i]));
+  const span = b.LA + b.LB;
+  return { ok: out && sag < -.06 && roll > .01 && rest < .02, info: `travée ${span.toFixed(0)} m : flèche max ${(-sag * 100).toFixed(0)} cm, roulis max ${(roll * 57.3).toFixed(1)}°, ${rest < .02 ? 'calmé' : 'oscille encore'} 6 s après (${(rest * 100).toFixed(1)} cm)` };
+});
+
+// --- planches sur le ravin
+function plankRun(off, yawErr = 0) {
+  const pk = W.planks, u0 = -pk.L - 6, yaw = Math.atan2(pk.ax, pk.az) + yawErr;
+  resetCar(pk.cx + pk.ax * u0 + pk.tx * off, pk.cz + pk.az * u0 + pk.tz * off, yaw); drive.low = true; drive.lock = false;
+  runPilot(1, { steer: 0, pedal: 0 }); let minY = 1e9, t = 0, crossed = false;
+  for (; t < 30; t += FRAME) {
+    // conducteur appliqué : tient la ligne v = off (cap + écart latéral)
+    const q = car.q, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.y * q.y + q.x * q.x), lx = 1 - 2 * (q.y * q.y + q.z * q.z), lz = 2 * (q.x * q.z - q.w * q.y);
+    const v = (car.p.x - pk.cx) * pk.tx + (car.p.z - pk.cz) * pk.tz, ft = fx * pk.tx + fz * pk.tz, lt = lx * pk.tx + lz * pk.tz;
+    const want = -Math.max(-.25, Math.min(.25, (v - off) * .6)), steer = Math.max(-1, Math.min(1, (ft - want) * 5 * Math.sign(lt || 1)));
+    controlPilot(FRAME, { steer, pedal: .55 }, 0); for (let i = 0; i < 4; i++) step(PH);
+    const u = (car.p.x - pk.cx) * pk.ax + (car.p.z - pk.cz) * pk.az;
+    if (Math.abs(u) < pk.L) minY = Math.min(minY, car.p.y - (pk.y0 + pk.sl * u));
+    if (u > pk.L + 3) { crossed = true; break; }
+    if (minY < -1.5 && t > 3) break;
+  }
+  drive.low = false; return { crossed, minY, t };
+}
+test('Planches : bien aligné, on traverse le ravin', () => {
+  if (!W.planks) return { ok: true, info: 'pas de ravin sur cette île' };
+  const r = plankRun(0);
+  return { ok: r.crossed && r.minY > .5 && up() > .8, info: `traversé ${r.crossed} en ${r.t.toFixed(1)} s, caisse ${r.minY.toFixed(2)} m au-dessus des planches au plus bas` };
+});
+test('Planches : décalé de 55 cm, les roues sortent et le 4x4 tombe', () => {
+  if (!W.planks) return { ok: true, info: 'pas de ravin sur cette île' };
+  const r = plankRun(.55);
+  return { ok: !r.crossed || r.minY < .55, info: `traversé ${r.crossed}, caisse ${r.minY.toFixed(2)} m par rapport aux planches (${r.minY < -1 ? 'tombé' : r.minY < .55 ? 'perché sur une planche' : 'propre'})` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {
