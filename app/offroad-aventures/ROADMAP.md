@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.5.0 (M1a) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.6.0 (M1b, en test) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -28,6 +28,16 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.5.0 (M1a) · https
 - Mode balade (joystick absolu) via le bouton volant ; vue et commandes mémorisées.
 - 10 scénarios physiques verts sur 7 îles, dont 3 pour la commande pilote.
 
+**M1a · v0.5.1** : vue 3D large ajoutée (PRÈS / LOIN / ISO). Validé.
+
+**M1b · la boue — v0.6.0** (en test, réglage 1/3)
+- Zone de boue déformable près du gué (grille 25 cm, ~900 m²), ornières sur la piste, placée sur toutes les îles (repli le long de la rivière).
+- Roues à vitesse simulée, courbe d'adhérence par sol, patinage qui creuse, résistance qui croît avec l'enfoncement.
+- Gamme courte L, blocage des différentiels (différentiels ouverts à glissement limité sinon), vitesse plafonnée à 40 km/h.
+- Mottes de boue, caisse qui se salit (l'eau lave), son au régime réel, conseil à l'écran quand on s'enterre.
+- Ponts : refus des sorties qui donnent sur un mur.
+- Tests : 13 scénarios ; île de référence 13/13 ; 7 îles sur 10 entièrement vertes, les 3 autres ont une boue plus facile ou plus raide que la moyenne.
+
 ## Vitesse de développement recalée
 
 M0 était estimé à 2 jours-homme. Il a pris environ **1 h de session** (code, tests, vérification, publication), plus un aller-retour de test sur le téléphone.
@@ -43,7 +53,7 @@ Unité retenue : **la session** (1 à 2 h de travail avec l'IA + un test sur S23
 |---|---|---|---|
 | M0 socle | 2 j-h | **fait, ~1 h** | — |
 | M1a commandes + caméra | (inclus dans M1 : 8-10 j-h) | 1 session + 1-2 tests | 75 % |
-| M1b boue + modèle de roue | (inclus dans M1) | 2-3 sessions + 3-4 tests | 60 % |
+| M1b boue + modèle de roue | (inclus dans M1) | 2-3 sessions + 3-4 tests (1re faite) | 60 % |
 | M2 treuil + récupération | 3-4 j-h | 1 session + 1 test | 80 % |
 | M3 un contrat jouable | 5-7 j-h | 2 sessions + 2 tests | 70 % |
 | M4 méta (argent, upgrades, île du jour) | 5-7 j-h | 2 sessions + tests à plusieurs | 60 % |

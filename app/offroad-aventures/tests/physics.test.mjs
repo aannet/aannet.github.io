@@ -1,7 +1,7 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
-import { generate, W, sample, wl, H } from '../js/world/terrain.js';
-import { car, wheels, ctrl, phys, step, control, controlPilot, resetCar, worldToStick, PH } from '../js/vehicle/physics.js';
+import { generate, W, sample, wl, H, MUD } from '../js/world/terrain.js';
+import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH } from '../js/vehicle/physics.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
 const FRAME = 1 / 60;
@@ -74,7 +74,7 @@ test('Accélération sur la plage : 0 → plus de 15 km/h en 4 s, sans se retour
 
 test('Traversée du gué à mi-gaz', () => {
   const f = W.ford; if (!f) return { ok: true, info: 'pas de gué sur cette île' };
-  const ax = -f.tz, az = f.tx, u0 = -(f.w + 6);
+  const sg = MUD.on && MUD.side < 0 ? -1 : 1, ax = -f.tz * sg, az = f.tx * sg, u0 = -(f.w + 6);   // part du côté sans boue
   place(f.x + ax * u0, f.z + az * u0, ax, az); run(1);
   let maxDepth = 0;
   const t = run(25, hold(ax, az, .5), () => {
@@ -132,6 +132,47 @@ test('Pilote : pédale relâchée → le 4x4 s\'arrête et tient', () => {
   runPilot(2, { steer: 0, pedal: 1 }); runPilot(5, { steer: 0, pedal: 0 });
   const v = car.v.length();
   return { ok: v < .3, info: `vitesse résiduelle ${v.toFixed(2)} m/s` };
+});
+
+// --- boue : le cœur de M1b. Plein gaz = on s'enterre ; gamme courte + blocage + dosage = on passe.
+function mudStart() {
+  generate(SEED);
+  const f = W.ford || W.river[Math.floor(W.river.length * .7)], dx = f.x - MUD.cx, dz = f.z - MUD.cz, l = Math.hypot(dx, dz);
+  // point le plus mou à moins de 6 m du centre
+  let bx = MUD.cx, bz = MUD.cz, bs = -1;
+  for (let j = 0; j < MUD.n; j += 2) for (let i = 0; i < MUD.n; i += 2) { const x = MUD.x0 + i * MUD.cs, z = MUD.z0 + j * MUD.cs; if (Math.hypot(x - MUD.cx, z - MUD.cz) < 6 && MUD.soft[j * MUD.n + i] > bs) { bs = MUD.soft[j * MUD.n + i]; bx = x; bz = z; } }
+  // dos au gué : on sort de la vallée par les ornières, en montée (le cas le plus exigeant)
+  resetCar(bx, bz, Math.atan2(-dx / l, -dz / l)); drive.low = false; drive.lock = false;
+  runPilot(1, { steer: 0, pedal: 0 });
+  return { dx: -dx / l, dz: -dz / l, x0: car.p.x, z0: car.p.z };
+}
+const sinkAvg = () => wheels.reduce((a, w) => a + (w.surf === 8 ? Math.max(0, MUD.depth[Math.round((w.cp.z - MUD.z0) / MUD.cs) * MUD.n + Math.round((w.cp.x - MUD.x0) / MUD.cs)]) : 0), 0) / 4;
+
+test('Boue : plein gaz en gamme haute → enlisé en moins de 5 s', () => {
+  if (!MUD.on) return { ok: true, info: 'pas de boue sur cette île' };
+  const st = mudStart(); let stuckAt = -1;
+  runPilot(8, t => { if (stuckAt < 0 && t > 2 && car.v.length() < .5 && wheels.some(w => w.slip > .5)) stuckAt = t; return { steer: 0, pedal: 1 }; });
+  const dist = Math.hypot(car.p.x - st.x0, car.p.z - st.z0);
+  return { ok: stuckAt > 0 && stuckAt < 5 && dist < 12 && car.v.length() < .5, info: `enlisé à ${stuckAt.toFixed(1)} s après ${dist.toFixed(1)} m, ornière ${(sinkAvg() * 100).toFixed(0)} cm` };
+});
+
+test('Boue : gamme courte + blocage + 40 % de gaz → avance de 15 m en moins de 40 s', () => {
+  if (!MUD.on) return { ok: true, info: 'pas de boue sur cette île' };
+  const st = mudStart(); drive.low = true; drive.lock = true; let t0 = 40;
+  for (let t = 0; t < 40; t += FRAME) {
+    controlPilot(FRAME, { steer: 0, pedal: .4 }, 0); for (let i = 0; i < 4; i++) step(PH);
+    if ((car.p.x - st.x0) * st.dx + (car.p.z - st.z0) * st.dz > 15) { t0 = t; break; }
+  }
+  const d = (car.p.x - st.x0) * st.dx + (car.p.z - st.z0) * st.dz; drive.low = drive.lock = false;
+  return { ok: t0 < 40, info: `${d.toFixed(1)} m parcourus en ${t0.toFixed(1)} s, vitesse ${(car.v.length() * 3.6).toFixed(1)} km/h` };
+});
+
+test('Boue : enterré à plein gaz, on s\'en sort en gamme courte + blocage', () => {
+  if (!MUD.on) return { ok: true, info: 'pas de boue sur cette île' };
+  const st = mudStart(); runPilot(5, { steer: 0, pedal: 1 }); const d1 = Math.hypot(car.p.x - st.x0, car.p.z - st.z0);
+  runPilot(1, { steer: 0, pedal: 0 }); drive.low = true; drive.lock = true; runPilot(25, { steer: 0, pedal: .4 });
+  const d2 = Math.hypot(car.p.x - st.x0, car.p.z - st.z0); drive.low = drive.lock = false;
+  return { ok: d2 - d1 > 10, info: `${d1.toFixed(1)} m à plein gaz, puis +${(d2 - d1).toFixed(1)} m en 25 s en L + blocage` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

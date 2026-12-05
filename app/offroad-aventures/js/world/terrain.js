@@ -6,10 +6,18 @@ import { PI, clamp, lerp, smooth, mulberry, perlin } from '../util.js';
 export const WORLD = 360, N = 224, CS = WORLD / N, HALF = WORLD / 2, NP = N + 1;
 export const H = new Float32Array(NP * NP), TT = new Uint8Array(N * N * 2);
 export const WL = new Float32Array(NP * NP), FX = new Float32Array(NP * NP), FZ = new Float32Array(NP * NP);
-// 0 fond marin, 1 sable mouillé, 2 sable, 3 herbe, 4 terre, 5 roche, 6 gravier, 7 pont
-export const MU = [0.5, 0.72, 0.6, 0.86, 0.8, 0.95, 0.72, 0.9];
-export const CRR = [0.12, 0.05, 0.09, 0.035, 0.045, 0.02, 0.06, 0.02];
-export const SURF = ['Fond marin', 'Sable mouillé', 'Sable', 'Herbe', 'Terre', 'Roche', 'Gravier', 'Pont'];
+// 0 fond marin, 1 sable mouillé, 2 sable, 3 herbe, 4 terre, 5 roche, 6 gravier, 7 pont, 8 boue
+// MU = adhérence au pic, MUK = adhérence en patinage franc, KP = glissement du pic, CRR = résistance au roulement
+export const MU  = [0.5, 0.72, 0.6, 0.86, 0.8, 0.95, 0.72, 0.9, 0.46];
+export const MUK = [0.4, 0.58, 0.44, 0.66, 0.62, 0.78, 0.58, 0.74, 0.25];
+export const KP  = [0.2, 0.15, 0.22, 0.12, 0.14, 0.1, 0.15, 0.1, 0.3];
+export const CRR = [0.12, 0.05, 0.09, 0.035, 0.045, 0.02, 0.06, 0.02, 0.09];
+export const SURF = ['Fond marin', 'Sable mouillé', 'Sable', 'Herbe', 'Terre', 'Roche', 'Gravier', 'Pont', 'Boue'];
+
+// Boue : grille fine (25 cm) posée sur le terrain. depth = enfoncement (m, positif vers le bas),
+// soft = souplesse 0..1 (0 = pas de boue). Le terrain dessous est abaissé de HL pour rester caché.
+export const HL = new Float32Array(NP * NP);
+export const MUD = { on: false, x0: 0, z0: 0, n: 0, cs: .25, cx: 0, cz: 0, R: 0, side: 1, soft: null, depth: null, base: null, dirty: null };
 
 // État du monde courant, partagé par la physique, le rendu et le jeu.
 export const W = {
@@ -43,6 +51,22 @@ export function sample(x, z) {
   const h00 = H[k], h10 = H[k + 1], h01 = H[k + NP], h11 = H[k + NP + 1];
   if (fx + fz <= 1) { S.dx = (h10 - h00) / CS; S.dz = (h01 - h00) / CS; S.h = h00 + (h10 - h00) * fx + (h01 - h00) * fz; S.t = TT[(j * N + i) * 2]; }
   else { S.dx = (h11 - h01) / CS; S.dz = (h11 - h10) / CS; S.h = h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz); S.t = TT[(j * N + i) * 2 + 1]; }
+  if (MUD.on) {
+    const mx = (x - MUD.x0) / MUD.cs, mz = (z - MUD.z0) / MUD.cs, n = MUD.n;
+    if (mx >= 0 && mz >= 0 && mx < n - 1 && mz < n - 1) {
+      // hauteur d'origine : le terrain rendu est abaissé de HL sous la boue
+      const l00 = HL[k], l10 = HL[k + 1], l01 = HL[k + NP], l11 = HL[k + NP + 1];
+      if (fx + fz <= 1) { S.h += l00 + (l10 - l00) * fx + (l01 - l00) * fz; S.dx += (l10 - l00) / CS; S.dz += (l01 - l00) / CS; }
+      else { S.h += l11 + (l01 - l11) * (1 - fx) + (l10 - l11) * (1 - fz); S.dx += (l11 - l01) / CS; S.dz += (l11 - l10) / CS; }
+      const i = mx | 0, j = mz | 0, ax = mx - i, az = mz - j, q = j * n + i, D = MUD.depth;
+      const d00 = D[q], d10 = D[q + 1], d01 = D[q + n], d11 = D[q + n + 1];
+      const d0 = d00 + (d10 - d00) * ax, d1 = d01 + (d11 - d01) * ax;
+      S.h -= d0 + (d1 - d0) * az;
+      S.dx -= ((d10 - d00) * (1 - az) + (d11 - d01) * az) / MUD.cs;
+      S.dz -= (d1 - d0) / MUD.cs;
+      if (MUD.soft[Math.round(mz) * n + Math.round(mx)] > .15) S.t = 8;
+    }
+  }
   const b = W.bridge;
   if (b) {
     const dx = x - b.cx, dz = z - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz;
@@ -54,10 +78,94 @@ export function sample(x, z) {
   return S.h;
 }
 
+// Enfoncement local sous un point (pour la résistance au roulement), 0 hors boue.
+export function mudSink(x, z) {
+  if (!MUD.on) return 0;
+  const i = Math.round((x - MUD.x0) / MUD.cs), j = Math.round((z - MUD.z0) / MUD.cs);
+  if (i < 0 || j < 0 || i >= MUD.n || j >= MUD.n) return 0;
+  return Math.max(0, MUD.depth[j * MUD.n + i]);
+}
+// Une roue creuse : add = approfondissement (m) dû au patinage, settle = tassement visé (m) dû au poids.
+// (fx, fz) = sens de la roue. La boue chassée remonte en bourrelets sur les côtés.
+export function mudDig(x, z, fx, fz, add, settle) {
+  const M = MUD, n = M.n, ci = Math.round((x - M.x0) / M.cs), cj = Math.round((z - M.z0) / M.cs);
+  if (ci < 2 || cj < 2 || ci >= n - 2 || cj >= n - 2) return;
+  const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const sx = -fz, sz = fx;
+  for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+    const i = ci + di, j = cj + dj, k = j * n + i, s = M.soft[k]; if (s <= 0) continue;
+    const px = M.x0 + i * M.cs - x, pz = M.z0 + j * M.cs - z, lat = Math.abs(px * sx + pz * sz), lon = Math.abs(px * fx + pz * fz);
+    if (lon > .32) continue;
+    let d = M.depth[k];
+    if (lat < .2) {
+      const t = settle * s; if (d < t) d += (t - d) * .2;
+      d = Math.min(d + add * s * (1 - lat * 2), s * .4);
+    } else if (lat < .45) d = Math.max(d - add * s * .35, -.08 * s);
+    else continue;
+    M.depth[k] = d;
+  }
+  const dr = M.dirty; dr.i0 = Math.min(dr.i0, ci - 2); dr.i1 = Math.max(dr.i1, ci + 2); dr.j0 = Math.min(dr.j0, cj - 2); dr.j1 = Math.max(dr.j1, cj + 2);
+}
+
+// Pose la zone de boue près du gué (aléatoire séparé : ne change rien au reste de l'île).
+function createMud(sd) {
+  MUD.on = false; HL.fill(0);
+  const RP = W.river; if (!RP.length) return;
+  const f = W.ford || RP[Math.floor(RP.length * .7)];
+  const rm = mulberry(sd * 31 + 7), m1 = perlin(rm), m2 = perlin(rm);
+  const R = 20;
+  const nearBridge = (x, z) => { const b = W.bridge; if (!b) return false; const dx = x - b.cx, dz = z - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz; return Math.abs(v) < 7 && u > -b.LA - 20 && u < b.LB + 20; };
+  let best = null;
+  const tryAt = (p, pen) => {
+    const pax = -p.tz, paz = p.tx;
+    for (const sg of [-1, 1]) for (const off of [22, 17, 28]) {
+      const cx = p.x + pax * sg * (p.w + off), cz = p.z + paz * sg * (p.w + off); let ok = 0, sum = 0, sum2 = 0;
+      for (let a = 0; a < 12; a++) for (const r of [0, 6, 12]) {
+        const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, h = sample(x, z);
+        if (h - wl(x, z) > .25 && Math.hypot(S.dx, S.dz) < .3 && !nearBridge(x, z) && Math.hypot(x - W.spawn.x, z - W.spawn.z) > R + 8) ok++;
+        sum += h; sum2 += h * h;
+      }
+      const cost = sum2 / 36 - (sum / 36) ** 2 + (off - 22) ** 2 * .01 + pen;
+      if (ok >= 26 && (!best || cost < best.cost)) best = { cx, cz, sg, cost, p };
+    }
+  };
+  tryAt(f, 0);
+  // repli : ailleurs le long de la rivière, dans la vallée
+  if (!best) for (let i = Math.floor(RP.length * .3); i < RP.length * .9; i += 4) if (RP[i].sf > .3) tryAt(RP[i], 5);
+  if (!best) return;
+  const M = MUD, size = R * 2.8, n = Math.ceil(size / M.cs) + 1;
+  Object.assign(M, { cx: best.cx, cz: best.cz, R, side: best.sg, n, x0: best.cx - size / 2, z0: best.cz - size / 2, soft: new Float32Array(n * n), depth: new Float32Array(n * n), base: new Float32Array(n * n) });
+  const fp = best.p, fc = { cx: fp.x, cz: fp.z, ax: -fp.tz, az: fp.tx, tx: fp.tx, tz: fp.tz };
+  const maskAt = (x, z) => {
+    const d = Math.hypot(x - M.cx, z - M.cz) / R + .28 * m1(x / 9, z / 9);
+    let m = smooth(1.05, .55, d); if (m <= 0) return 0;
+    const h = sample(x, z), sl = Math.hypot(S.dx, S.dz);
+    if (wl(x, z) > h - .15 || nearBridge(x, z)) return 0;
+    return m * smooth(.32, .12, sl);
+  };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = M.x0 + i * M.cs, z = M.z0 + j * M.cs, k = j * n + i, mk = maskAt(x, z); if (mk <= 0) continue;
+    const s = mk * (.78 + .22 * (m2(x / 6, z / 6) * .5 + .5)); M.soft[k] = s;
+    let d = s * (.02 + .05 * (m1(x / 3 + 9, z / 3) * .5 + .5));
+    const dx = x - fc.cx, dz = z - fc.cz, v = Math.abs(dx * fc.tx + dz * fc.tz);   // ornières de la piste vers le gué
+    if (v < 1.5) d += s * .1 * Math.exp(-(((v - .78) / .22) ** 2));
+    M.depth[k] = d; M.base[k] = d;
+  }
+  // abaisse le terrain sous la boue pour qu'il ne la traverse jamais
+  const i0 = Math.max(0, Math.floor((M.x0 + HALF) / CS)), i1 = Math.min(N, Math.ceil((M.x0 + size + HALF) / CS)), j0 = Math.max(0, Math.floor((M.z0 + HALF) / CS)), j1 = Math.min(N, Math.ceil((M.z0 + size + HALF) / CS));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = -HALF + i * CS, z = -HALF + j * CS, mi = Math.round((x - M.x0) / M.cs), mj = Math.round((z - M.z0) / M.cs);
+    if (mi < 1 || mj < 1 || mi >= n - 1 || mj >= n - 1) continue;
+    let mk = 0; for (let b2 = -4; b2 <= 4; b2 += 4) for (let a2 = -4; a2 <= 4; a2 += 4) { const q = Math.min(n - 1, Math.max(0, mj + b2)) * n + Math.min(n - 1, Math.max(0, mi + a2)); mk = Math.max(mk, M.soft[q]); }
+    if (mk > .01) { const L = .06 + .62 * Math.min(1, mk * 1.4); H[j * NP + i] -= L; HL[j * NP + i] = L; }
+  }
+  M.dirty = { i0: n, i1: -1, j0: n, j1: -1 };
+  M.on = true;
+}
+
 // Génère l'île complète pour une graine. L'ordre des tirages aléatoires est figé :
 // le changer modifierait toutes les îles déjà partagées (#ile-N).
 export function generate(sd) {
-  W.seed = sd; const rnd = mulberry(sd * 9301 + 49297);
+  W.seed = sd; MUD.on = false; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);
   const n1 = perlin(rnd), n2 = perlin(rnd), n3 = perlin(rnd);
   const fbm = (x, z) => n1(x, z) * .55 + n2(x * 2.03, z * 2.03) * .28 + n3(x * 4.1, z * 4.1) * .14 + n1(x * 8.3 + 5, z * 8.3) * .06;
   const hFn = (x, z, val = 1, mb = 0) => {
@@ -133,7 +241,11 @@ export function generate(sd) {
       const p = RP[i]; if (p.sf < 1 || RP[i - 1].sf - RP[i + 1].sf > .4 || p.s < Lin * .18 || p.s > Lin * .78 || (W.ford && Math.abs(p.s - W.ford.s) < (pass ? 14 : 22))) continue;
       const ax = -p.tz, az = p.tx, ends = [];
       for (const sg of [-1, 1]) { let u = p.w + 1; while (u < p.w + 9 && sample(p.x + ax * u * sg, p.z + az * u * sg) < p.sf + 1.1) u += .5; ends.push(u); }
-      const hA = sample(p.x - ax * ends[0], p.z - az * ends[0]), hB = sample(p.x + ax * ends[1], p.z + az * ends[1]), cost = Math.abs(hA - hB) + .3 * (ends[0] + ends[1]) + .05 * Math.abs(p.s - Lin * .45);
+      const hA = sample(p.x - ax * ends[0], p.z - az * ends[0]), hB = sample(p.x + ax * ends[1], p.z + az * ends[1]);
+      // sorties praticables : pas de mur au bout du tablier
+      const exA = Math.abs(sample(p.x - ax * (ends[0] + 6), p.z - az * (ends[0] + 6)) - hA) / 6, exB = Math.abs(sample(p.x + ax * (ends[1] + 6), p.z + az * (ends[1] + 6)) - hB) / 6;
+      if (Math.max(exA, exB) > .32) continue;
+      const cost = Math.abs(hA - hB) + .3 * (ends[0] + ends[1]) + .05 * Math.abs(p.s - Lin * .45) + 6 * (exA + exB);
       if (!bb || cost < bb.cost) bb = { cost, p, ax, az, LA: ends[0], LB: ends[1], hA, hB };
     }
     if (bb) {
@@ -212,7 +324,7 @@ export function generate(sd) {
       const sy = rock ? s * lerp(.5, .85, rnd()) : s;
       const sxx = s * (rock ? lerp(.9, 1.4, rnd()) : 1);
       out.push({ x, y: h - (rock ? s * .25 : .25), z, ry, sx: sxx, sy, sz: s, l: lerp(.85, 1.1, rnd()) }); n++;
-      W.obstacles.push({ x, z, r: rad * s, top: h + (rock ? sy * .75 : 6) });
+      W.obstacles.push({ x, z, r: rad * s, top: h + (rock ? sy * .75 : 6), d: 1 });
     }
   };
   const forest = (x, z) => n1(x / 48 + 20, z / 48) > -0.05;
@@ -225,6 +337,25 @@ export function generate(sd) {
   for (let a = 0; a < 4000 && W.perches.length < 40; a++) {
     const x = (rnd() - .5) * 300, z = (rnd() - .5) * 300, h = sample(x, z);
     if (S.t === 2 && h > .45 && h < 1.4 && wl(x, z) < h - .3 && !nearRiver(x, z, 5)) W.perches.push(new Vector3(x, h, z));
+  }
+  // --- boue : après tout le reste, avec son propre aléatoire
+  createMud(sd);
+  if (MUD.on) {
+    const inMud = (x, z, m) => { const i = Math.round((x - MUD.x0) / MUD.cs), j = Math.round((z - MUD.z0) / MUD.cs); if (i < 0 || j < 0 || i >= MUD.n || j >= MUD.n) return false; for (let b2 = -m; b2 <= m; b2++) for (let a2 = -m; a2 <= m; a2++) { const q = Math.min(MUD.n - 1, Math.max(0, j + b2)) * MUD.n + Math.min(MUD.n - 1, Math.max(0, i + a2)); if (MUD.soft[q] > .03) return true; } return false; };
+    for (const k in W.decor) W.decor[k] = W.decor[k].filter(d => !inMud(d.x, d.z, 6));
+    W.obstacles = W.obstacles.filter(o => !o.d || !inMud(o.x, o.z, 6));
+    W.perches = W.perches.filter(p => !inMud(p.x, p.z, 4));
+    // facettes du terrain abaissé
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * NP + i; if (!(HL[k] || HL[k + 1] || HL[k + NP] || HL[k + NP + 1])) continue;
+      const h00 = H[k], h10 = H[k + 1], h01 = H[k + NP], h11 = H[k + NP + 1], q0 = (j * N + i) * 18;
+      let dx = (h10 - h00) / CS, dz = (h01 - h00) / CS, l = Math.hypot(dx, 1, dz);
+      pos[q0 + 1] = h00; pos[q0 + 4] = h01; pos[q0 + 7] = h10;
+      for (let v = 0; v < 3; v++) { nor[q0 + v * 3] = -dx / l; nor[q0 + v * 3 + 1] = 1 / l; nor[q0 + v * 3 + 2] = -dz / l; }
+      dx = (h11 - h01) / CS; dz = (h11 - h10) / CS; l = Math.hypot(dx, 1, dz);
+      pos[q0 + 10] = h10; pos[q0 + 13] = h01; pos[q0 + 16] = h11;
+      for (let v = 3; v < 6; v++) { nor[q0 + v * 3] = -dx / l; nor[q0 + v * 3 + 1] = 1 / l; nor[q0 + v * 3 + 2] = -dz / l; }
+    }
   }
   return W;
 }

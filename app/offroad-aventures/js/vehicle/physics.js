@@ -2,7 +2,7 @@
 // Dépend seulement des classes mathématiques de three (pas du rendu) : testable sous Node.
 import { Vector3 as V3, Quaternion } from 'three';
 import { PI, clamp, lerp, wrap } from '../util.js';
-import { W, S, sample, wl, current, MU, CRR } from '../world/terrain.js';
+import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig } from '../world/terrain.js';
 
 export const PH = 1 / 240;                         // pas fixe de la physique
 export const REST = .55, RAD = .42;                // suspension au repos, rayon de roue
@@ -11,9 +11,21 @@ const MASS = 2200, G = 9.81, IB = new V3(1 / 4020, 1 / 4140, 1 / 1280);
 
 export const car = { p: new V3(), v: new V3(), q: new Quaternion(), w: new V3() };
 export const ctrl = { drive: 0, brake: 0, hold: false, steer: 0, steerT: 0, gear: 1, throttle: 0 };
-export const phys = { sub: 0 };                    // fraction immergée de la caisse
+export const phys = { sub: 0, wmean: 0 };          // fraction immergée de la caisse, vitesse moyenne des roues
+// Transmission : gamme haute / courte, blocage des différentiels.
+export const drive = { low: false, lock: false };
+// f0 = poussée max (N), vmax = vitesse de roue max (m/s), iw = inertie roue + transmission ramenée (kg·m²)
+const GEARS = { H: { f0: 13500, vmax: 11, iw: 4 }, L: { f0: 21000, vmax: 4.2, iw: 9 }, R: { f0: 9000, vmax: 4, iw: 6 }, RL: { f0: 16000, vmax: 2.6, iw: 9 } };
+export const gearDef = () => ctrl.gear > 0 ? (drive.low ? GEARS.L : GEARS.H) : (drive.low ? GEARS.RL : GEARS.R);
+// Courbe d'adhérence : montée jusqu'au pic (glissement kp), puis décroissance vers muk quand ça patine.
+function mu(kap, mup, muk, kp) {
+  const t = Math.abs(kap) / kp, f = t <= 1 ? 2 * t / (1 + t * t) : (muk / mup) + (1 - muk / mup) * Math.exp(-(t - 1) * .6);
+  return Math.sign(kap) * mup * f;
+}
+// Régime moteur pour le son : déduit de la vitesse des roues et de la gamme.
+export function engineRpm() { const g = gearDef(); return 800 + clamp(Math.abs(phys.wmean) * RAD / g.vmax, 0, 1.12) * 3300 + ctrl.throttle * 250; }
 export const wheels = [[-.78, 1.4, 1], [.78, 1.4, 1], [-.78, -1.4, 0], [.78, -1.4, 0]].map(([x, z, f]) => ({
-  hp: new V3(x, -.25, z), front: !!f, x: 0, load: 0, contact: false,
+  hp: new V3(x, -.25, z), front: !!f, x: 0, load: 0, contact: false, o: new V3(), wfp: new V3(), sd: new V3(), N: 0, vs: 0, inW: false, mup: 1, muk: 1, kp: .1, fxk: 0, fxs: 0, fx: 0,
   cp: new V3(), n: new V3(0, 1, 0), wf: new V3(0, 0, 1), vf: 0, slip: 0, surf: 2, omega: 0,
 }));
 
@@ -51,31 +63,63 @@ export function step(dt) {
   }
   // barres antiroulis
   for (const [a, b] of [[0, 1], [2, 3]]) { const A = wheels[a], B = wheels[b]; if (A.contact && B.contact) { const d = KAR * (A.x - B.x); A.load = Math.max(0, A.load + d); B.load = Math.max(0, B.load - d); } }
-  // pneus : motricité, freinage, roulement, latéral, cercle de friction
-  const cs = Math.cos(ctrl.steer), sn = Math.sin(ctrl.steer);
+  // pneus : roue à vitesse simulée, patinage, enfoncement, latéral, cercle de friction
+  const g = gearDef(), cs = Math.cos(ctrl.steer), sn = Math.sin(ctrl.steer);
+  let wm = 0; for (const wh of wheels) wm += wh.omega; wm /= 4; phys.wmean = wm;
+  // poussée totale selon la vitesse moyenne des roues (différentiels ouverts : une roue qui patine fait chuter le couple de toutes)
+  const rv = Math.max(0, ctrl.gear * wm * RAD / g.vmax), fTot = ctrl.throttle * g.f0 * clamp(1 - rv * rv, 0, 1);   // couple plein à bas régime, chute près de vmax
+  const Tw = ctrl.gear * fTot * RAD / 4, Tb = ctrl.brake * 2800 + (ctrl.hold ? 2500 : 0);
+  const SUBW = 8, h = dt / SUBW;
+  // 1) géométrie de contact de chaque roue
   for (const wh of wheels) {
-    _o.copy(wh.hp).applyQuaternion(q).add(p);
+    _o.copy(wh.hp).applyQuaternion(q).add(p); wh.o.copy(_o);
     if (wh.front) wh.wf.copy(_f).multiplyScalar(cs).addScaledVector(_r, sn); else wh.wf.copy(_f);
-    if (!wh.contact) { wh.omega += ((ctrl.throttle * ctrl.gear * 24) - wh.omega) * dt * (ctrl.throttle > 0 ? 2 : .4); wh.slip = 0; continue; }
+    if (!wh.contact) { wh.N = 0; wh.vf = 0; continue; }
     applyAt(_b.copy(_u).multiplyScalar(wh.load), _c.subVectors(_o, p));
-    const n = wh.n, wf = _a.copy(wh.wf).addScaledVector(n, -wh.wf.dot(n)).normalize();
-    const sd = _b.crossVectors(n, wf).normalize();
+    const n = wh.n; wh.wfp.copy(wh.wf).addScaledVector(n, -wh.wf.dot(n)).normalize(); wh.sd.crossVectors(n, wh.wfp).normalize();
     _c.subVectors(wh.cp, p); _vp.crossVectors(w, _c).add(v);
-    const vf = _vp.dot(wf), vs = _vp.dot(sd); wh.vf = vf;
-    const inW = wh.cp.y < wl(wh.cp.x, wh.cp.z) - .05, mu = inW ? .5 : MU[wh.surf], crr = inW ? .13 : CRR[wh.surf], N = wh.load;
-    let fl = ctrl.drive / 4;
-    if (ctrl.brake > 0) fl -= clamp(vf * 4000, -ctrl.brake * 7000, ctrl.brake * 7000);
-    if (ctrl.hold) fl -= clamp(vf * 40000, -mu * N, mu * N);
-    fl -= clamp(vf * 4, -1, 1) * crr * N;
-    let fs = -vs * (9000 + 50000 / (1 + Math.abs(vf) * 2));
-    const mag = Math.hypot(fl, fs), lim = mu * N; wh.slip = 0;
-    if (mag > lim && mag > 1) { const k = lim / mag; wh.slip = Math.min(2, (mag - lim) / Math.max(lim, 1)); fl *= k; fs *= k; }
-    const Fv = _vp.copy(wf).multiplyScalar(fl).addScaledVector(sd, fs);
-    const wc = _c.copy(_o).addScaledVector(_u, -(REST + RAD - wh.x - RAD)).sub(p);
+    wh.vf = _vp.dot(wh.wfp); wh.vs = _vp.dot(wh.sd); wh.N = wh.load;
+    wh.inW = wh.cp.y < wl(wh.cp.x, wh.cp.z) - .05; const sf = wh.inW ? 0 : wh.surf;
+    wh.mup = wh.inW ? .5 : MU[sf]; wh.muk = wh.inW ? .36 : MUK[sf]; wh.kp = wh.inW ? .2 : KP[sf]; wh.fxs = 0;
+  }
+  // 2) dynamique des roues en sous-pas. Différentiels ouverts à glissement limité : le couple transmis
+  //    suit la roue qui accroche le moins (55 % garantis, comme un antipatinage) ; « Bloc. » rend tout rigide.
+  for (let k = 0; k < SUBW; k++) {
+    for (const wh of wheels) wh.fxk = wh.N ? wh.N * mu((wh.omega * RAD - wh.vf) / Math.max(Math.abs(wh.vf), 1.5), wh.mup, wh.muk, wh.kp) : 0;
+    let tq = [Tw, Tw, Tw, Tw];
+    if (!drive.lock && Tw !== 0) {
+      const r = wheels.map(wh => Math.abs(wh.fxk) * RAD), aT = Math.abs(Tw);
+      const axF = Math.min(aT, .55 * aT + 3 * Math.min(r[0], r[1])), axR = Math.min(aT, .55 * aT + 3 * Math.min(r[2], r[3]));
+      const c = Math.min(aT, .55 * aT + 3 * Math.min(axF, axR)) * Math.sign(Tw);
+      tq = [Math.min(Math.abs(c), axF) * Math.sign(Tw), Math.min(Math.abs(c), axF) * Math.sign(Tw), Math.min(Math.abs(c), axR) * Math.sign(Tw), Math.min(Math.abs(c), axR) * Math.sign(Tw)];
+    }
+    wheels.forEach((wh, i) => {
+      const s0 = wh.omega * RAD - wh.vf;
+      let om = wh.omega + (tq[i] - wh.fxk * RAD) / g.iw * h;
+      if (wh.N && s0 !== 0 && Math.sign(om * RAD - wh.vf) !== Math.sign(s0)) om = wh.vf / RAD;
+      const dec = Tb / g.iw * h; om = Math.abs(om) <= dec ? 0 : om - Math.sign(om) * dec;
+      const omMax = 1.5 * g.vmax / RAD; wh.omega = clamp(om, -omMax, omMax); wh.fxs += wh.fxk;
+    });
+    if (drive.lock) { let a = 0; for (const wh of wheels) a += wh.omega; a /= 4; for (const wh of wheels) wh.omega = a; }
+  }
+  // 3) forces au sol
+  for (const wh of wheels) {
+    if (!wh.contact) { wh.slip = 0; wh.fx = 0; continue; }
+    const N = wh.N, sf = wh.inW ? 0 : wh.surf;
+    let fl = wh.fxs / SUBW; wh.fx = fl;
+    const slipV = Math.abs(wh.omega * RAD - wh.vf); wh.slip = Math.min(2, slipV / 3);
+    // roulement : base du sol + effet bulldozer quand la roue est enfoncée dans la boue
+    const sink = sf === 8 ? mudSink(wh.cp.x, wh.cp.z) : 0;
+    fl -= clamp(wh.vf * 4, -1, 1) * N * ((wh.inW ? .13 : CRR[sf]) + .4 * sink / RAD);
+    // latéral, limité par ce que le patinage laisse de grip
+    let fs = -wh.vs * (9000 + 50000 / (1 + Math.abs(wh.vf) * 2));
+    const latCap = Math.sqrt(Math.max(0, (wh.mup * N) ** 2 - wh.fx * wh.fx));
+    fs = clamp(fs, -latCap, latCap);
+    const Fv = _vp.copy(wh.wfp).multiplyScalar(fl).addScaledVector(wh.sd, fs);
+    const wc = _c.copy(wh.o).addScaledVector(_u, -(REST + RAD - wh.x - RAD)).sub(p);
     applyAt(Fv, wc);
-    let om = vf / RAD; if (wh.slip > .05 && ctrl.throttle > .1 && Math.abs(ctrl.drive) > Math.abs(fl) * 2) om += ctrl.gear * ctrl.throttle * 18 * Math.min(1, wh.slip * 2);
-    if (ctrl.brake > .8 && wh.slip > .3) om = 0;
-    wh.omega = lerp(wh.omega, om, Math.min(1, dt * 30));
+    // la boue se creuse sous la roue : tassement par le poids, approfondissement par le patinage
+    if (sf === 8) mudDig(wh.cp.x, wh.cp.z, wh.wfp.x, wh.wfp.z, .035 * Math.min(slipV, 5) * dt, .14 * N / 5400);
   }
   // caisse contre le sol
   for (const c of CORNERS) {
@@ -138,8 +182,7 @@ export function control(dt, inp, az, stalled) {
   const maxS = .62 / (1 + Math.abs(spd) / 9);
   ctrl.steerT = st * maxS;
   ctrl.steer += clamp(ctrl.steerT - ctrl.steer, -2.6 * dt, 2.6 * dt);
-  ctrl.drive = ctrl.gear > 0 ? ctrl.throttle * 13500 * clamp(1 - Math.max(0, spd) / 25, 0, 1)
-                             : -ctrl.throttle * 9000 * clamp(1 - Math.max(0, -spd) / 8, 0, 1);
+  ctrl.drive = ctrl.throttle * ctrl.gear;
   return spd;
 }
 
@@ -161,8 +204,7 @@ export function controlPilot(dt, pad, stalled) {
   const maxS = .62 / (1 + Math.abs(spd) / 9);
   ctrl.steerT = -clamp(pad.steer, -1, 1) * maxS;     // +x local = gauche du véhicule
   ctrl.steer += clamp(ctrl.steerT - ctrl.steer, -2.6 * dt, 2.6 * dt);
-  ctrl.drive = ctrl.gear > 0 ? ctrl.throttle * 13500 * clamp(1 - Math.max(0, spd) / 25, 0, 1)
-                             : -ctrl.throttle * 9000 * clamp(1 - Math.max(0, -spd) / 8, 0, 1);
+  ctrl.drive = ctrl.throttle * ctrl.gear;
   return spd;
 }
 export function toggleGear() { _f.set(0, 0, 1).applyQuaternion(car.q); if (Math.abs(car.v.dot(_f)) < 1.2) ctrl.gear = -ctrl.gear; return ctrl.gear; }
@@ -176,5 +218,5 @@ export function worldToStick(wx, wz, az, mag = 1) {
 export function resetCar(x, z, yaw) {
   car.p.set(x, sample(x, z) + 1.15, z); car.v.set(0, 0, 0); car.w.set(0, 0, 0);
   car.q.setFromAxisAngle(new V3(0, 1, 0), yaw); ctrl.steer = 0; ctrl.gear = 1;
-  for (const wh of wheels) { wh.contact = false; wh.x = 0; wh.omega = 0; }
+  for (const wh of wheels) { wh.contact = false; wh.x = 0; wh.omega = 0; wh.fx = 0; }
 }

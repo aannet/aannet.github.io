@@ -1,7 +1,7 @@
 // Rendu du monde : terrain à facettes, mer, rivière, écume du rivage, pont, balises, décor instancié.
 import { T, scene, uTime, cutaway } from './ctx.js';
 import { mergeParts, mt, NOISE } from './geom.js';
-import { W, H, WL, N, NP, CS, HALF } from '../world/terrain.js';
+import { W, H, WL, N, NP, CS, HALF, MUD, sample } from '../world/terrain.js';
 import { PI } from '../util.js';
 
 // Mer : grille qui suit la caméra, vagues dans le shader.
@@ -40,6 +40,46 @@ const GEO = {
 };
 
 let parts = [];
+
+// --- boue : maillage fin (50 cm) qui suit la profondeur creusée par les roues
+const mudMat = cutaway(new T.MeshPhongMaterial({ vertexColors: true, transparent: true, shininess: 28, specular: 0x2c241a, flatShading: true }));
+const mud = { mesh: null, st: 2, nv: 0, base: null };
+const C_DRY = [.34, .26, .17], C_WET = [.21, .15, .095], C_DEEP = [.13, .1, .07];
+function mudVertex(i, j, pos, col) {
+  const M = MUD, st = mud.st, nv = mud.nv, ci = Math.min(M.n - 1, i * st), cj = Math.min(M.n - 1, j * st), c = cj * M.n + ci, v = j * nv + i;
+  const d = M.depth[c], s = M.soft[c];
+  pos[v * 3 + 1] = mud.base[v] - d;
+  const wet = Math.min(1, Math.max(0, (d - M.base[c]) / .12 + s * .25)), deep = Math.min(1, Math.max(0, (d - .22) / .12));
+  for (let q = 0; q < 3; q++) col[v * 4 + q] = (C_DRY[q] + (C_WET[q] - C_DRY[q]) * wet) * (1 - deep) + C_DEEP[q] * deep;
+  col[v * 4 + 3] = Math.min(1, Math.max(0, (s - .03) / .25));
+}
+function buildMud() {
+  if (!MUD.on) return;
+  const M = MUD, st = mud.st, nv = mud.nv = Math.floor((M.n - 1) / st) + 1;
+  const pos = new Float32Array(nv * nv * 3), col = new Float32Array(nv * nv * 4), idx = [];
+  mud.base = new Float32Array(nv * nv);
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) {
+    const v = j * nv + i, x = M.x0 + i * st * M.cs, z = M.z0 + j * st * M.cs, c = Math.min(M.n - 1, j * st) * M.n + Math.min(M.n - 1, i * st);
+    pos[v * 3] = x; pos[v * 3 + 2] = z; mud.base[v] = sample(x, z) + M.depth[c] + .015;
+    mudVertex(i, j, pos, col);
+    if (i < nv - 1 && j < nv - 1) { const a = v, b = v + 1, d = v + nv, e = v + nv + 1; if (M.soft[c] > 0 || M.soft[Math.min(M.n * M.n - 1, c + st * M.n + st)] > 0) idx.push(a, d, b, b, d, e); }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 4)); g.setIndex(idx);
+  g.attributes.position.setUsage(T.DynamicDrawUsage); g.attributes.color.setUsage(T.DynamicDrawUsage);
+  const m = add(new T.Mesh(g, mudMat)); m.receiveShadow = true; m.renderOrder = 1; mud.mesh = m;
+}
+// Met à jour les sommets touchés depuis la dernière image (rectangle sale tenu par la physique).
+export function updateMud() {
+  const M = MUD, dr = M.dirty; if (!M.on || !mud.mesh || dr.i1 < dr.i0) return;
+  const st = mud.st, nv = mud.nv, g = mud.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array;
+  const i0 = Math.max(0, Math.floor(dr.i0 / st)), i1 = Math.min(nv - 1, Math.ceil(dr.i1 / st)), j0 = Math.max(0, Math.floor(dr.j0 / st)), j1 = Math.min(nv - 1, Math.ceil(dr.j1 / st));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) mudVertex(i, j, pos, col);
+  const P = g.attributes.position, Cc = g.attributes.color;
+  if (P.addUpdateRange) { P.clearUpdateRanges(); Cc.clearUpdateRanges(); P.addUpdateRange(j0 * nv * 3, (j1 - j0 + 1) * nv * 3); Cc.addUpdateRange(j0 * nv * 4, (j1 - j0 + 1) * nv * 4); }
+  P.needsUpdate = true; Cc.needsUpdate = true;
+  dr.i0 = M.n; dr.i1 = -1; dr.j0 = M.n; dr.j1 = -1;
+}
 const add = (m, own = true) => { scene.add(m); parts.push({ m, own }); return m; };
 
 // (Re)construit tout le rendu du monde à partir de W (après generate()).
@@ -50,6 +90,7 @@ export function buildView() {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(W.geo.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(W.geo.nor, 3)); g.setAttribute('color', new T.BufferAttribute(W.geo.col, 3));
   const terrain = add(new T.Mesh(g, terrMat)); terrain.receiveShadow = true;
+  mud.mesh = null; buildMud();
   const RP = W.river;
   // ruban de la rivière (5 sommets par section)
   {

@@ -34,12 +34,10 @@ export function burst(freq, dur, vol, type) {
   g.gain.setValueAtTime(vol * .8, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(au.master); s.start(t, Math.random()); s.stop(t + dur + .05);
 }
 
-const GEARS = [0, 3.6, 7.6, 12.5, 18, 26];
-export function updAudio(spd, dt, rough, inWater, throttle, slipAvg, stalled) {
+// rpm : régime moteur réel (déduit de la vitesse des roues et de la gamme), fourni par la physique.
+export function updAudio(spd, dt, rough, inWater, throttle, rpm, stalled) {
   if (!au) return; const t = AC.currentTime, a = Math.abs(spd);
-  let gi = 1; while (gi < GEARS.length - 1 && a > GEARS[gi]) gi++;
-  const fr = clamp((a - GEARS[gi - 1]) / (GEARS[gi] - GEARS[gi - 1]), 0, 1);
-  const target = stalled ? 0 : 900 + fr * 2500 + throttle * 650 + slipAvg * throttle * 1400;
+  const target = stalled ? 0 : rpm;
   au.rpm = lerp(au.rpm, target, Math.min(1, dt * (target > au.rpm ? 5 : 3)));
   const f = Math.max(20, au.rpm / 60 * 2.5);
   au.o1.frequency.setTargetAtTime(f, t, .03); au.o2.frequency.setTargetAtTime(f * .5, t, .03);

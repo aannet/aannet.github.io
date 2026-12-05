@@ -42,10 +42,21 @@ B(.17, .42, .32, 0x5a6b3a, -.45, 1.46, -1.65); B(.17, .42, .32, 0xb3261e, -.2, 1
 paint.push([new T.CylinderGeometry(.17, .17, 1.3, 8).rotateZ(PI / 2), 0x2f4b5c, mt(0, 1.42, -.45)]);  // tente roulée
 B(.62, .26, .5, 0xb8a27a, .35, 1.38, -1.4);
 
+// Saleté : la boue monte sur le bas de caisse et couvre les roues ; l'eau la lave.
+export const dirtU = { value: 0 };
+function dirty(m, full) {
+  m.onBeforeCompile = s => {
+    s.uniforms.uDirt = dirtU;
+    s.vertexShader = 'varying float vDy;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDy=position.y;');
+    s.fragmentShader = 'uniform float uDirt;varying float vDy;\n' + s.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n{float m=uDirt*' + (full ? '1.' : 'smoothstep(.85,-.55,vDy)') + ';diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.12,.075),clamp(m,0.,.88));}');
+  };
+  return m;
+}
 export const carG = new T.Group();
 const body = new T.Group(); carG.add(body); scene.add(carG);
 const mesh = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = true; body.add(m); return m; };
-mesh(mergeParts(paint), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+mesh(mergeParts(paint), dirty(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), false));
 mesh(mergeParts(glass), new T.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 110, specular: 0x8fb2c2, flatShading: true }));
 mesh(mergeParts(lights), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x5e5426 }));
 
@@ -56,7 +67,7 @@ const wheelParts = [
   [new T.BoxGeometry(.33, .05, .05), 0x8f8a7c, mt(0, 0, 0)],
 ];
 for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; wheelParts.push([new T.BoxGeometry(.31, .07, .13), 0x2c2d2a, mt(0, Math.cos(a) * .43, Math.sin(a) * .43, a)]); }
-const wheelGeo = mergeParts(wheelParts), wheelMat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const wheelGeo = mergeParts(wheelParts), wheelMat = dirty(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), true);
 export const wheelViz = wheels.map(wh => {
   const piv = new T.Group(), spin = new T.Mesh(wheelGeo, wheelMat);
   spin.castShadow = true; piv.add(spin); body.add(piv); piv.position.copy(wh.hp);
