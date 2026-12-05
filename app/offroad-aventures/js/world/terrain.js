@@ -23,7 +23,7 @@ export const MUD = { on: false, x0: 0, z0: 0, n: 0, cs: .25, cx: 0, cz: 0, R: 0,
 export const W = {
   seed: 0, river: [], bridge: null, ford: null, crossings: [], perches: [],
   spawn: { x: 0, z: 0, yaw: 0 }, obstacles: [], fordMarks: [],
-  decor: { pine: [], oak: [], palm: [], rock: [] }, geo: null,
+  decor: { pine: [], oak: [], palm: [], rock: [], stump: [] }, geo: null, anchors: [],
 };
 
 export function wl(x, z) {
@@ -365,5 +365,45 @@ export function generate(sd) {
       for (let v = 3; v < 6; v++) { nor[q0 + v * 3] = -dx / l; nor[q0 + v * 3 + 1] = 1 / l; nor[q0 + v * 3 + 2] = -dz / l; }
     }
   }
+  placeAnchors(sd);
   return W;
+}
+
+// Points d'ancrage du treuil : arbres, rochers, et des souches posées autour de la boue
+// pour qu'on puisse toujours se tirer de la zone (aléatoire séparé, comme la boue).
+export const WINCH_LEN = 30;
+function placeAnchors(sd) {
+  W.decor.stump = []; W.anchors = [];
+  if (MUD.on) {
+    const rs = mulberry(sd * 31 + 11), M = MUD;
+    const softAt = (x, z, m) => { const i = Math.round((x - M.x0) / M.cs), j = Math.round((z - M.z0) / M.cs); let mx = 0; for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < M.n && jj < M.n) mx = Math.max(mx, M.soft[jj * M.n + ii]); } return mx; };
+    const okAt = (x, z) => { const h = sample(x, z); return h - wl(x, z) > .3 && Math.hypot(S.dx, S.dz) < .55 && softAt(x, z, 3) < .12 && !nearRiver(x, z, 1.5) && !nearCross(x, z) && !W.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1.6); };
+    const put = (x, z) => {
+      const h = sample(x, z), sc = lerp(.85, 1.25, rs());
+      W.decor.stump.push({ x, y: h - .06, z, ry: rs() * 2 * PI, sx: sc, sy: lerp(.8, 1.15, rs()) * sc, sz: sc, l: lerp(.85, 1.08, rs()) });
+      W.obstacles.push({ x, z, r: .34 * sc, top: h + .75, d: 1 });
+    };
+    // une couronne de souches au bord de la zone (10 secteurs)
+    const SECT = 10;
+    for (let k = 0; k < SECT; k++) for (let t = 0; t < 40; t++) {
+      const a = (k + rs()) / SECT * 2 * PI, r = M.R - 3 + rs() * 14, x = M.cx + Math.cos(a) * r, z = M.cz + Math.sin(a) * r;
+      if (okAt(x, z)) { put(x, z); break; }
+    }
+    // puis on comble : chaque point de boue doit avoir un ancrage à moins de 24 m (câble de 30 m)
+    const near = (x, z) => { let b = 1e9; for (const o of W.obstacles) if (o.d && o.r > .25) b = Math.min(b, Math.hypot(o.x - x, o.z - z)); return b; };
+    for (let pass = 0; pass < 6; pass++) {
+      let wx = 0, wz = 0, wd = 0;
+      for (let j = 0; j < M.n; j += 6) for (let i = 0; i < M.n; i += 6) { if (M.soft[j * M.n + i] < .3) continue; const x = M.x0 + i * M.cs, z = M.z0 + j * M.cs, d = near(x, z); if (d > wd) { wd = d; wx = x; wz = z; } }
+      if (wd <= 24) break;
+      let done = false;
+      for (let t = 0; t < 120 && !done; t++) { const a = rs() * 2 * PI, r = 4 + rs() * 18, x = wx + Math.cos(a) * r, z = wz + Math.sin(a) * r; if (okAt(x, z)) { put(x, z); done = true; } }
+      if (!done) break;
+    }
+  }
+  const D = W.decor;
+  for (const d of D.pine) W.anchors.push({ x: d.x, z: d.z, y: d.y + 1.05, kind: 'Pin', r: .2 * d.sx });
+  for (const d of D.oak) W.anchors.push({ x: d.x, z: d.z, y: d.y + 1.05, kind: 'Chêne', r: .22 * d.sx });
+  for (const d of D.palm) W.anchors.push({ x: d.x, z: d.z, y: d.y + 1.05, kind: 'Palmier', r: .15 * d.sx });
+  for (const d of D.rock) W.anchors.push({ x: d.x, z: d.z, y: d.y + d.sy * .55, kind: 'Rocher', r: .8 * d.sx });
+  for (const d of D.stump) W.anchors.push({ x: d.x, z: d.z, y: d.y + .5 * d.sy, kind: 'Souche', r: .3 * d.sx });
 }

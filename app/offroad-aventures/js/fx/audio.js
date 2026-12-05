@@ -18,7 +18,10 @@ export function initAudio() {
   const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 170; bp.Q.value = .7; const rg = AC.createGain(); rg.gain.value = 0;
   const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1400; const wg = AC.createGain(); wg.gain.value = 0;
   ns.connect(bp).connect(rg).connect(master); ns.connect(hp).connect(wg).connect(master);
-  o1.start(); o2.start(); ns.start(); au = { master, o1, o2, lp, eg, rg, wg, buf, rpm: 850 };
+  // moteur électrique du treuil : sifflement qui baisse quand il force
+  const wo = AC.createOscillator(); wo.type = 'sawtooth'; wo.frequency.value = 180; const wf = AC.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 900; wf.Q.value = 2; const wgn = AC.createGain(); wgn.gain.value = 0;
+  wo.connect(wf).connect(wgn).connect(master);
+  o1.start(); o2.start(); ns.start(); wo.start(); au = { master, o1, o2, lp, eg, rg, wg, buf, rpm: 850, wo, wgn };
 }
 export function toggleSound() {
   on = !on; initAudio();
@@ -60,4 +63,11 @@ export function gull(delay, vol) {
   o.frequency.setValueAtTime(1300 * p, t); o.frequency.linearRampToValueAtTime(1750 * p, t + .06); o.frequency.exponentialRampToValueAtTime(950 * p, t + .32);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.13 * vol, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .36);
   o.connect(f).connect(g).connect(au.master); o.start(t); o.stop(t + .4);
+}
+
+// Treuil : actif = enroule ou déroule ; charge 0..1 (effort / calage).
+export function updWinchAudio(active, load) {
+  if (!au) return; const t = AC.currentTime;
+  au.wgn.gain.setTargetAtTime(active ? .05 + load * .04 : 0, t, .06);
+  au.wo.frequency.setTargetAtTime(230 - load * 110, t, .08);
 }

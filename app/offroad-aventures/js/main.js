@@ -2,12 +2,13 @@
 import { T, renderer, scene, camera, cam3, activeCam, applyViewMode, viewDir, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
 import { water, buildView, updateMud } from './render/world-view.js';
 import { W, MUD, generate, sample, wl, SURF } from './world/terrain.js';
-import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD } from './vehicle/physics.js';
+import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from './vehicle/physics.js';
+import { drawCable, drawMarks, screenOf } from './render/winch-view.js';
 import { carG, wheelViz, dirtU } from './vehicle/model.js';
 import { addMark, clearMarks, emit, updParticles } from './fx/particles.js';
 import { waterFX, clearWaterFX } from './fx/water.js';
 import { resetBirds, updBirds, birds, flocks } from './fx/birds.js';
-import { initAudio, toggleSound, burst, updAudio, impact, suspend } from './fx/audio.js';
+import { initAudio, toggleSound, burst, updAudio, impact, suspend, updWinchAudio } from './fx/audio.js';
 import { inp, pad, camIn, settings, setControlMode, initInput, keyInput, rotateView } from './ui/input.js';
 import { toast, tickToast, updateHud, perf, perfSample, perfTick, togglePerf } from './ui/hud.js';
 import { VERSION, MILESTONE } from './version.js';
@@ -18,8 +19,8 @@ setImpact(impact);
 for (const wh of wheels) Object.assign(wh, { vis: REST, last: new T.Vector3(), hasLast: false, em: 0 });
 
 // --- état de jeu
-const G = { running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99 };
-function respawn(x, z, yaw) { resetCar(x, z, yaw); chase.init = false; G.stuckT = 0; G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
+const G = { running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
+function respawn(x, z, yaw) { resetCar(x, z, yaw); closeWinch(); chase.init = false; G.stuckT = 0; G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
 function newIsle(sd) {
   generate(sd); buildView();
   respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn };
@@ -47,7 +48,7 @@ function setCtl(m) {
   setControlMode(m); $('bCtl').classList.toggle('on', m === 'balade'); $('bCtl').setAttribute('aria-pressed', m === 'balade');
   $('hint').textContent = HINTS[m]; save();
 }
-initInput({ onFirstTouch: () => { $('hint').style.opacity = 0; } });
+initInput({ onFirstTouch: () => { $('hint').style.opacity = 0; }, onTap: (x, y) => pickAnchor(x, y) });
 setView(startView); setCtl(settings.ctl);
 $('bView').onclick = () => setView(NEXT[curView]);
 $('bCtl').onclick = () => setCtl(settings.ctl === 'pilote' ? 'balade' : 'pilote');
@@ -71,6 +72,53 @@ $('bSnd').onclick = () => { $('bSnd').classList.toggle('off', !toggleSound()); }
 $('bNew').onclick = () => newIsle(Math.floor(Math.random() * 90000) + 10000);
 const perfBtn = () => { togglePerf(); $('bPerf').classList.toggle('on', perf.shown); $('bPerf').setAttribute('aria-pressed', perf.shown); };
 $('isleTap').onclick = perfBtn; $('bPerf').onclick = perfBtn;
+
+// --- treuil : visée (repères sur les ancrages à portée), puis enrouler / dérouler / décrocher
+const WU = { aim: false, cands: [], sel: 0, candT: 0 };
+const KIND_ART = { Pin: 'un pin', 'Chêne': 'un chêne', Palmier: 'un palmier', Rocher: 'un rocher', Souche: 'une souche' };
+function winchPanel(m) { const el = $('winch'); el.classList.toggle('on', !!m); document.body.classList.toggle('wopen', !!m); if (m) el.dataset.m = m; $('bWinch').classList.toggle('on', !!m); $('bWinch').setAttribute('aria-pressed', !!m); }
+function refreshCands(keep) {
+  const prev = WU.cands[WU.sel]?.a; WU.cands = winchCandidates();
+  const i = keep && prev ? WU.cands.findIndex(c => c.a === prev) : -1; WU.sel = i >= 0 ? i : 0;
+}
+function aimLabel() { const c = WU.cands[WU.sel]; $('wName').textContent = c ? c.a.kind : '—'; $('wInfo').textContent = c ? `${c.d.toFixed(0)} m${c.rear ? ' · arrière' : ''} · ${WU.sel + 1}/${WU.cands.length}` : 'hors de portée'; $('wHook').disabled = !c; }
+function openWinch() {
+  if (winch.on) { winchPanel('on'); return; }
+  refreshCands(false);
+  if (!WU.cands.length) { toast('Aucun ancrage à moins de 30 m devant', 2000); return; }
+  WU.aim = true; winchPanel('aim'); aimLabel();
+}
+function closeWinch() { WU.aim = false; if (winch.on) winchDetach(); winchPanel(null); setReel(0); }
+function setReel(m) { winch.mode = winch.mode === m ? 0 : m; $('wIn').classList.toggle('act', winch.mode > 0); $('wOut').classList.toggle('act', winch.mode < 0); }
+function pickAnchor(x, y) {
+  if (!WU.aim) return; let best = -1, bd = 80; const o = {};
+  WU.cands.forEach((c, i) => { screenOf(c.a, o); const d = Math.hypot(o.x - x, o.y - y); if (o.front && d < bd) { bd = d; best = i; } });
+  if (best >= 0) { WU.sel = best; aimLabel(); }
+}
+$('bWinch').onclick = () => { initAudio(); $('bWinch').classList.remove('pulse'); if ($('winch').classList.contains('on') && !winch.on) closeWinch(); else openWinch(); };
+$('wPrev').onclick = () => { if (WU.cands.length) { WU.sel = (WU.sel + WU.cands.length - 1) % WU.cands.length; aimLabel(); } };
+$('wNext').onclick = () => { if (WU.cands.length) { WU.sel = (WU.sel + 1) % WU.cands.length; aimLabel(); } };
+$('wHook').onclick = () => {
+  const c = WU.cands[WU.sel]; if (!c) return;
+  winchAttach(c.a, c.rear); WU.aim = false; winchPanel('on'); setReel(1); burst(1200, .15, .25);
+  toast('Câble sur ' + KIND_ART[c.a.kind] + (c.rear ? ' par l\'arrière — recule doucement' : ' — le treuil enroule'), 2200);
+};
+$('wIn').onclick = () => setReel(1); $('wOut').onclick = () => setReel(-1);
+$('wX').onclick = () => { if (winch.on) burst(700, .12, .2); closeWinch(); };
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 't') $('bWinch').click(); if (k === 'enter' && WU.aim) $('wHook').click(); });
+function updWinchUI(dt) {
+  if (WU.aim) { WU.candT -= dt; if (WU.candT <= 0) { WU.candT = .4; refreshCands(true); aimLabel(); if (!WU.cands.length) { closeWinch(); toast('Plus d\'ancrage à portée', 1500); } } }
+  const c = WU.aim && WU.cands[WU.sel];
+  drawMarks(WU.aim ? WU.cands : null, WU.sel, uTime.value);
+  if (winch.on) {
+    const load = winch.Ts / 38000; drawCable(hookWorld(), winch.a, winch.L, load, false);
+    $('wName').textContent = winch.anchor.kind; $('wInfo').textContent = `${winch.L.toFixed(0)} m · ${(winch.Ts / 1000).toFixed(0)} kN`; $('wBar').style.width = Math.min(100, load * 100) + '%';
+    if (winch.mode === 0) { $('wIn').classList.remove('act'); $('wOut').classList.remove('act'); }
+    updWinchAudio(winch.mode !== 0, Math.min(1, load));
+  } else if (c) { const h = hookWorld(undefined, c.rear); _ga.set(c.a.x, c.a.y, c.a.z); drawCable(h, _ga, h.distanceTo(_ga) + 1.5, 0, true); updWinchAudio(false, 0); }
+  else { drawCable(null); updWinchAudio(false, 0); }
+}
+const _ga = new T.Vector3();
 
 // --- résolution dynamique : baisse si les images ralentissent, remonte quand c'est fluide
 let dprT = 0;
@@ -98,13 +146,16 @@ function updateCamera(dt) {
   _f.set(0, 0, 1).applyQuaternion(car.q);
   const behind = Math.atan2(_f.x, _f.z) + PI;
   chase.off += camIn.dyaw; chase.pitch = clamp(chase.pitch + camIn.dpitch, .06, 1.2); camIn.dyaw = camIn.dpitch = 0;
-  if (performance.now() - camIn.lastDrag > 1600) { chase.off = wrap(chase.off) * Math.exp(-dt * 1.4); chase.pitch += ((view.far ? .5 : .36) - chase.pitch) * Math.min(1, dt * .8); }
+  const aimA = WU.aim && WU.cands[WU.sel]?.a;
+  if (aimA && performance.now() - camIn.lastDrag > 1600) { const want = Math.atan2(car.p.x - aimA.x, car.p.z - aimA.z); chase.off += wrap(want - behind - chase.off) * Math.min(1, dt * 2.5); chase.pitch += (.55 - chase.pitch) * Math.min(1, dt * 2); }   // en visée : la caméra montre l'ancrage choisi
+  else if (performance.now() - camIn.lastDrag > 1600) { chase.off = wrap(chase.off) * Math.exp(-dt * 1.4); chase.pitch += ((view.far ? .5 : .36) - chase.pitch) * Math.min(1, dt * .8); }
   if (!chase.init) { chase.yaw = behind; chase.init = true; }
   chase.yaw += wrap(behind + chase.off - chase.yaw) * Math.min(1, dt * 3);
   // vise un peu devant le 4x4 pour le placer dans le tiers bas ; recule davantage en portrait
   _ct.set(car.p.x + Math.sin(behind) * -2.2, car.p.y + 1.2, car.p.z + Math.cos(behind) * -2.2);
-  tgt.lerp(_ct, 1 - Math.exp(-dt * 10));
-  chase.k += ((view.far ? 1.75 : 1) - chase.k) * Math.min(1, dt * 3);   // transition douce entre proche et large
+  if (aimA) _ct.lerp(_ga.set(aimA.x, aimA.y, aimA.z), .3);   // cadre le 4x4 et l'ancrage
+  tgt.lerp(_ct, 1 - Math.exp(-dt * (aimA ? 4 : 10)));
+  chase.k += ((view.far || aimA ? 1.75 : 1) - chase.k) * Math.min(1, dt * 3);   // transition douce entre proche et large
   const portrait = innerWidth < innerHeight, dist = (portrait ? 14 : 10.5) * chase.k / view.zoom3, cp = Math.cos(chase.pitch);
   cam3.position.set(tgt.x + Math.sin(chase.yaw) * cp * dist, tgt.y + Math.sin(chase.pitch) * dist, tgt.z + Math.cos(chase.yaw) * cp * dist);
   const floor = Math.max(sample(cam3.position.x, cam3.position.z), wl(cam3.position.x, cam3.position.z)) + 1.2;
@@ -169,9 +220,17 @@ function frame(now) {
     // saleté : la boue colle quand on patine dedans, l'eau lave
     const inMud = wheels.filter(w => w.contact && w.surf === 8).length, slipAvg = wheels.reduce((s, w) => s + w.slip, 0) / 4;
     G.dirt = clamp(G.dirt + dt * inMud / 4 * (.015 + .1 * slipAvg) - dt * phys.sub * .5, 0, 1); dirtU.value = G.dirt;
-    // conseil si on s'enterre à plein gaz
-    if (inMud && ctrl.throttle > .55 && Math.abs(spd) < .4 && slipAvg > .8) G.stuckT += dt; else G.stuckT = Math.max(0, G.stuckT - dt);
-    if (G.stuckT > 2.5 && uTime.value - G.stuckHintT > 20) { G.stuckHintT = uTime.value; toast('Enlisé : gamme courte L, blocage, et dose le gaz', 3200); }
+    // bloqué : on accélère mais on n'avance plus → conseil gradué (gamme courte, puis treuil, puis point sûr)
+    if (ctrl.throttle > .25 && Math.abs(spd) < .6 && !winch.on) G.stuckT += dt; else G.stuckT = Math.max(0, G.stuckT - dt * 2);
+    if (G.stuckT > 3 && uTime.value - G.stuckHintT > 14) {
+      G.stuckHintT = uTime.value; G.stuckN++;
+      const cs = winchCandidates(1);
+      if (inMud && !(drive.low && drive.lock) && G.stuckN === 1) toast('Enlisé : gamme courte L, blocage, et dose le gaz', 3200);
+      else if (cs.length) { toast(`Coincé : treuil sur ${KIND_ART[cs[0].a.kind]} à ${cs[0].d.toFixed(0)} m`, 3200); $('bWinch').classList.add('pulse'); }
+      else { toast('Coincé : touche redresser pour revenir au dernier point sûr', 3200); $('bFix').classList.add('pulse'); }
+    }
+    if (G.stuckT === 0) G.stuckN = 0;
+    updWinchUI(dt);
     updateMud();
     waterFX(dt, wlc, depth, G.stalled);
     if (wheels.some(w => w.contact && w.surf === 7)) { G.plankD += Math.abs(spd) * dt; if (G.plankD > .95) { G.plankD = 0; burst(260, .07, .16); } }
@@ -206,6 +265,6 @@ go.onclick = () => { initAudio(); $('intro').remove(); G.running = true; $('hint
 document.addEventListener('visibilitychange', () => { suspend(document.hidden); last = performance.now(); });
 window.__ready = true;
 // Accès de débogage (console / tests navigateur).
-window.__dbg = { G, W, MUD, drive, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
+window.__dbg = { G, W, MUD, drive, winch, WU, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
   setZoom: z => { view.zoom = z; frustum(); }, setRun: v => { G.running = v; }, togglePerf,
   get bridge() { return W.bridge; }, get ford() { return W.ford; }, get river() { return W.river; }, get spawn() { return W.spawn; } };

@@ -2,7 +2,7 @@
 // Dépend seulement des classes mathématiques de three (pas du rendu) : testable sous Node.
 import { Vector3 as V3, Quaternion } from 'three';
 import { PI, clamp, lerp, wrap, smooth } from '../util.js';
-import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig } from '../world/terrain.js';
+import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, WINCH_LEN } from '../world/terrain.js';
 
 export const PH = 1 / 240;                         // pas fixe de la physique
 export const REST = .55, RAD = .42;                // suspension au repos, rayon de roue
@@ -145,6 +145,8 @@ export function step(dt) {
       applyAt(F, r);
     }
   }
+  // treuil : câble entre le crochet du pare-chocs et l'ancrage, ne tire que tendu
+  if (winch.on) winchForce(dt);
   // eau (traînée + courant + flottaison partielle), air
   const wlp = wl(p.x, p.z); const sub = phys.sub = clamp((wlp - (p.y - .95)) / 1.9, 0, 1);
   if (sub > 0) { current(p.x, p.z, _cur); const k = 1700 * sub; _F.x += (_cur.x * 1.3 - v.x) * k; _F.z += (_cur.z * 1.3 - v.z) * k; _F.y += -v.y * k + MASS * G * .3 * sub; _T.addScaledVector(w, -2600 * sub); }
@@ -170,6 +172,45 @@ export function step(dt) {
       }
     }
   }
+}
+
+// --- Treuil (pare-chocs avant). Câble de 30 m, raide quand il est tendu, mou sinon.
+//     Le moteur du treuil enroule à vitesse constante tant que l'effort reste sous la charge de calage.
+export const HOOK = new V3(0, -.3, 2.45), HOOK_R = new V3(0, -.3, -2.42);   // treuil avant, point de traction arrière (câble renvoyé)
+const WK = 120000, WC = 9000, TSTALL = 38000, TMAX = 90000;
+export const winch = { on: false, rear: false, a: new V3(), L: 0, d: 0, mode: 0, T: 0, Ts: 0, anchor: null, hook: new V3() };
+const _wh = new V3(), _wd = new V3(), _wr = new V3(), _wv = new V3();
+export function hookWorld(out = _wh, rear = winch.rear) { return out.copy(rear ? HOOK_R : HOOK).applyQuaternion(car.q).add(car.p); }
+// Ancrages accessibles, le mieux placé d'abord : devant on tire au treuil, derrière par le point arrière (câble renvoyé).
+export function winchCandidates(max = 8) {
+  const f = _wd.set(0, 0, 1).applyQuaternion(car.q); const fx = f.x, fz = f.z, fl = Math.hypot(fx, fz) || 1;
+  const hf = hookWorld(new V3(), false), hr = hookWorld(new V3(), true), out = [];
+  for (const a of W.anchors) {
+    const ex = a.x - car.p.x, ez = a.z - car.p.z, c = (ex * fx + ez * fz) / ((Math.hypot(ex, ez) || 1) * fl), rear = c < -.35, h = rear ? hr : hf;
+    const d = Math.hypot(a.x - h.x, a.z - h.z); if (d > WINCH_LEN - .5 || d < 2.2) continue;
+    out.push({ a, d, rear, score: d + (rear ? 10 : (1 - c) * 6) });
+  }
+  return out.sort((p, q) => p.score - q.score).slice(0, max);
+}
+export function winchAttach(a, rear = false) {
+  winch.rear = rear; const h = hookWorld(); const dx = h.x - a.x, dz = h.z - a.z, l = Math.hypot(dx, dz) || 1;
+  winch.a.set(a.x + dx / l * a.r, a.y, a.z + dz / l * a.r); winch.anchor = a;
+  winch.on = true; winch.mode = 0; winch.L = winch.a.distanceTo(h) + .25; winch.T = winch.Ts = 0; winch.d = winch.L;
+}
+export function winchDetach() { winch.on = false; winch.mode = 0; winch.anchor = null; winch.T = winch.Ts = 0; }
+function winchForce(dt) {
+  const { p, v, w, q } = car;
+  const h = _wh.copy(winch.rear ? HOOK_R : HOOK).applyQuaternion(q).add(p); winch.hook.copy(h);
+  const D = _wd.subVectors(winch.a, h), d = D.length(); winch.d = d; if (d < 1e-3) return;
+  D.multiplyScalar(1 / d);
+  const r = _wr.subVectors(h, p), vh = _wv.crossVectors(w, r).add(v), rate = -vh.dot(D);
+  let T = 0; if (d > winch.L) T = clamp(WK * (d - winch.L) + WC * rate, 0, TMAX);
+  if (T > 0) applyAt(_vp.copy(D).multiplyScalar(T), r);
+  winch.T = T; winch.Ts += (T - winch.Ts) * Math.min(1, dt * 8);
+  if (winch.mode > 0) {
+    const sp = d < winch.L - .05 ? 1.6 : .7 * clamp(1 - T / TSTALL, 0, 1);       // reprend le mou vite, puis tire
+    winch.L = Math.max(2.4, winch.L - sp * dt); if (winch.L <= 2.4) winch.mode = 0;
+  } else if (winch.mode < 0) winch.L = Math.min(WINCH_LEN, winch.L + .9 * dt);
 }
 
 // Joystick « absolu » : on pousse vers une direction de l'écran, le 4x4 braque et avance.
@@ -229,5 +270,6 @@ export function worldToStick(wx, wz, az, mag = 1) {
 export function resetCar(x, z, yaw) {
   car.p.set(x, sample(x, z) + 1.15, z); car.v.set(0, 0, 0); car.w.set(0, 0, 0);
   car.q.setFromAxisAngle(new V3(0, 1, 0), yaw); ctrl.steer = 0; ctrl.gear = 1;
+  winchDetach();
   for (const wh of wheels) { wh.contact = false; wh.x = 0; wh.omega = 0; wh.fx = 0; }
 }

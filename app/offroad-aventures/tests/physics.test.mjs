@@ -1,7 +1,7 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
 import { generate, W, sample, wl, H, MUD } from '../js/world/terrain.js';
-import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH } from '../js/vehicle/physics.js';
+import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
 const FRAME = 1 / 60;
@@ -186,6 +186,39 @@ test('Boue : enterré à plein gaz, on s\'en sort en gamme courte + blocage', ()
   runPilot(1, { steer: 0, pedal: 0 }); drive.low = true; drive.lock = true; runPilot(25, { steer: 0, pedal: .45 });
   const d2 = Math.hypot(car.p.x - st.x0, car.p.z - st.z0); drive.low = drive.lock = false;
   return { ok: d2 - d1 > 10, info: `${d1.toFixed(1)} m à plein gaz, puis +${(d2 - d1).toFixed(1)} m en 25 s en L + blocage` };
+});
+
+test('Treuil : le câble mou ne tire pas, tendu il rapproche le 4x4 de l\'ancrage', () => {
+  const s = W.spawn; resetCar(s.x, s.z, s.yaw); runPilot(1, { steer: 0, pedal: 0 });
+  // on cherche un ancrage devant, à 10-25 m, en tournant sur place si besoin
+  let c = null;
+  for (let k = 0; k < 16 && !c; k++) { resetCar(s.x, s.z, s.yaw + k * Math.PI / 8); runPilot(.5, { steer: 0, pedal: 0 }); c = winchCandidates().find(q => !q.rear && q.d > 10 && q.d < 25); }
+  if (!c) return { ok: true, info: 'pas d\'ancrage près du départ' };
+  winchAttach(c.a); winch.L += 3; runPilot(1, { steer: 0, pedal: 0 }); const slackT = winch.T;
+  const d0 = hookWorld().distanceTo(winch.a); winch.mode = 1; let maxT = 0;
+  for (let t = 0; t < 12; t += FRAME) { controlPilot(FRAME, { steer: 0, pedal: 0 }, 0); for (let i = 0; i < 4; i++) step(PH); maxT = Math.max(maxT, winch.Ts); }
+  const d1 = hookWorld().distanceTo(winch.a); winchDetach();
+  return { ok: slackT === 0 && d0 - d1 > 3 && maxT < 60000 && up() > .8, info: `mou : ${slackT.toFixed(0)} N ; enroulé 12 s : ${d0.toFixed(1)} → ${d1.toFixed(1)} m, effort max ${(maxT / 1000).toFixed(1)} kN` };
+});
+
+test('Treuil : on sort de 6 pièges au hasard dans la boue, sans reset', () => {
+  if (!MUD.on) return { ok: true, info: 'pas de boue sur cette île' };
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, out = [];
+  const mudN = () => wheels.filter(w => w.contact && w.surf === 8).length;
+  let fails = 0;
+  for (let k = 0; k < 6; k++) {
+    generate(SEED); let x = MUD.cx, z = MUD.cz;
+    for (let t = 0; t < 800; t++) { const i = Math.floor(rnd() * MUD.n), j = Math.floor(rnd() * MUD.n); if (MUD.soft[j * MUD.n + i] > .6) { x = MUD.x0 + i * MUD.cs; z = MUD.z0 + j * MUD.cs; break; } }
+    resetCar(x, z, rnd() * 2 * Math.PI); drive.low = drive.lock = false;
+    runPilot(1, { steer: 0, pedal: 0 }); runPilot(5, { steer: 0, pedal: 1 }); runPilot(1, { steer: 0, pedal: 0 });   // on s'enterre
+    const c = winchCandidates()[0]; if (!c) { fails++; out.push('aucun ancrage'); continue; }
+    winchAttach(c.a, c.rear); winch.mode = 1; drive.low = drive.lock = true; ctrl.gear = c.rear ? -1 : 1; let t = 0;
+    for (; t < 75; t += FRAME) { controlPilot(FRAME, { steer: 0, pedal: c.rear ? -.3 : .3 }, 0); for (let i = 0; i < 4; i++) step(PH); if (mudN() === 0 || winch.mode === 0) break; }
+    const ok = (mudN() === 0 || winch.mode === 0) && up() > .7; if (!ok) fails++;
+    out.push(`${c.a.kind} ${c.d.toFixed(0)} m${c.rear ? ' (arr.)' : ''} → ${ok ? t.toFixed(0) + ' s' : 'ÉCHEC'}`); winchDetach();
+  }
+  drive.low = drive.lock = false;
+  return { ok: fails === 0, info: out.join(' · ') };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

@@ -15,7 +15,7 @@ const JR = 56, STEER_R = 72, PEDAL_R = 88;
 const ptrs = new Map();                               // id → {x, y, ox, oy, role}
 let gest = null;
 const keys = new Set(); let kbOn = false;
-let ui = {};
+let ui = {}, tapCb = null;
 
 const inControls = (x, y) => y > innerHeight - Math.max(200, innerHeight * .4);
 function roleFor(x, y) {
@@ -43,7 +43,8 @@ export function setControlMode(m) {
   if (ui.steerK) { drawSteer(); drawPedal(); }
 }
 
-export function initInput({ onFirstTouch } = {}) {
+export function initInput({ onFirstTouch, onTap } = {}) {
+  tapCb = onTap;
   const cv = renderer.domElement;
   ui = { joyB: $('joyB'), joyK: $('joyK'), steerK: $('steerK'), pedK: $('pedK') };
   const showJoy = (x, y) => { ui.joyB.style.display = ui.joyK.style.display = 'block'; ui.joyB.style.left = x + 'px'; ui.joyB.style.top = y + 'px'; ui.joyK.style.left = x + 'px'; ui.joyK.style.top = y + 'px'; };
@@ -53,7 +54,7 @@ export function initInput({ onFirstTouch } = {}) {
     let role = roleFor(e.clientX, e.clientY);
     // balade : un deuxième doigt transforme le joystick en geste à deux doigts (comme avant)
     if (settings.ctl === 'balade' && role === 'cam') for (const p of ptrs.values()) if (p.role === 'joy') { p.role = 'cam'; inp.mag = 0; hideJoy(); }
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, role });
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, role, t: performance.now() });
     if (role === 'joy') { inp.x = inp.y = inp.mag = 0; showJoy(e.clientX, e.clientY); }
     if (role === 'cam') startGesture();
     onFirstTouch?.();
@@ -85,8 +86,8 @@ export function initInput({ onFirstTouch } = {}) {
     const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId);
     if (p.role === 'steer') { pad.steer = 0; drawSteer(); }
     if (p.role === 'pedal') { pad.pedal = 0; drawPedal(); }
-    if (p.role === 'joy') { inp.mag = 0; inp.x = inp.y = 0; hideJoy(); }
-    if (p.role === 'cam') startGesture();
+    if (p.role === 'joy') { inp.mag = 0; inp.x = inp.y = 0; hideJoy(); if (Math.hypot(p.x - p.ox, p.y - p.oy) < 12 && performance.now() - p.t < 400) tapCb?.(p.x, p.y); }
+    if (p.role === 'cam') { startGesture(); if (Math.hypot(p.x - p.ox, p.y - p.oy) < 12 && performance.now() - p.t < 400) tapCb?.(p.x, p.y); }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => {

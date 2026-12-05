@@ -37,6 +37,10 @@ const GEO = {
     return mergeParts(p);
   })(),
   rock: mergeParts([[new T.IcosahedronGeometry(1, 0), 0x8e8a83, mt(0, 0, 0)]]),
+  // souche d'ancrage : tronc coupé, cerne clair, racines, sangle orange
+  stump: mergeParts([[new T.CylinderGeometry(.27, .36, .75, 7), 0x5e4127, mt(0, .37, 0)], [new T.CylinderGeometry(.25, .25, .03, 7), 0xb59466, mt(0, .76, 0)],
+    [new T.BoxGeometry(.7, .16, .14), 0x553a22, mt(.3, .06, 0, 0, 0, -.25)], [new T.BoxGeometry(.6, .14, .13), 0x553a22, mt(-.12, .06, .25, 0, 2.2, -.25)], [new T.BoxGeometry(.55, .14, .13), 0x553a22, mt(-.12, .06, -.26, 0, -2.2, -.25)],
+    [new T.CylinderGeometry(.34, .34, .07, 7), 0xf2a33a, mt(0, .5, 0)]]),
 };
 
 let parts = [];
@@ -164,7 +168,7 @@ export function buildView() {
   }
   // décor instancié
   const m4 = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), sc = new T.Vector3(), c = new T.Color(), Y = new T.Vector3(0, 1, 0);
-  for (const kind of ['pine', 'oak', 'palm', 'rock']) {
+  for (const kind of ['pine', 'oak', 'palm', 'rock', 'stump']) {
     const list = W.decor[kind]; if (!list.length) continue;
     const im = new T.InstancedMesh(GEO[kind], cutaway(vcMat()), list.length);
     im.castShadow = true; im.receiveShadow = true;

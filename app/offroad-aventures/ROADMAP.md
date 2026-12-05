@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.6.2 (M1b, en test) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.7.0 (M2, en test) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -30,7 +30,7 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.6.2 (M1b, en test)
 
 **M1a · v0.5.1** : vue 3D large ajoutée (PRÈS / LOIN / ISO). Validé.
 
-**M1b · la boue — v0.6.2** (en test, réglage 2/3)
+**M1b · la boue — v0.6.2** (validé le 5 déc., 2 réglages sur 3)
 - Zone de boue déformable près du gué (grille 25 cm, ~900 m²), ornières sur la piste, placée sur toutes les îles (repli le long de la rivière). v0.6.1 : relief visuel (mottes, flaques, micro-relief).
 - Roues à vitesse simulée, courbe d'adhérence par sol, patinage qui creuse, résistance qui croît avec l'enfoncement.
 - Gamme courte L, blocage des différentiels (différentiels ouverts à glissement limité sinon), vitesse plafonnée à 40 km/h.
@@ -38,6 +38,14 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.6.2 (M1b, en test)
 - Ponts : refus des sorties qui donnent sur un mur.
 - v0.6.2, retour « trop facile » : la gamme haute ne passe plus (le moteur s'écroule à bas régime dans la boue), le patinage violent creuse au carré, le fond d'ornière est plus gras, l'écart adhérence/glisse est plus marqué. Mesure sur 10 îles, départ sur la sortie la plus molle, 30 s : gamme haute 0 à 1 île sur 10 ; gamme courte + blocage à 40-50 % de pédale 9 à 10 sur 10 ; gamme courte à fond 1 sur 10 ; enterré puis dosé en L + blocage 9 sur 10. Le blocage élargit la fenêtre de gaz (L à 50 % : 5/10 sans, 10/10 avec).
 - Tests : 14 scénarios, 15 îles entièrement vertes.
+
+**M2 · treuil et récupération — v0.7.0** (en test)
+- Treuil avant de 30 m (bouton crochet, touche T) : visée avec repères sur les 8 ancrages les mieux placés, choix au doigt ou par flèches, la caméra recule et cadre le 4x4 et l'ancrage, aperçu du câble.
+- Câble raide tendu, mou sinon (flèche dessinée), couleur qui vire à l'orange avec l'effort ; enroulage 0,7 m/s qui ralentit sous la charge (calage à 38 kN), reprise rapide du mou, arrêt automatique près de l'ancrage ; dérouler, décrocher. Son du moteur de treuil.
+- Ancrage derrière le 4x4 : traction par le point arrière (câble renvoyé), il faut reculer.
+- Ancrages : pins, chênes, palmiers, rochers, et une couronne de souches autour de la boue (aléatoire séparé) ; chaque point de boue a un ancrage à moins de 24 m sur les 15 îles testées.
+- Conseil gradué quand on accélère sans avancer : gamme courte + blocage, puis treuil (avec l'ancrage et sa distance), puis point sûr (bouton redresser).
+- Tests : 16 scénarios, 15 îles vertes. Nouveau : câble mou = 0 N, tendu il rapproche ; 6 pièges au hasard par île (enterré 5 s à plein gaz, cap au hasard) → sortie au treuil sans reset, 90 sur 90.
 
 ## Vitesse de développement recalée
 
