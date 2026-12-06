@@ -1,5 +1,5 @@
 // Carte plein écran : relief de l'île, brouillard levé là où l'on passe, repères du contrat.
-import { W, H, TT, N, NP, CS, HALF, MUDS, BRIDGE_LIMIT } from '../world/terrain.js';
+import { W, H, N, NP, CS, HALF, MUDS, BRIDGE_LIMIT } from '../world/terrain.js';
 
 const FOG = 128, base = document.createElement('canvas'), fog = document.createElement('canvas');
 base.width = base.height = N; fog.width = fog.height = FOG;
@@ -24,7 +24,6 @@ export function reveal(x, z, r) {
   fg.fillStyle = gr; fg.beginPath(); fg.arc(px, pz, pr, 0, 7); fg.fill();
 }
 const seen = (x, z) => { const [px, pz] = toPx(x, z, FOG); return fg.getImageData(Math.max(0, Math.min(FOG - 1, px | 0)), Math.max(0, Math.min(FOG - 1, pz | 0)), 1, 1).data[3] < 140; };
-export function revealedFraction() { const d = fg.getImageData(0, 0, FOG, FOG).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 140) n++; return n / (FOG * FOG); }
 
 // car : {x, z, yaw} ; target : {x, z} ; time pour l'animation
 export function drawMap(cv, car, target, time) {

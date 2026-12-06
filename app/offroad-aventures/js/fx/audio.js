@@ -2,7 +2,6 @@
 import { clamp, lerp } from '../util.js';
 
 let AC = null, au = null, on = true;
-export const sound = { get on() { return on; } };
 
 export function initAudio() {
   if (AC) { try { AC.resume(); } catch (e) {} return; }

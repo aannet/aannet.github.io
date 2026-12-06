@@ -1,7 +1,7 @@
 // Point d'entrée : assemble monde, véhicule, effets, interface et boucle de jeu.
 import { T, renderer, scene, camera, cam3, activeCam, applyViewMode, viewDir, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
 import { water, buildView, updateMud, updateBridge } from './render/world-view.js';
-import { W, MUD, ROCK, S, generate, sample, wl, SURF } from './world/terrain.js';
+import { W, MUD, ROCK, S, generate, sample, wl, SURF, inGully } from './world/terrain.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from './vehicle/physics.js';
 import { drawCable, drawMarks, screenOf } from './render/winch-view.js';
 import { carG, wheelViz, dirtU, cargoG } from './vehicle/model.js';
@@ -23,7 +23,7 @@ setImpact(impact);
 for (const wh of wheels) Object.assign(wh, { vis: REST, last: new T.Vector3(), hasLast: false, em: 0 });
 
 // --- état de jeu
-const G = { ambT: 0, amb: null, grassOn: true, fpsAcc: 0, fpsN: 0, drowned: false, revT: 0, running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
+const G = { endTimer: 0, ambT: 0, amb: null, grassOn: true, fpsAcc: 0, fpsN: 0, drowned: false, revT: 0, running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
 function respawn(x, z, yaw) { resetCar(x, z, yaw); closeWinch(); chase.init = false; G.stuckT = 0; G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
 function newIsle(sd) {
   generate(sd); buildView(); buildContractView(); buildMap();
@@ -35,7 +35,7 @@ function newIsle(sd) {
 
 // --- contrat : départ au dépôt, deux livraisons au camp
 function newContract() {
-  startContract(); cargoG.visible = false; $('endc').classList.remove('on');
+  clearTimeout(G.endTimer); startContract(); cargoG.visible = false; $('endc').classList.remove('on');
   respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn }; G.revT = 0; reveal(car.p.x, car.p.z, 45);
 }
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -54,7 +54,7 @@ function onContract(ev) {
     else if (e.t === 'jerrican') { burst(1400, .2, .3); toast('+12 L de carburant', 1600); }
     else if (e.t === 'creak') { impact(2); burst(220, .6, .5); toast('Le pont craque : trop lourd !', 2000); }
     else if (e.t === 'break') { impact(6); burst(160, 1.2, .7, 'thud'); toast('Le pont cède !', 2200); }
-    else if (e.t === 'end') { cargoG.visible = false; setTimeout(() => showEnd(e.ok, e.reason), e.ok ? 600 : 1500); }
+    else if (e.t === 'end') { cargoG.visible = false; clearTimeout(G.endTimer); G.endTimer = setTimeout(() => { if (C.state === 'end') showEnd(e.ok, e.reason); }, e.ok ? 600 : 1500); }
   }
 }
 $('eAgain').onclick = () => newContract();
@@ -111,9 +111,11 @@ addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'l')
 addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'v') $('bView').click(); if (k === 'c') $('bCtl').click(); });
 $('bRotL').onclick = () => rotateView(-1); $('bRotR').onclick = () => rotateView(1);
 $('bFix').onclick = () => {
-  $('bFix').classList.remove('pulse'); const h = sample(car.p.x, car.p.z);
-  const f = new T.Vector3(0, 0, 1).applyQuaternion(car.q);
-  if (wl(car.p.x, car.p.z) - h > .6 || wheels.some(w => w.surf === 8)) respawn(G.safe.x, G.safe.z, G.safe.yaw); else respawn(car.p.x, car.p.z, Math.atan2(f.x, f.z));
+  // couché sur terrain sûr : on redresse sur place ; dans l'eau, la boue, sur les planches, le pont ou coincé : retour au dernier point sûr
+  $('bFix').classList.remove('pulse'); const h = sample(car.p.x, car.p.z), f = _f.set(0, 0, 1).applyQuaternion(car.q), up = _u.set(0, 1, 0).applyQuaternion(car.q).y;
+  const risky = wl(car.p.x, car.p.z) - h > .6 || wheels.some(w => w.surf === 8 || w.surf === 7) || inGully(car.p.x, car.p.z, 1) || G.stuckN > 0 || up > .6;
+  if (risky) respawn(G.safe.x, G.safe.z, G.safe.yaw); else respawn(car.p.x, car.p.z, Math.atan2(f.x, f.z));
+  G.stuckN = 0; G.stuckT = 0;
 };
 $('bSnd').onclick = () => { const on = toggleSound(); $('bSnd').classList.toggle('on', on); $('bSnd').setAttribute('aria-checked', on); $('sndState').textContent = on ? 'activé' : 'coupé'; };
 $('bNew').onclick = () => { menu(false); newIsle(Math.floor(Math.random() * 90000) + 10000); };
@@ -222,6 +224,7 @@ let acc = 0, last = performance.now();
 const _lead = new T.Vector3(), _u = new T.Vector3(), _f = new T.Vector3(), _r = new T.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - last < 14.5) return;   // plafond ~60 images/s : un écran 120 Hz ne fait pas tout calculer deux fois
   const rawMs = now - last, dt = Math.min(.05, rawMs / 1000); last = now; uTime.value += dt;
   let physMs = 0;
   if (mapOn) drawMap($('mapc'), { x: car.p.x, z: car.p.z, yaw: Math.atan2(2 * (car.q.x * car.q.z + car.q.w * car.q.y), 1 - 2 * (car.q.x * car.q.x + car.q.y * car.q.y)) }, contractTarget(), uTime.value);
@@ -245,7 +248,7 @@ function frame(now) {
     G.prevSub = phys.sub;
     _u.set(0, 1, 0).applyQuaternion(car.q); _f.set(0, 0, 1).applyQuaternion(car.q); _r.set(1, 0, 0).applyQuaternion(car.q);
     if (_u.y < .25 && car.v.length() < 1.2) { G.flipT += dt; if (G.flipT > 2.2 && !$('bFix').classList.contains('pulse')) { $('bFix').classList.add('pulse'); toast('Sur le flanc — touche redresser', 2200); } } else G.flipT = 0;
-    G.safeT += dt; if (G.safeT > .5) { G.safeT = 0; if (gh - wlc > .35 && _u.y > .85 && wheels.every(w => w.contact && w.surf !== 8)) G.safe = { x: car.p.x, z: car.p.z, yaw: Math.atan2(_f.x, _f.z) }; }
+    G.safeT += dt; if (G.safeT > .5) { G.safeT = 0; if (gh - wlc > .35 && _u.y > .85 && wheels.every(w => w.contact && w.surf !== 8 && w.surf !== 7) && !inGully(car.p.x, car.p.z, 1)) G.safe = { x: car.p.x, z: car.p.z, yaw: Math.atan2(_f.x, _f.z) }; }
     // roues visibles, traces, particules
     let rough = 0, inWater = false;
     wheels.forEach((wh, i) => {
@@ -304,7 +307,7 @@ function frame(now) {
     if (wheels.some(w => w.contact && w.surf === 7)) { G.plankD += Math.abs(spd) * dt; if (G.plankD > .95) { G.plankD = 0; burst(260, .07, .16); } }
     updBirds(dt);
     updParticles(dt);
-    updAudio(spd, dt, rough, inWater, ctrl.throttle, engineRpm(), G.stalled);
+    updAudio(spd, dt, rough, inWater, ctrl.throttle, engineRpm(), G.stalled || dry);
     carG.position.copy(car.p); carG.quaternion.copy(car.q);
     G.hudT -= dt;
     if (G.hudT <= 0) {
@@ -334,6 +337,8 @@ requestAnimationFrame(frame);
 const go = $('go'); go.disabled = false; go.textContent = 'Démarrer';
 go.onclick = () => { initAudio(); $('intro').remove(); G.running = true; $('hint').style.opacity = 1; setTimeout(() => $('hint').style.opacity = 0, 6000); };
 document.addEventListener('visibilitychange', () => { suspend(document.hidden); last = performance.now(); });
+// iOS : le son ne reprend qu'après un geste ; on le relance au premier toucher qui suit
+addEventListener('pointerdown', () => { if (G.running) initAudio(); }, { passive: true });
 window.__ready = true;
 // Accès de débogage (console / tests navigateur).
 window.__dbg = { ROCK, S, G, C, W, MUD, drive, winch, WU, openMap, newContract, newIsle, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,

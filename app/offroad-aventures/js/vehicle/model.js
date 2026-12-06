@@ -51,6 +51,7 @@ function dirty(m, full) {
     s.fragmentShader = 'uniform float uDirt;varying float vDy;\n' + s.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\n{float m=uDirt*' + (full ? '1.' : 'smoothstep(.85,-.55,vDy)') + ';diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.12,.075),clamp(m,0.,.88));}');
   };
+  m.customProgramCacheKey = () => 'dirt' + (full ? 1 : 0);   // sinon caisse et roues partagent le même programme
   return m;
 }
 export const carG = new T.Group();

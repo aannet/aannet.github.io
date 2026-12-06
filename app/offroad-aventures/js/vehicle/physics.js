@@ -1,7 +1,7 @@
 // Physique du Defender : corps rigide 6 DDL, 4 suspensions raycast, adhérence par sol.
 // Dépend seulement des classes mathématiques de three (pas du rendu) : testable sous Node.
 import { Vector3 as V3, Quaternion } from 'three';
-import { PI, clamp, lerp, wrap, smooth } from '../util.js';
+import { PI, clamp, wrap, smooth } from '../util.js';
 import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, WINCH_LEN, BR } from '../world/terrain.js';
 
 export const PH = 1 / 240;                         // pas fixe de la physique
@@ -24,7 +24,6 @@ const GEARS = { H: { f0: 13500, vmax: 11, iw: 4 }, L: { f0: 21000, vmax: 4.2, iw
 // Réglages de la boue et des différentiels (exposés pour les tests de réglage)
 export const TUNE = { pre: .55, bias: 3, bull: .4, dig: .035, settle: .16, slick: .35, lug: .35, dpow: 2 };
 let PRE = TUNE.pre, BIAS = TUNE.bias;
-export function applyTune() { PRE = TUNE.pre; BIAS = TUNE.bias; }
 export const gearDef = () => ctrl.gear > 0 ? (drive.low ? GEARS.L : GEARS.H) : (drive.low ? GEARS.RL : GEARS.R);
 // Courbe d'adhérence : montée jusqu'au pic (glissement kp), puis décroissance vers muk quand ça patine.
 function mu(kap, mup, muk, kp) {
@@ -304,7 +303,10 @@ export function worldToStick(wx, wz, az, mag = 1) {
 }
 
 export function resetCar(x, z, yaw) {
-  car.p.set(x, sample(x, z) + 1.15, z); car.v.set(0, 0, 0); car.w.set(0, 0, 0);
+  // hauteur : si les 4 roues sont nettement plus haut que le centre (posé entre deux planches), on prend la plus basse des roues
+  const s = Math.sin(yaw), c = Math.cos(yaw), h0 = sample(x, z); let h = Infinity;
+  for (const [lx, lz] of [[-.78, 1.25], [.78, 1.25], [-.78, -1.25], [.78, -1.25]]) h = Math.min(h, sample(x + lx * c + lz * s, z - lx * s + lz * c));
+  car.p.set(x, (h - h0 > .6 ? h : h0) + 1.15, z); car.v.set(0, 0, 0); car.w.set(0, 0, 0);   // remonte seulement s'il y a une vraie marche (planche, tablier) sous les roues
   car.q.setFromAxisAngle(new V3(0, 1, 0), yaw); ctrl.steer = 0; ctrl.gear = 1;
   winchDetach();
   for (const wh of wheels) { wh.contact = false; wh.x = 0; wh.omega = 0; wh.fx = 0; }

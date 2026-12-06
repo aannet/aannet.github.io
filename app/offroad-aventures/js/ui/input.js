@@ -15,6 +15,7 @@ const JR = 56, STEER_R = 72, PEDAL_R = 88;
 const ptrs = new Map();                               // id → {x, y, ox, oy, role}
 let gest = null;
 const keys = new Set(); let kbOn = false;
+addEventListener('blur', () => keys.clear());   // onglet quitté touche enfoncée : rien ne reste appuyé
 let ui = {}, tapCb = null;
 
 const inControls = (x, y) => y > innerHeight - Math.max(200, innerHeight * .4);

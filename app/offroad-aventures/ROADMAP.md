@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.10.0 (M3b, en test) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.1 (revue et correctifs) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -131,6 +131,35 @@ Objectif joueur : « je me suis planté parce que j'ai trop accéléré, je m'en
 - Seuil de noyade lié au snorkel, limite de charge du pont.
 - 3-4 zones de boue placées par règles (fonds de vallée, abords du gué) ; carte avec brouillard et points de vue.
 - Fini quand : une session de 8-12 min avec un début, un choix de route, un échec possible et une fin.
+
+### Revue et correctifs — v0.10.1 (6 déc.)
+Issue de trois revues indépendantes (bugs, perf, architecture) sur la v0.10.0.
+
+Bugs
+- [x] Contrat impossible sur ~6 % des îles : camp et dépôt de repli jamais vérifiés (graines 18980, 40532, 66125, 71572). Repli = meilleure case accessible et plate ; dépôt validé depuis le départ.
+- [x] « Redresser » sur les planches envoie au fond du ravin (hauteur prise entre les planches) ; point sûr enregistré sur planches et tablier (boucle noyade si le pont cède).
+- [x] Écran de fin différé jamais annulé : s'affiche sur la partie suivante.
+- [x] Cache de shader partagé : vent identique pour pins/chênes/palmiers, roues jamais entièrement sales.
+- [x] Bruit du moteur après panne sèche ou fin de contrat.
+- [x] Fuites GPU à chaque nouvelle île (texture du panneau, géométries du campeur, matériaux).
+- [x] Herbe : `inverse()` absent en WebGL1, matrice singulière pour les touffes masquées.
+- [x] Son qui reste coupé au retour d'arrière-plan (iOS).
+- [x] Touches clavier collées après perte de focus.
+- [x] Conseil « Coincé » : le bouton redresser doit bien ramener au point sûr.
+
+Perf sans risque visuel
+- [x] Particules mortes encore dessinées (poussière, traces, décalques d'eau).
+- [x] Plafond à 60 images/s (S23 en 120 Hz : tout est calculé deux fois, chauffe).
+- [x] Herbe : mise à jour par bandes au lieu de tout recalculer tous les 2,5 m.
+- [x] Génération : corniche, rochers, mer, allocations, BFS en double (mesuré 159 → 135 ms, îles identiques).
+- [x] Préchargement des modules (`modulepreload`).
+- [x] Pont et HUD : ne mettre à jour que ce qui change.
+
+Architecture
+- [x] Test d'empreinte de la génération (15 graines) : protège les liens `#ile-N` et toute réorganisation.
+- [x] Code mort et imports inutilisés, archive v0.4 retirée du site.
+
+Reporté (mesure A/B sur le S23 d'abord) : flou derrière les panneaux, ombres douces, shader de la boue, découpe de la caméra. Reporté à M4 : fiche véhicule lue en direct (les 5 améliorations), état de partie séparé du monde généré (sauvegarde), découpage de `main.js` et de `terrain.js`.
 
 ### M4 · méta — v0.11.0
 - Argent, 5 améliorations à effet mécanique lisible (pneus boue, snorkel, blocages, treuil, galerie).

@@ -119,7 +119,9 @@ const add = (m, own = true) => { scene.add(m); parts.push({ m, own }); return m;
 
 // (Re)construit tout le rendu du monde à partir de W (après generate()).
 export function buildView() {
-  for (const { m, own } of parts) { scene.remove(m); if (own) m.geometry.dispose(); m.dispose?.(); }
+  // libère tout ce qui a été créé pour l'île précédente (géométries propres, matériaux et textures non partagés)
+  const SHARED = new Set([wMat, rivMat, shoreMat, terrMat, mudMat]);
+  for (const { m, own } of parts) { scene.remove(m); if (own) m.geometry.dispose(); for (const mt2 of [].concat(m.material || [])) if (!SHARED.has(mt2)) { mt2.map?.dispose(); mt2.dispose(); } m.dispose?.(); }
   parts = [];
   // terrain
   const g = new T.BufferGeometry();
@@ -253,7 +255,7 @@ export function buildView() {
 // Vent : les arbres se balancent (plus fort en haut), chaque instance avec sa phase. amp en mètres à 5 m de haut.
 const WIND = { pine: .12, oak: .1, palm: .3 };
 function wind(m, amp) {
-  if (!amp) return m; const prev = m.onBeforeCompile;
+  if (!amp) return m; const prev = m.onBeforeCompile; m.customProgramCacheKey = () => 'wind' + amp;   // un programme par amplitude
   m.onBeforeCompile = (s, r) => {
     prev && prev(s, r); s.uniforms.uTime = uTime;
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -269,8 +271,12 @@ function wind(m, amp) {
 // Déforme le pont à chaque image selon l'état de la physique (flèche + roulis).
 const _m4 = new T.Matrix4(), _q4 = new T.Quaternion(), _e4 = new T.Euler(), _v4 = new T.Vector3(), _s4 = new T.Vector3(), _cp = new T.Vector3(), _ct = new T.Vector3(), _cs = new T.Vector3(), _ca = new T.Vector3();
 const W2 = (b, u, v, y, out) => out.set(b.cx + b.ax * u + b.tx * v, y, b.cz + b.az * u + b.tz * v);
+let brSig = NaN;
 export function updateBridge(force) {
   const V = bridgeV; if (!V) return;
+  // pont immobile (personne dessus, oscillation éteinte) : rien à redessiner
+  let sig = BR.broken ? 1e6 + BR.breakU : 0; for (let i = 0; i < BR.n; i++) sig += Math.abs(BR.d[i]) * (i + 1) + Math.abs(BR.r[i]) * (i + 7);
+  if (!force && Math.abs(sig - brSig) < 1e-5) return; brSig = sig;
   const { b, planks, beams, hang, cab, nP, TH } = V, ry = Math.atan2(-b.az, b.ax), Lt = b.LA + b.LB;
   const deckY = u => { const k = brAt(u); return b.y(u) + k.d; };
   for (let i = 0; i < nP; i++) {

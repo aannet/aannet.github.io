@@ -54,7 +54,7 @@ export function current(x, z, o) {
 }
 export const nearRiver = (x, z, m) => W.river.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.w + m) ** 2);
 const crossUV = (c, x, z) => { const dx = x - c.cx, dz = z - c.cz; return [dx * c.ax + dz * c.az, dx * c.tx + dz * c.tz]; };
-export const onRoad = (x, z) => W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 2.4 && ((u > -c.LA - 16 && u < -c.LA + 1.5) || (u > c.LB - 1.5 && u < c.LB + 16)); }) || inCorniche(x, z, -.9);
+export const onRoad = (x, z) => W.crossings.some(c => { const dx = x - c.cx, dz = z - c.cz, u = dx * c.ax + dz * c.az, v = dx * c.tx + dz * c.tz; return Math.abs(v) < 2.4 && ((u > -c.LA - 16 && u < -c.LA + 1.5) || (u > c.LB - 1.5 && u < c.LB + 16)); }) || inCorniche(x, z, -.9);
 const nearCross = (x, z) => W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 6 && u > -c.LA - 18 && u < c.LB + 18; });
 // Ravin : distance au ravin (m) dans son repère, pour l'éviter (décor, boue, départ).
 export const inCorniche = (x, z, m) => { const c = W.corniche; if (!c) return false; for (const p of c.pts) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (2.6 + m) ** 2) return true; return false; };
@@ -251,7 +251,7 @@ function createValleyMud(sd) {
 // Génère l'île complète pour une graine. L'ordre des tirages aléatoires est figé :
 // le changer modifierait toutes les îles déjà partagées (#ile-N).
 export function generate(sd) {
-  W.seed = sd; ROCK.on = false; CORN.on = false; W.rock = null; W.planks = null; W.gully = null; W.corniche = null; W.contract = null; W.ridge = []; MUD.on = false; MUDS.length = 0; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);   // rien de l'île précédente ne doit influencer celle-ci
+  _rc.clear(); W.seed = sd; ROCK.on = false; CORN.on = false; W.rock = null; W.planks = null; W.gully = null; W.corniche = null; W.contract = null; W.ridge = []; MUD.on = false; MUDS.length = 0; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);   // rien de l'île précédente ne doit influencer celle-ci
   const n1 = perlin(rnd), n2 = perlin(rnd), n3 = perlin(rnd);
   const fbm = (x, z) => n1(x, z) * .55 + n2(x * 2.03, z * 2.03) * .28 + n3(x * 4.1, z * 4.1) * .14 + n1(x * 8.3 + 5, z * 8.3) * .06;
   const hFn = (x, z, val = 1, mb = 0) => {
@@ -259,6 +259,7 @@ export function generate(sd) {
     const c = (118 + 14 * n3(x / 45, z / 45)) - Math.hypot(wx, wz);
     const bw = 15 + 13 * (n2(x / 60 + 40, z / 60 - 13) * .5 + .5);
     let b = c < 0 ? Math.max(-9, c * .14) : c < bw ? c / bw * .85 : .85 + (c - bw) * .07;
+    if (c < -6) return b;   // au large : collines et détail sont multipliés par 0, inutile de les calculer
     const inl = smooth(bw * .55, bw + 42, c);
     const hills = Math.pow(clamp(fbm(x / 92, z / 92) * .5 + .52, 0, 1), 1.7) * 34 + n3(x / 26, z / 26) * 3.2;
     const det = (n3(x / 8.5 + 3, z / 8.5) * .55 + n1(x / 4.3, z / 4.3) * .2) * (.25 + .75 * inl) * smooth(-6, 4, c);
@@ -294,7 +295,9 @@ export function generate(sd) {
     let x = sx, z = sz, a = Math.atan2(ux, uz), len = 0;
     while (len < 420) { RG.push([x, z]); a += (rr() - .5) * .35; a = Math.atan2(ux, uz) + clamp(a - Math.atan2(ux, uz), -.5, .5); x += Math.sin(a) * 4; z += Math.cos(a) * 4; len += 4; if (hFn(x, z) < -3 && len > 40) { for (let e = 0; e < 6; e++) { x += Math.sin(a) * 4; z += Math.cos(a) * 4; RG.push([x, z]); } break; } }
     W.ridge = RG;
-    for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+    let rx0 = 1e9, rx1 = -1e9, rz0 = 1e9, rz1 = -1e9; for (const [x, z] of RG) { rx0 = Math.min(rx0, x); rx1 = Math.max(rx1, x); rz0 = Math.min(rz0, z); rz1 = Math.max(rz1, z); }
+    const ri0 = Math.max(0, Math.floor((rx0 - 12 + HALF) / CS)), ri1 = Math.min(N, Math.ceil((rx1 + 12 + HALF) / CS)), rj0 = Math.max(0, Math.floor((rz0 - 12 + HALF) / CS)), rj1 = Math.min(N, Math.ceil((rz1 + 12 + HALF) / CS));
+    for (let j = rj0; j <= rj1; j++) for (let i = ri0; i <= ri1; i++) {
       const px = -HALF + i * CS, pz = -HALF + j * CS; let bd = 1e9, bt = 0;
       for (let k = 0; k < RG.length - 1; k++) { const A = RG[k], B = RG[k + 1], ex = B[0] - A[0], ez = B[1] - A[1]; let t = ((px - A[0]) * ex + (pz - A[1]) * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t; const ddx = px - A[0] - ex * t, ddz = pz - A[1] - ez * t, d = ddx * ddx + ddz * ddz; if (d < bd) { bd = d; bt = k + t; } }
       const d = Math.sqrt(bd); if (d > 11) continue;
@@ -389,7 +392,8 @@ export function generate(sd) {
     TT[k] = t; tc.multiplyScalar(jit); return tc;
   };
   const put = (ax, ay, az_, bx, by, bz, cx, cy, cz, nx, ny, nz, c) => {
-    pos.set([ax, ay, az_, bx, by, bz, cx, cy, cz], q); nor.set([nx, ny, nz, nx, ny, nz, nx, ny, nz], q); col.set([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], q); q += 9;
+    pos[q] = ax; pos[q + 1] = ay; pos[q + 2] = az_; pos[q + 3] = bx; pos[q + 4] = by; pos[q + 5] = bz; pos[q + 6] = cx; pos[q + 7] = cy; pos[q + 8] = cz;
+    for (let o = 0; o < 9; o += 3) { nor[q + o] = nx; nor[q + o + 1] = ny; nor[q + o + 2] = nz; col[q + o] = c.r; col[q + o + 1] = c.g; col[q + o + 2] = c.b; } q += 9;
   };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x0 = -HALF + i * CS, z0 = -HALF + j * CS, x1 = x0 + CS, z1 = z0 + CS, k = j * NP + i;
@@ -520,7 +524,10 @@ function placeGully(sd) {
 
 // Praticabilité grossière (cases de 1,6 m) : pente < 0,6, eau < 0,95 m. Avec block, le gué, le pont et les planches sont fermés.
 // Renvoie la distance (m) depuis (x, z) pour chaque case, Infinity si inaccessible.
-export function reachFrom(x, z, block) {
+// petit cache par île : la même requête (dépôt ouvert / fermé, route) n'est calculée qu'une fois
+const _rc = new Map();
+export function reachFrom(x, z, block) { const key = W.seed + ':' + x + ':' + z + ':' + block; let r = _rc.get(key); if (!r) { if (_rc.size > 6) _rc.clear(); r = reachFrom0(x, z, block); _rc.set(key, r); } return r; }
+function reachFrom0(x, z, block) {
   const pass = new Uint8Array(N * N), D = new Float32Array(N * N).fill(Infinity), b = W.bridge, f = W.ford, pk = W.planks;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const cx = -HALF + (i + .5) * CS, cz = -HALF + (j + .5) * CS, h = sample(cx, cz), sl = Math.hypot(S.dx, S.dz);
@@ -549,8 +556,11 @@ function placeContract(sd) {
   const flat = (x, z, r, mx) => { for (let a = 0; a < 8; a++) { sample(x + Math.cos(a * .785) * r, z + Math.sin(a * .785) * r); if (Math.hypot(S.dx, S.dz) > mx) return false; } sample(x, z); return Math.hypot(S.dx, S.dz) < mx; };
   const clearAround = (x, z, r) => { for (const k in W.decor) W.decor[k] = W.decor[k].filter(d => Math.hypot(d.x - x, d.z - z) > r); W.obstacles = W.obstacles.filter(o => !o.d || Math.hypot(o.x - x, o.z - z) > r); };
   // dépôt : à quelques mètres devant le départ, sur sol plat hors de l'eau
-  let dock = { x: sp.x + fx * 10, z: sp.z + fz * 10 };
+  let dock = null;
   for (let t = 0; t < 400; t++) { const d = 7 + t * .06, a = (rc() - .5) * (t < 60 ? 1.4 : 6.28), x = sp.x + Math.sin(sp.yaw + a) * d, z = sp.z + Math.cos(sp.yaw + a) * d, h = sample(x, z); if (h - wl(x, z) > .4 && flat(x, z, 3, t < 200 ? .14 : .2) && !inGully(x, z, 4)) { dock = { x, z }; break; } }
+  // repli : la case plate la plus proche, accessible depuis le départ
+  const scanBest = (score) => { let b = null; for (let c = 0; c < N * N; c++) { const x = -HALF + (c % N + .5) * CS, z = -HALF + ((c / N | 0) + .5) * CS, v = score(x, z, c); if (v !== null && (!b || v < b.v)) b = { x, z, v }; } return b; };
+  if (!dock) { const Ds = reachFrom(sp.x, sp.z, false); dock = scanBest((x, z, c) => { if (!(Ds[c] < 60)) return null; const h = sample(x, z); return h - wl(x, z) > .4 && flat(x, z, 3, .22) && !inGully(x, z, 4) ? Ds[c] : null; }) || { x: sp.x + fx * 10, z: sp.z + fz * 10 }; }
   clearAround(dock.x, dock.z, 8);
   // camp : il faut passer par le gué, le pont ou les planches pour l'atteindre (contournement fermé, ou au moins deux fois plus long)
   const Dopen = reachFrom(dock.x, dock.z, false), Dblk = reachFrom(dock.x, dock.z, true); let camp = null, best = null;
@@ -567,7 +577,9 @@ function placeContract(sd) {
     if (best && best.ratio > 3) break;
   }
   camp = best;
-  if (!camp) camp = { x: -dock.x * .6, z: -dock.z * .6 };
+  // repli : la case accessible et plate où le contournement est le plus long (balayage complet, déterministe)
+  if (!camp) camp = scanBest((x, z, c) => { const dO = Dopen[c]; if (!(dO < 600) || dO < 80) return null; const h = sample(x, z); if (h < 1.2 || h - wl(x, z) < 1 || nearRiver(x, z, 7) || inGully(x, z, 10) || zoneAt(x, z, -40) || !flat(x, z, 4, .26)) return null; const r = Dblk[c] === Infinity ? 99 : Dblk[c] / dO; return -Math.min(r, 4) * 2 + Math.abs(dO - 240) * .01; });
+  if (!camp) camp = scanBest((x, z, c) => Dopen[c] < 600 && Dopen[c] > 40 && flat(x, z, 3, .3) ? -Dopen[c] : null) || { x: dock.x, z: dock.z };
   clearAround(camp.x, camp.z, 10);
   W.obstacles.push({ x: camp.x + 6.5, z: camp.z + 3, r: 1.6, top: sample(camp.x + 6.5, camp.z + 3) + 2.2, d: 2 }, { x: camp.x - 6, z: camp.z + 4.5, r: 1.6, top: sample(camp.x - 6, camp.z + 4.5) + 2.2, d: 2 });   // tentes
   // jerricans : trois, répartis (près du gué, à mi-chemin, côté camp), hors boue et hors eau
@@ -627,16 +639,17 @@ function placeRocks(sd) {
   const rocks = [], lA = lerp(2, 3.5, rr()), lF = rr() * 6.28, lane = u => lA * Math.sin(u * .22 + lF);   // une ligne sinueuse où les blocs restent bas
   R.lane = { A: lA, F: lF };
   for (let t = 0; t < 1500 && rocks.length < 72; t++) {
-    const u = (rr() - .5) * L, v = (rr() - .5) * Wd, edge = 1 - smooth(Wd * .3, Wd * .5, Math.abs(v)) * smooth(L * .35, L * .5, Math.abs(u)) * 0, dens = 1 - smooth(L * .38, L * .5, Math.abs(u));
+    const u = (rr() - .5) * L, v = (rr() - .5) * Wd, edge = 1, dens = 1 - smooth(L * .38, L * .5, Math.abs(u));
     if (rr() > dens) continue;
     const r = lerp(.5, 1.15, rr()), hgt = lerp(.28, .65, rr() ** .8) * (.7 + .3 * edge) * (1 - smooth(.15, .42, best.sl) * .35);   // plus la pente est forte, plus les blocs sont bas
     if (rocks.some(o => Math.hypot(o.u - u, o.v - v) < (o.r + r) * .5)) continue;
     const inLane = 1 - smooth(1.1, 1.9, Math.abs(v - lane(u)));
     rocks.push({ u, v, r, h: hgt * (1 - .62 * inLane), e: lerp(.7, 1.3, rr()), a: rr() * PI });
   }
+  for (const o of rocks) { o.ca = Math.cos(o.a); o.sa = Math.sin(o.a); o.R2 = (o.r * (o.e + 1 / o.e)) ** 2; }   // rejet rapide hors de l'ellipse
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = R.x0 + i * R.cs, z = R.z0 + j * R.cs, dx = x - R.cx, dz = z - R.cz, u = dx * R.ax + dz * R.az, v = -dx * R.az + dz * R.ax; let g = 0;
-    for (const o of rocks) { const du = u - o.u, dv = v - o.v, ca = Math.cos(o.a), sa = Math.sin(o.a), p1 = (du * ca + dv * sa) / o.e, p2 = (-du * sa + dv * ca) * o.e, rr2 = (p1 * p1 + p2 * p2) / (o.r * o.r); if (rr2 < 1) g = Math.max(g, o.h * Math.pow(1 - rr2, .55)); }
+    for (const o of rocks) { const du = u - o.u, dv = v - o.v; if (du * du + dv * dv > o.R2) continue; const ca = o.ca, sa = o.sa, p1 = (du * ca + dv * sa) / o.e, p2 = (-du * sa + dv * ca) * o.e, rr2 = (p1 * p1 + p2 * p2) / (o.r * o.r); if (rr2 < 1) g = Math.max(g, o.h * Math.pow(1 - rr2, .55)); }
     const dl = Math.abs(v - lane(u)); if (dl < 1.35 && Math.abs(u) < L / 2 + 1) g = Math.min(g, .18 + .3 * smooth(.95, 1.35, dl));   // la ligne : blocs plafonnés à 18 cm
     R.hgt[j * n + i] = g;
   }
@@ -688,8 +701,12 @@ function placeCorniche(sd) {
   const EX = HW + 3, x0 = Math.min(...P.map(p => p.x)) - EX - 1, x1 = Math.max(...P.map(p => p.x)) + EX + 1, z0 = Math.min(...P.map(p => p.z)) - EX - 1, z1 = Math.max(...P.map(p => p.z)) + EX + 1;
   const cs = .25, n = Math.ceil((x1 - x0) / cs) + 1, m = Math.ceil((z1 - z0) / cs) + 1, hg = new Float32Array(n * m).fill(NaN);
   const near = (x, z) => { let bd = 1e9, bs = null, bt = 0; for (const sg of segs) { let t = ((x - sg.a.x) * sg.ex + (z - sg.a.z) * sg.ez) / (sg.el * sg.el); t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - sg.a.x - sg.ex * t, z - sg.a.z - sg.ez * t); if (d < bd) { bd = d; bs = sg; bt = t; } } return { bd, bs, bt }; };
+  // segment le plus proche de chaque case : rasterisé segment par segment sur sa boîte englobante
+  const nb = new Float64Array(n * m).fill(1e9), ns = new Int16Array(n * m).fill(-1), nt = new Float64Array(n * m);
+  segs.forEach((sg, si) => { const ia = Math.max(0, Math.floor((Math.min(sg.a.x, sg.b.x) - EX - x0) / cs)), ib = Math.min(n - 1, Math.ceil((Math.max(sg.a.x, sg.b.x) + EX - x0) / cs)), ja = Math.max(0, Math.floor((Math.min(sg.a.z, sg.b.z) - EX - z0) / cs)), jb = Math.min(m - 1, Math.ceil((Math.max(sg.a.z, sg.b.z) + EX - z0) / cs));
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) { const x = x0 + i * cs, z = z0 + j * cs; let t = ((x - sg.a.x) * sg.ex + (z - sg.a.z) * sg.ez) / (sg.el * sg.el); t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - sg.a.x - sg.ex * t, z - sg.a.z - sg.ez * t), k = j * n + i; if (d < nb[k]) { nb[k] = d; ns[k] = si; nt[k] = t; } } });
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const x = x0 + i * cs, z = z0 + j * cs, { bd, bs, bt } = near(x, z); if (bd > EX) continue;
+    const x = x0 + i * cs, z = z0 + j * cs, kk = j * n + i, bd = nb[kk]; if (bd > EX) continue; const bs = segs[ns[kk]], bt = nt[kk];
     const yr = bs.a.y + (bs.b.y - bs.a.y) * bt, lat = (x - bs.a.x - bs.ex * bt) * bs.nx + (z - bs.a.z - bs.ez * bt) * bs.nz, nat = sample(x, z), e = (Math.abs(lat) - HW) / (EX - HW);
     let h;
     if (Math.abs(lat) <= HW) h = yr - TILT * lat;

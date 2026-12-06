@@ -240,7 +240,7 @@ body.wopen #toast{top:44%}
 </style>
 <div id="intro">
   <div class="card pn">
-    <div id="vline"><span id="ver">v0.10.0</span><span id="verMs">M3b · terrain et vie</span></div>
+    <div id="vline"><span id="ver">v0.10.1</span><span id="verMs">M3b · revue et correctifs</span></div>
     <h1>Offroad <span>aventures</span></h1>
     <p>Contrat : charge le matériel au dépôt, livre-le au camp sur l'autre rive, deux fois. Choisis ta route : le pont ne porte pas tout, le gué a sa boue, le carburant est compté.</p>
     <ul>
@@ -255,6 +255,28 @@ body.wopen #toast{top:44%}
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+<!-- préchargement en parallèle : sans ça, chaque import n'est découvert qu'après le précédent -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/version.js">
+<link rel="modulepreload" href="js/world/terrain.js">
+<link rel="modulepreload" href="js/vehicle/physics.js">
+<link rel="modulepreload" href="js/vehicle/model.js">
+<link rel="modulepreload" href="js/render/world-view.js">
+<link rel="modulepreload" href="js/render/grass.js">
+<link rel="modulepreload" href="js/render/ctx.js">
+<link rel="modulepreload" href="js/render/geom.js">
+<link rel="modulepreload" href="js/render/contract-view.js">
+<link rel="modulepreload" href="js/render/winch-view.js">
+<link rel="modulepreload" href="js/game/contract.js">
+<link rel="modulepreload" href="js/ui/hud.js">
+<link rel="modulepreload" href="js/ui/input.js">
+<link rel="modulepreload" href="js/ui/map.js">
+<link rel="modulepreload" href="js/fx/audio.js">
+<link rel="modulepreload" href="js/fx/birds.js">
+<link rel="modulepreload" href="js/fx/particles.js">
+<link rel="modulepreload" href="js/fx/water.js">
 <script type="module" src="js/main.js"></script>
 <script>setTimeout(function(){var g=document.getElementById('go');if(g&&!window.__ready){g.textContent='Moteur 3D indisponible';}},25000);</script>
 </body>

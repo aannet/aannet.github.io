@@ -39,7 +39,7 @@ function makePerson() {
   g.userData.arm = armR; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
 }
 export function buildContractView() {
-  for (const m of parts) { scene.remove(m); m.geometry?.dispose(); } parts = []; jerM = []; viewM = []; smoke = []; person = null; fire = null;
+  for (const m of parts) { scene.remove(m); m.traverse(o => { o.geometry?.dispose(); for (const mt2 of [].concat(o.material || [])) { mt2.map?.dispose(); mt2.dispose(); } }); } parts = []; jerM = []; viewM = []; smoke = []; person = null; fire = null;
   const k = W.contract; if (!k) return;
   const { dock, camp } = k;
   // dépôt : palettes de caisses et un mât

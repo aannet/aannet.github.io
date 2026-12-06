@@ -262,6 +262,12 @@ test('Planches : bien aligné, on traverse le ravin', () => {
   const r = plankRun(0);
   return { ok: r.crossed && r.minY > .5 && up() > .8, info: `traversé ${r.crossed} en ${r.t.toFixed(1)} s, caisse ${r.minY.toFixed(2)} m au-dessus des planches au plus bas` };
 });
+test('Planches : remis en place au-dessus du ravin, le 4x4 reste sur les planches', () => {
+  const pk = W.planks; if (!pk) return { ok: true, info: 'pas de ravin sur cette île' };
+  resetCar(pk.cx, pk.cz, Math.atan2(pk.ax, pk.az)); runPilot(2, { steer: 0, pedal: 0 });
+  const dy = car.p.y - pk.y0;
+  return { ok: dy > .4 && up() > .9, info: `caisse ${dy.toFixed(2)} m au-dessus des planches` };
+});
 test('Planches : décalé de 55 cm, les roues sortent et le 4x4 tombe', () => {
   if (!W.planks) return { ok: true, info: 'pas de ravin sur cette île' };
   const r = plankRun(.55);

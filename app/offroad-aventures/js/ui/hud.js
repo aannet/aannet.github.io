@@ -7,18 +7,20 @@ export function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t;
 export function tickToast(dt) { if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); } }
 
 let tiltOn = false;
+// n'écrit dans le DOM que si la valeur a changé : évite un recalcul de mise en page à chaque image
+const last = {}, put = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).textContent = v; } }, attr = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).setAttribute('transform', v); } };
 export function updateHud({ kmh, gear, pitch, roll, surface }) {
-  $('kmh').textContent = kmh; $('gear').textContent = gear;
+  put('kmh', kmh); put('gear', gear);
   // inclinomètres : apparaissent au-delà de 12°, disparaissent sous 8° (pas de clignotement)
   const ap = Math.abs(pitch), ar = Math.abs(roll), m = Math.max(ap, ar);
   if (m > 12) tiltOn = true; else if (m < 8) tiltOn = false;
   $('hud').classList.toggle('tilt', tiltOn);
   if (tiltOn) {
-    $('gPitch').setAttribute('transform', `rotate(${(-pitch).toFixed(1)})`); $('gRoll').setAttribute('transform', `rotate(${roll.toFixed(1)})`);
-    $('tPitch').textContent = Math.round(ap) + '°'; $('tRoll').textContent = Math.round(ar) + '°';
+    attr('gPitch', `rotate(${(-pitch).toFixed(0)})`); attr('gRoll', `rotate(${roll.toFixed(0)})`);
+    put('tPitch', Math.round(ap) + '°'); put('tRoll', Math.round(ar) + '°');
     $('iPitch').classList.toggle('warn', ap > 25); $('iRoll').classList.toggle('warn', ar > 22);
   }
-  $('surf').textContent = surface;
+  put('surf', surface);
 }
 
 // Compteur de perf : fps, temps d'image, temps physique, appels de rendu, triangles, résolution.
