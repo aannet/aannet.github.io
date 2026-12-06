@@ -1,6 +1,6 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
-import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide, reachFrom, cellOf, ROCK, CORN, S } from '../js/world/terrain.js';
+import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide, reachFrom, cellOf, ROCK, CORN, S, MEAD, meadowAt } from '../js/world/terrain.js';
 import { C, tick as contractTick, startContract, fuelRate, TANK } from '../js/game/contract.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
 
@@ -337,6 +337,35 @@ test('Rochers : en gamme courte sur la bonne ligne on passe, à fond en gamme ha
   const fast = rockRun(false, .7, false), slow = [[.5, true], [.65, true], [.8, true]].map(([p, l]) => rockRun(true, p, l)).find(r => r.pass && r.cargo >= 60);
   const fastBad = !fast.pass || fast.dead || fast.cargo < 80;
   return { ok: !!slow && fastBad, info: `gamme courte sur la ligne : ${slow ? 'passe, cargaison ' + Math.round(slow.cargo) + ' %' : 'bloqué'} ; gamme haute à fond : ${fast.dead ? 'cargaison détruite' : fast.pass ? 'passe, cargaison ' + Math.round(fast.cargo) + ' %' : 'bute'}` };
+});
+// --- prairie haute : un rocher caché sous la roue avant gauche, à fond ou au pas
+function meadowRun(o, ax, az, low, ped, vT = 0) {
+  startContract(); C.state = 'deliver'; setLoad(W.contract.kg);
+  const yaw = Math.atan2(ax, az), lx = Math.cos(yaw), lz = -Math.sin(yaw), x0 = o.x - ax * 30 - lx * .78, z0 = o.z - az * 30 - lz * .78;   // trajectoire de la roue avant gauche sur le rocher
+  resetCar(x0, z0, yaw); drive.low = drive.lock = low; let pass = false, vmax = 0;
+  for (let t = 0; t < 40; t += FRAME) {
+    const dx = car.p.x - x0, dz = car.p.z - z0, u = dx * ax + dz * az, v = dx * lx + dz * lz, q = car.q, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.y * q.y + q.x * q.x), he = fx * lx + fz * lz;
+    const pd = vT ? Math.max(-.3, Math.min(.8, (vT - fwdSpeed()) * 1.5)) : ped;   // au pas : régulateur de vitesse
+    controlPilot(FRAME, { steer: Math.max(-1, Math.min(1, (v * .6 + he * 3))), pedal: pd }, 0); for (let i = 0; i < 4; i++) step(PH); contractTick(FRAME, { upY: up(), drowned: false });
+    vmax = Math.max(vmax, Math.hypot(car.v.x, car.v.z)); if (C.state === 'end') break; if (u > 38) { pass = true; break; }
+  }
+  const r = { pass, cargo: C.cargo, vmax }; drive.low = drive.lock = false; setLoad(0); startContract(); return r;
+}
+for (const [kind, nom] of [[0, 'un rocher caché'], [1, 'une souche cachée']]) test(`Prairie haute : ${nom} abîme la cargaison à fond, pas au pas`, () => {
+  if (!MEAD.on) return { ok: true, info: 'pas de prairie haute sur cette île' };
+  // rocher caché le plus haut dont l'approche (30 m avant, 8 m après) est roulante et hors de l'eau
+  const clearRun = (o, ax, az) => { for (let u = -30; u <= 8; u += .5) { const x = o.x + ax * u, z = o.z + az * u; for (const w of [-1.6, 0, 1.6]) { const px = x + az * w, pz = z - ax * w; sample(px, pz); if (Math.hypot(S.dx, S.dz) > .35 && Math.abs(u) > 1.2) return false; if (W.obstacles.some(q => Math.hypot(q.x - px, q.z - pz) < q.r + 1)) return false; if (wl(px, pz) > sample(px, pz) - .3) return false; } } return true; };
+  let pick = null;
+  for (const o of W.hidden.filter(q => q.k === kind).sort((a, b) => b.h - a.h)) { for (let k = 0; k < 16 && !pick; k++) { const a = k * Math.PI / 8, ax = Math.cos(a), az = Math.sin(a); if (clearRun(o, ax, az)) pick = { o, ax, az }; } if (pick) break; }
+  if (!pick) return { ok: true, info: `aucune bosse de ce type avec une approche dégagée` };
+  // les autres bosses sont retirées le temps du test : on mesure ce seul rocher
+  const { o, ax, az } = pick, keep = MEAD.cells; MEAD.cells = keep.map(L => L && L.includes(o) ? [o] : null);
+  const fast = meadowRun(o, ax, az, false, 1), slow = meadowRun(o, ax, az, true, 0, 1.5); MEAD.cells = keep;
+  return { ok: (fast.cargo < 99 || fast.vmax < 4) && slow.pass && slow.cargo >= 99, info: `${(o.h * 100).toFixed(0)} cm : à fond (${(fast.vmax * 3.6).toFixed(0)} km/h) cargaison ${Math.round(fast.cargo)} %, au pas (${(slow.vmax * 3.6).toFixed(0)} km/h) ${slow.pass ? 'passe' : 'bloqué'}, ${Math.round(slow.cargo)} %` };
+});
+test('Prairie haute : les bosses cachées sont dans la prairie, jamais sur le dépôt, le camp ou un passage', () => {
+  const K = W.contract, bad = W.hidden.filter(o => meadowAt(o.x, o.z) < .7 || Math.hypot(o.x - K.dock.x, o.z - K.dock.z) < 12 || Math.hypot(o.x - K.camp.x, o.z - K.camp.z) < 14 || W.crossings.some(c => Math.hypot(c.cx - o.x, c.cz - o.z) < c.LA + 14));
+  return { ok: !bad.length && W.meadows.length >= 2, info: `${W.meadows.length} prairies, ${W.hidden.length} bosses cachées, ${bad.length} mal placées` };
 });
 test('Corniche : chaussée penchée vers le vide, un 4x4 chargé y tient à l\'arrêt, un écart de 3 m et il tombe', () => {
   const co = W.corniche; if (!co) return { ok: true, info: 'pas de corniche sur cette île' };

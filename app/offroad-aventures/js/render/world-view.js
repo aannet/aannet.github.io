@@ -3,6 +3,7 @@ import { T, scene, uTime, cutaway } from './ctx.js';
 import { mergeParts, mt, NOISE } from './geom.js';
 import { W, H, WL, N, NP, CS, HALF, MUD, MUDS, ROCK, CORN, BR, brAt, sample } from '../world/terrain.js';
 import { activeCam } from './ctx.js';
+import { uCarG } from './grass.js';
 import { PI, lerp } from '../util.js';
 
 // Mer : grille qui suit la caméra, vagues dans le shader.
@@ -52,6 +53,8 @@ const GEO = {
     return mergeParts(p);
   })(),
   rock: mergeParts([[new T.IcosahedronGeometry(1, 0), 0x8e8a83, mt(0, 0, 0)]]),
+  // souche coupée ras, cachée dans la prairie haute (pas d'ancrage : pas de sangle)
+  cut: mergeParts([[new T.CylinderGeometry(.26, .3, .3, 7), 0x5e4127, mt(0, .15, 0)], [new T.CylinderGeometry(.24, .24, .02, 7), 0xb59466, mt(0, .3, 0)]]),
   // souche d'ancrage : tronc coupé, cerne clair, racines, sangle orange
   stump: mergeParts([[new T.CylinderGeometry(.27, .36, .75, 7), 0x5e4127, mt(0, .37, 0)], [new T.CylinderGeometry(.25, .25, .03, 7), 0xb59466, mt(0, .76, 0)],
     [new T.BoxGeometry(.7, .16, .14), 0x553a22, mt(.3, .06, 0, 0, 0, -.25)], [new T.BoxGeometry(.6, .14, .13), 0x553a22, mt(-.12, .06, .25, 0, 2.2, -.25)], [new T.BoxGeometry(.55, .14, .13), 0x553a22, mt(-.12, .06, -.26, 0, -2.2, -.25)],
@@ -248,6 +251,21 @@ export function buildView() {
     im.castShadow = true; im.receiveShadow = true;
     list.forEach((d, i) => { m4.compose(v.set(d.x, d.y, d.z), q.setFromAxisAngle(Y, d.ry), sc.set(d.sx, d.sy, d.sz)); im.setMatrixAt(i, m4); c.setHSL(0, 0, d.l); im.setColorAt(i, c); });
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    add(im, false);
+  }
+  // prairie haute : rochers bas et souches cachés dans l'herbe (même forme que le relief de sample)
+  for (const k of [0, 1]) {
+    const list = W.hidden.filter(o => o.k === k); if (!list.length) continue;
+    const mat = cutaway(vcMat()), prev = mat.onBeforeCompile;   // au-delà de l'herbe dessinée (20 m), on ne les voit pas non plus
+    mat.onBeforeCompile = (s, r) => { prev && prev(s, r); s.uniforms.uCarG = uCarG; s.vertexShader = 'uniform vec3 uCarG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (distance(instanceMatrix[3].xz, uCarG.xz) > 20.) transformed *= 0.;'); };
+    mat.customProgramCacheKey = () => 'hidden';
+    const im = new T.InstancedMesh(k ? GEO.cut : GEO.rock, mat, list.length); im.receiveShadow = true;   // pas d'ombre : elle trahirait la pierre au loin
+    list.forEach((o, i) => {
+      if (k) m4.compose(v.set(o.x, o.y - .03, o.z), q.setFromAxisAngle(Y, o.x * 7.3), sc.set(o.r / .28, (o.h + .03) / .3, o.r / .28));
+      else m4.compose(v.set(o.x, o.y - o.h * .35, o.z), q.setFromAxisAngle(Y, o.a), sc.set(o.r, o.h * 1.35, o.r));
+      im.setMatrixAt(i, m4); if (k) c.setHSL(0, 0, .9); else c.setRGB(.6, .68, .48).multiplyScalar(.9 + (o.a % 1) * .15); im.setColorAt(i, c);   // pierres moussues : elles se fondent dans l'herbe
+    });
+    im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
     add(im, false);
   }
 }

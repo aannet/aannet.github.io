@@ -1,14 +1,14 @@
 // Point d'entrée : assemble monde, véhicule, effets, interface et boucle de jeu.
 import { T, renderer, scene, camera, cam3, activeCam, applyViewMode, viewDir, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
 import { water, buildView, updateMud, updateBridge } from './render/world-view.js';
-import { W, MUD, ROCK, S, generate, sample, wl, SURF, inGully } from './world/terrain.js';
+import { W, MUD, ROCK, S, generate, sample, wl, SURF, inGully, meadowAt } from './world/terrain.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from './vehicle/physics.js';
 import { drawCable, drawMarks, screenOf } from './render/winch-view.js';
 import { carG, wheelViz, dirtU, cargoG } from './vehicle/model.js';
 import { C, tick as contractTick, startContract, target as contractTarget, TANK } from './game/contract.js';
 import { buildContractView, updateContractView } from './render/contract-view.js';
 import { buildMap, reveal, drawMap } from './ui/map.js';
-import { updateGrass, setGrassDensity, getGrassDensity, resetGrass, grass } from './render/grass.js';
+import { updateGrass, trampleGrass, setGrassDensity, getGrassDensity, resetGrass, grass } from './render/grass.js';
 import { addMark, clearMarks, emit, updParticles } from './fx/particles.js';
 import { waterFX, clearWaterFX } from './fx/water.js';
 import { resetBirds, updBirds, birds, flocks } from './fx/birds.js';
@@ -23,7 +23,7 @@ setImpact(impact);
 for (const wh of wheels) Object.assign(wh, { vis: REST, last: new T.Vector3(), hasLast: false, em: 0 });
 
 // --- état de jeu
-const G = { endTimer: 0, ambT: 0, amb: null, grassOn: true, fpsAcc: 0, fpsN: 0, drowned: false, revT: 0, running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
+const G = { mead: 0, meadHint: false, endTimer: 0, ambT: 0, amb: null, grassOn: true, fpsAcc: 0, fpsN: 0, drowned: false, revT: 0, running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
 function respawn(x, z, yaw) { resetCar(x, z, yaw); closeWinch(); chase.init = false; G.stuckT = 0; G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
 function newIsle(sd) {
   generate(sd); buildView(); buildContractView(); buildMap();
@@ -36,7 +36,7 @@ function newIsle(sd) {
 // --- contrat : départ au dépôt, deux livraisons au camp
 function newContract() {
   clearTimeout(G.endTimer); startContract(); cargoG.visible = false; $('endc').classList.remove('on');
-  respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn }; G.revT = 0; reveal(car.p.x, car.p.z, 45);
+  respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn }; G.revT = 0; G.meadHint = false; reveal(car.p.x, car.p.z, 45);
 }
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function showEnd(ok, reason) {
@@ -289,7 +289,10 @@ function frame(now) {
     }
     if (G.stuckT === 0) G.stuckN = 0;
     updWinchUI(dt);
-    if (G.grassOn) updateGrass(car.p);
+    if (G.grassOn) {
+      updateGrass(car.p);
+      const sp = Math.hypot(car.v.x, car.v.z); if (sp > .6) { const dir = Math.atan2(car.v.z, car.v.x); for (const wh of wheels) if (wh.contact && wh.surf === 3) trampleGrass(wh.cp.x, wh.cp.z, dir); }   // l'herbe couchée garde la trace des roues
+    }
     // ambiance sonore : mer proche, arbres autour, altitude
     G.ambT -= dt; if (G.ambT <= 0) { G.ambT = .5; let sea = 0, tr = 0;
       for (let a = 0; a < 8; a++) if (sample(car.p.x + Math.cos(a * .785) * 22, car.p.z + Math.sin(a * .785) * 22) < -.3) sea++;
@@ -301,6 +304,7 @@ function frame(now) {
     onContract(contractTick(dt, { upY: _u.y, drowned: G.drowned })); G.drowned = false;
     updateContractView(C.state, C.loadT / 2.5, uTime.value, car.p);
     G.revT -= dt; if (G.revT <= 0) { G.revT = .3; reveal(car.p.x, car.p.z, 36);
+      G.mead = meadowAt(car.p.x, car.p.z); if (G.mead > .6 && !G.meadHint) { G.meadHint = true; toast('Herbe haute : des pierres s\'y cachent, roule au pas', 3400); }
       for (const v of W.contract?.views || []) if (!v.seen && Math.hypot(car.p.x - v.x, car.p.z - v.z) < 8) { v.seen = true; reveal(v.x, v.z, 150); burst(900, .3, .3); toast('Point de vue : la carte se dévoile', 2400); } }
     updateMud(); updateBridge();
     waterFX(dt, wlc, depth, G.stalled);
@@ -317,7 +321,7 @@ function frame(now) {
       $('mass').hidden = !cargoG.visible; $('cargo').hidden = !cargoG.visible; $('cargo').textContent = '▣ ' + Math.round(C.cargo) + ' %'; $('cargo').classList.toggle('bad', C.cargo < 50); $('mass').textContent = ((2200 + (cargoG.visible ? W.contract.kg : 0)) / 1000).toFixed(2).replace('.', ',') + ' t';
       $('bGear').textContent = ctrl.gear > 0 ? 'D' : 'R'; $('bGear').classList.toggle('rev', ctrl.gear < 0);
       updateHud({ kmh: Math.round(Math.abs(spd) * 3.6), gear: (ctrl.gear > 0 ? 'D' : 'R') + (drive.low ? '·L' : '') + (drive.lock ? '·B' : ''), pitch: Math.asin(clamp(_f.y, -1, 1)) * 180 / PI, roll: Math.asin(clamp(-_r.y, -1, 1)) * 180 / PI,
-        surface: inWater ? (depth > .55 ? 'Gué profond' : 'Gué') : cw ? SURF[cw.surf] : 'En l\'air' });
+        surface: inWater ? (depth > .55 ? 'Gué profond' : 'Gué') : cw ? (cw.surf === 3 && G.mead > .5 ? 'Herbe haute' : SURF[cw.surf]) : 'En l\'air' });
     }
     tickToast(dt);
   }
@@ -341,6 +345,6 @@ document.addEventListener('visibilitychange', () => { suspend(document.hidden); 
 addEventListener('pointerdown', () => { if (G.running) initAudio(); }, { passive: true });
 window.__ready = true;
 // Accès de débogage (console / tests navigateur).
-window.__dbg = { ROCK, S, G, C, W, MUD, drive, winch, WU, openMap, newContract, newIsle, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
+window.__dbg = { setGrassDensity, ROCK, S, G, C, W, MUD, drive, winch, WU, openMap, newContract, newIsle, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
   setZoom: z => { view.zoom = z; frustum(); }, setRun: v => { G.running = v; }, togglePerf,
   get bridge() { return W.bridge; }, get ford() { return W.ford; }, get river() { return W.river; }, get spawn() { return W.spawn; } };

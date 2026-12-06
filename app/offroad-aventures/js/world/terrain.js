@@ -30,6 +30,8 @@ export const MUDS = [];
 // Champ de rochers : grille fine (25 cm) de hauteurs de blocs posées sur le terrain.
 // Corniche : grille fine de hauteurs absolues (NaN hors chaussée) qui remplace le terrain.
 export const CORN = { on: false, x0: 0, z0: 0, n: 0, m: 0, cs: .25, hg: null };
+// Prairies hautes : bosses cachées (rochers bas, souches coupées) rangées par cases de 4 m pour sample()
+export const MEAD = { on: false, cs: 4, nw: Math.ceil(WORLD / 4), cells: null };
 export const ROCK = { on: false, x0: 0, z0: 0, n: 0, m: 0, cs: .25, hgt: null, cx: 0, cz: 0, ax: 0, az: 1, L: 0, Wd: 0 };
 export function zoneAt(x, z, pad = 0) { for (const M of MUDS) { const mx = (x - M.x0) / M.cs, mz = (z - M.z0) / M.cs; if (mx >= pad && mz >= pad && mx < M.n - 1 - pad && mz < M.n - 1 - pad) return M; } return null; }
 export const MUD = { on: false, x0: 0, z0: 0, n: 0, cs: .25, cx: 0, cz: 0, R: 0, side: 1, soft: null, depth: null, base: null, dirty: null };
@@ -39,6 +41,7 @@ export const W = {
   seed: 0, contract: null, corniche: null, rock: null, ridge: [], river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
   spawn: { x: 0, z: 0, yaw: 0 }, obstacles: [], fordMarks: [],
   decor: { pine: [], oak: [], palm: [], rock: [], stump: [] }, geo: null, anchors: [],
+  meadows: [], hidden: [],
 };
 
 export function wl(x, z) {
@@ -107,6 +110,16 @@ export function sample(x, z, yref = 1e9) {
         S.h += g0 + (g1 - g0) * az; S.dx += ((g10 - g00) * (1 - az) + (g11 - g01) * az) / R.cs; S.dz += (g1 - g0) / R.cs;
         if (Math.max(g00, g10, g01, g11) > .04) S.t = 5;
       }
+    }
+  }
+  if (MEAD.on) {
+    const ci = Math.floor((x + HALF) / MEAD.cs), cj = Math.floor((z + HALF) / MEAD.cs), L = ci >= 0 && cj >= 0 && ci < MEAD.nw && cj < MEAD.nw ? MEAD.cells[cj * MEAD.nw + ci] : null;
+    if (L) for (const o of L) {
+      const dx = x - o.x, dz = z - o.z, d2 = dx * dx + dz * dz; if (d2 >= o.r * o.r) continue;
+      let g, gd;   // hauteur ajoutée et sa dérivée radiale
+      if (o.k) { const d = Math.sqrt(d2), t = clamp((o.r - d) / (o.r * .22), 0, 1); g = o.h * t * t * (3 - 2 * t); gd = t > 0 && t < 1 ? -o.h * 6 * t * (1 - t) / (o.r * .22) : 0; }   // souche : dessus plat, bord franc
+      else { const q = Math.max(.06, 1 - d2 / (o.r * o.r)); g = o.h * Math.pow(q, .55); gd = -o.h * .55 * Math.pow(q, -.45) * 2 * Math.sqrt(d2) / (o.r * o.r); }   // rocher : dôme
+      const d = Math.sqrt(d2) || 1; S.h += g; S.dx += gd * dx / d; S.dz += gd * dz / d; if (g > .05) S.t = 5;
     }
   }
   const b = W.bridge;
@@ -251,7 +264,7 @@ function createValleyMud(sd) {
 // Génère l'île complète pour une graine. L'ordre des tirages aléatoires est figé :
 // le changer modifierait toutes les îles déjà partagées (#ile-N).
 export function generate(sd) {
-  _rc.clear(); W.seed = sd; ROCK.on = false; CORN.on = false; W.rock = null; W.planks = null; W.gully = null; W.corniche = null; W.contract = null; W.ridge = []; MUD.on = false; MUDS.length = 0; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);   // rien de l'île précédente ne doit influencer celle-ci
+  _rc.clear(); W.seed = sd; MEAD.on = false; W.meadows = []; W.hidden = []; ROCK.on = false; CORN.on = false; W.rock = null; W.planks = null; W.gully = null; W.corniche = null; W.contract = null; W.ridge = []; MUD.on = false; MUDS.length = 0; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);   // rien de l'île précédente ne doit influencer celle-ci
   const n1 = perlin(rnd), n2 = perlin(rnd), n3 = perlin(rnd);
   const fbm = (x, z) => n1(x, z) * .55 + n2(x * 2.03, z * 2.03) * .28 + n3(x * 4.1, z * 4.1) * .14 + n1(x * 8.3 + 5, z * 8.3) * .06;
   const hFn = (x, z, val = 1, mb = 0) => {
@@ -478,6 +491,7 @@ export function generate(sd) {
   placeContract(sd);
   placeRocks(sd);
   placeAnchors(sd);
+  placeMeadows(sd);
   return W;
 }
 
@@ -767,4 +781,77 @@ function placeAnchors(sd) {
   for (const d of D.palm) W.anchors.push({ x: d.x, z: d.z, y: d.y + 1.05, kind: 'Palmier', r: .15 * d.sx });
   for (const d of D.rock) W.anchors.push({ x: d.x, z: d.z, y: d.y + d.sy * .55, kind: 'Rocher', r: .8 * d.sx });
   for (const d of D.stump) W.anchors.push({ x: d.x, z: d.z, y: d.y + .5 * d.sy, kind: 'Souche', r: .3 * d.sx });
+}
+
+// --- Prairies hautes : plaques d'herbe dense de 1 m (visuel), avec des rochers bas et des souches
+//     cachés dedans (relief réel). Deux sur le chemin du contrat, les autres ailleurs. Aléatoire séparé.
+export function meadowAt(x, z) {
+  let m = 0;
+  for (const p of W.meadows) {
+    const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz; if (d2 > p.r * p.r * 1.6) continue;
+    const a = Math.atan2(dz, dx), R = p.r * (1 + .16 * Math.sin(3 * a + p.f1) + .09 * Math.sin(5 * a + p.f2));
+    m = Math.max(m, 1 - smooth(R * .72, R, Math.sqrt(d2)));
+  }
+  return m;
+}
+function placeMeadows(sd) {
+  const rm = mulberry(sd * 31 + 81), K = W.contract;
+  const keep = []; if (K) { keep.push([K.dock, 14], [K.camp, 18]); for (const j of K.jer) keep.push([j, 5]); for (const v of K.views) keep.push([v, 5]); }
+  keep.push([W.spawn, 14]);
+  const okCenter = (x, z, r) => {
+    const h = sample(x, z); if (S.t !== 3 || h - wl(x, z) < 1 || Math.hypot(S.dx, S.dz) > .42) return false;
+    if (keep.some(([p, m]) => Math.hypot(p.x - x, p.z - z) < r + m) || W.meadows.some(p => Math.hypot(p.x - x, p.z - z) < p.r + r + 10)) return false;
+    if (W.crossings.some(c => Math.hypot(c.cx - x, c.cz - z) < r + c.LA + 16) || zoneAt(x, z, -(r / .25 + 8)) || inGully(x, z, r + 6) || inCorniche(x, z, r + 4) || nearRiver(x, z, r * .3)) return false;
+    if (ROCK.on && Math.hypot(ROCK.cx - x, ROCK.cz - z) < r + ROCK.L * .6 + 6) return false;
+    let g = 0; for (let a = 0; a < 12; a++) { sample(x + Math.cos(a * .52) * r * .8, z + Math.sin(a * .52) * r * .8); if (S.t === 3) g++; }
+    return g >= 8;   // surtout de l'herbe autour
+  };
+  const add = (x, z, r) => W.meadows.push({ x, z, r, f1: rm() * 6.28, f2: rm() * 6.28 });
+  // sur le chemin le plus court dépôt → camp (descente du champ de distance)
+  if (K) {
+    const D = reachFrom(K.dock.x, K.dock.z, false), path = [];
+    let c = cellOf(K.camp.x, K.camp.z);
+    for (let n = 0; n < 2000 && D[c] > 0 && D[c] < Infinity; n++) {
+      const ci = c % N, cj = (c / N) | 0; let b = c;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue; const q = nj * N + ni; if (D[q] < D[b]) b = q; }
+      if (b === c) break; c = b; path.push({ x: -HALF + (ci + .5) * CS, z: -HALF + (cj + .5) * CS });
+    }
+    for (const f of [.4, .7]) for (let t = 0; t < 40; t++) {
+      const i = Math.round(path.length * (f + (rm() - .5) * .25)); const p = path[i]; if (!p) break;
+      const r = 13 + rm() * 7, a = rm() * 6.28, o = rm() * r * .4, x = p.x + Math.cos(a) * o, z = p.z + Math.sin(a) * o;
+      if (okCenter(x, z, r)) { add(x, z, r); break; }
+    }
+  }
+  for (let t = 0; t < 2500 && W.meadows.length < 7; t++) {
+    const r = 12 + rm() * 12, x = (rm() - .5) * WORLD * .8, z = (rm() - .5) * WORLD * .8;
+    if (okCenter(x, z, r)) add(x, z, r);
+  }
+  // bosses cachées : environ une pour 90 m² de prairie haute
+  for (const p of W.meadows) {
+    const n = Math.round(PI * p.r * p.r / 90);
+    for (let k = 0, t = 0; k < n && t < n * 30; t++) {
+      const a = rm() * 6.28, d = Math.sqrt(rm()) * p.r * .85, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, stump = rm() < .3;
+      const o = stump ? { x, z, k: 1, r: .26 + rm() * .1, h: .26 + rm() * .1 } : { x, z, k: 0, r: .5 + rm() * .2, h: .3 + rm() * .12, a: rm() * 6.28 };   // assez hauts pour secouer à 20 km/h, franchissables au pas
+      if (meadowAt(x, z) < .7) continue;
+      const h = sample(x, z); if (S.t !== 3 || h - wl(x, z) < .5) continue;
+      if (W.hidden.some(q => Math.hypot(q.x - x, q.z - z) < 2.6) || W.obstacles.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5)) continue;
+      o.y = h; W.hidden.push(o); k++;
+    }
+  }
+  if (W.hidden.length) {
+    MEAD.cells = new Array(MEAD.nw * MEAD.nw).fill(null);
+    for (const o of W.hidden) {
+      const i0 = Math.floor((o.x - o.r + HALF) / MEAD.cs), i1 = Math.floor((o.x + o.r + HALF) / MEAD.cs), j0 = Math.floor((o.z - o.r + HALF) / MEAD.cs), j1 = Math.floor((o.z + o.r + HALF) / MEAD.cs);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (i < 0 || j < 0 || i >= MEAD.nw || j >= MEAD.nw) continue; const q = j * MEAD.nw + i; (MEAD.cells[q] || (MEAD.cells[q] = [])).push(o); }
+    }
+    MEAD.on = true;
+  }
+  // sol plus sombre et plus vert sous la prairie haute (les brins paraissent plus serrés)
+  const col = W.geo.col, tint = [.30, .47, .19];
+  const tinted = new Uint8Array(N * N);
+  for (const p of W.meadows) for (let j = Math.max(0, Math.floor((p.z - p.r * 1.3 + HALF) / CS)); j <= Math.min(N - 1, Math.ceil((p.z + p.r * 1.3 + HALF) / CS)); j++) for (let i = Math.max(0, Math.floor((p.x - p.r * 1.3 + HALF) / CS)); i <= Math.min(N - 1, Math.ceil((p.x + p.r * 1.3 + HALF) / CS)); i++) {
+    if (tinted[j * N + i]) continue; tinted[j * N + i] = 1;
+    const x = -HALF + (i + .5) * CS, z = -HALF + (j + .5) * CS, m = meadowAt(x, z); if (m <= 0) continue;
+    for (let t = 0; t < 2; t++) { if (TT[(j * N + i) * 2 + t] !== 3) continue; const q0 = (j * N + i) * 18 + t * 9; for (let v = 0; v < 9; v += 3) for (let c = 0; c < 3; c++) col[q0 + v + c] += (tint[c] - col[q0 + v + c]) * m * .75; }
+  }
 }

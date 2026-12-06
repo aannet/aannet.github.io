@@ -13,7 +13,7 @@ const snap = () => ({
   rock: ROCK.on ? fnv(ROCK.hgt) : '-', corn: CORN.on ? fnv(new Float32Array(CORN.hg.map(v => v === v ? v : -999))) : '-',
   world: fnv(txt({ sp: W.spawn, b: W.bridge && [W.bridge.cx, W.bridge.cz, W.bridge.LA, W.bridge.LB], f: W.ford && [W.ford.x, W.ford.z], pk: W.planks && [W.planks.cx, W.planks.cz] })),
   contract: fnv(txt(W.contract && { d: W.contract.dock, c: W.contract.camp, j: W.contract.jer.map(j => [j.x, j.z]), v: W.contract.views.map(v => [v.x, v.z]) })),
-  obst: fnv(txt(W.obstacles.map(o => [o.x, o.z, o.r]))), anchors: fnv(txt(W.anchors.map(a => [a.x, a.z]))), decor: fnv(txt(Object.values(W.decor).map(l => l.map(d => [d.x, d.z]))))
+  obst: fnv(txt(W.obstacles.map(o => [o.x, o.z, o.r]))), anchors: fnv(txt(W.anchors.map(a => [a.x, a.z]))), mead: fnv(txt([W.meadows.map(m => [m.x, m.z, m.r]), W.hidden.map(o => [o.x, o.z, o.r, o.h, o.k])])), decor: fnv(txt(Object.values(W.decor).map(l => l.map(d => [d.x, d.z]))))
 });
 const file = new URL('./golden.json', import.meta.url), cur = {};
 const t0 = performance.now();

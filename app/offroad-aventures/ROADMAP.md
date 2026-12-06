@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.1 (revue et correctifs) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.2 (prairies hautes) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -160,6 +160,13 @@ Architecture
 - [x] Code mort et imports inutilisés, archive v0.4 retirée du site.
 
 Reporté (mesure A/B sur le S23 d'abord) : flou derrière les panneaux, ombres douces, shader de la boue, découpe de la caméra. Reporté à M4 : fiche véhicule lue en direct (les 5 améliorations), état de partie séparé du monde généré (sauvegarde), découpage de `main.js` et de `terrain.js`.
+
+### Prairies hautes — v0.10.2 (6 déc.)
+- [x] Herbe refaite en brins calculés par la carte graphique : le processeur ne tient qu'une carte du sol de 51 m qui suit le 4x4. Brins fins jusqu'à 11 m, un triangle jusqu'à 23 m.
+- [x] 4 à 7 prairies hautes par île (brins de 0,75 à 1,2 m, 40/m² de près), dont deux sur le chemin dépôt → camp. Sol plus sombre dessous.
+- [x] Vent en rafales qui traversent la prairie ; le 4x4 écarte l'herbe ; les roues la couchent, elle se relève en ~20 s.
+- [x] Pierres moussues (30 à 42 cm) et souches coupées cachées, ~1 pour 90 m² : à 25 km/h une pierre coûte 3 à 15 % de cargaison, une souche jusqu'à 35 % ; au pas, rien. Conseil au premier passage, « Herbe haute » au HUD.
+- [x] Tests : rocher et souche cachés (à fond / au pas), placement des bosses ; empreinte réenregistrée (couleurs du sol et prairies, relief inchangé).
 
 ### M4 · méta — v0.11.0
 - Argent, 5 améliorations à effet mécanique lisible (pneus boue, snorkel, blocages, treuil, galerie).
