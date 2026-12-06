@@ -77,7 +77,7 @@ export function updWinchAudio(active, load) {
 }
 
 // Ambiance selon le lieu : wind 0..1 (altitude, dégagement), surf 0..1 (proximité de la mer), birds 0..1 (arbres autour).
-export function updAmbience(dt, wind, surf, birds) {
+export function updAmbience(dt, wind, surf, birds, crickets = 0) {
   if (!au || !on) return; const t = AC.currentTime;
   const gust = .55 + .45 * Math.sin(t * .23) * Math.sin(t * .071 + 1.3);
   au.vg.gain.setTargetAtTime(.012 + wind * .05 * gust, t, .4); au.vf.frequency.setTargetAtTime(380 + 420 * gust * (.5 + wind * .5), t, .5);
@@ -86,6 +86,15 @@ export function updAmbience(dt, wind, surf, birds) {
   // oiseaux : petites trilles aléatoires
   au.birdT -= dt;
   if (au.birdT <= 0) { au.birdT = .6 + Math.random() * (5 - birds * 3.8); if (birds > .08 && Math.random() < birds + .1) chirp(t, birds); }
+  // grillons (golden hour) : trains d'impulsions aiguës
+  au.crT = (au.crT ?? 0) - dt;
+  if (crickets > .05 && au.crT <= 0) { au.crT = .5 + Math.random() * 1.6; cricket(t, crickets); }
+}
+function cricket(t, k) {
+  const f = 4200 + Math.random() * 900, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.value = 0; o.connect(g).connect(au.master);
+  const n = 3 + (Math.random() * 3 | 0);
+  for (let i = 0; i < n; i++) { const ti = t + i * .055; g.gain.setValueAtTime(0, ti); g.gain.linearRampToValueAtTime(.006 * k, ti + .008); g.gain.linearRampToValueAtTime(0, ti + .035); }
+  o.start(t); o.stop(t + n * .055 + .05);
 }
 function chirp(t, birds) {
   const n = 2 + (Math.random() * 4 | 0), f0 = 2300 + Math.random() * 1800, g = AC.createGain(); g.connect(au.master); g.gain.value = 0;

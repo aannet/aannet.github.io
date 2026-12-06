@@ -5,6 +5,7 @@ import { C, tick as contractTick, startContract, fuelRate, TANK, payout } from '
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld, VEH, shocks } from '../js/vehicle/physics.js';
 import { applyUpgrades, UPGRADES } from '../js/game/upgrades.js';
 import { P, recordContract, buy, dailySeed } from '../js/game/save.js';
+import { momentFor, setMood, MOOD, ORDER } from '../js/world/weather.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
 const FRAME = 1 / 60;
@@ -413,6 +414,12 @@ test('Progression : gain au contrat, record par île, achat refusé sans crédit
   const d1 = dailySeed(new Date(2026, 11, 6)), d2 = dailySeed(new Date(2026, 11, 6, 23)), d3 = dailySeed(new Date(2026, 11, 7));
   Object.assign(P, save); startContract();
   return { ok: r.total === 1020 + 200 + 200 && rec.record && m1 === r.total && noBuy && yes && d1 === d2 && d1 !== d3, info: `gain ${r.total} (livraisons ${r.trips}, carburant ${r.fuel}, temps ${r.time}) ; île du jour ${d1}` };
+});
+
+test('Moments : le hasard dépend de l\'île et du contrat, les trois moments sortent, préréglage appliqué', () => {
+  const a = momentFor(SEED, 1), b = momentFor(SEED, 1), seen = new Set(); for (let n = 1; n <= 30; n++) seen.add(momentFor(SEED, n));
+  setMood('golden'); const g = MOOD.name; setMood('nope'); const fb = MOOD.id; setMood('noon');
+  return { ok: a === b && seen.size === ORDER.length && g === 'Golden hour' && fb === 'noon', info: `contrat 1 : ${a} ; ${seen.size} moments sur 30 contrats` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

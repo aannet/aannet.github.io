@@ -14,7 +14,7 @@ renderer.setClearColor(0x1d6a8c);
 document.body.prepend(renderer.domElement);
 
 export const scene = new T.Scene();
-scene.add(new T.HemisphereLight(0xdcefff, 0x6a5638, 1.05));
+export const hemi = new T.HemisphereLight(0xdcefff, 0x6a5638, 1.05); scene.add(hemi);
 export const sun = new T.DirectionalLight(0xfff0d6, 3.1);
 sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 220 });
@@ -30,11 +30,11 @@ export const view = { mode: 'chase', az: PI / 4, azT: PI / 4, zoom: 1, zoom3: 1 
 export const tgt = new T.Vector3();
 export const viewDir = new T.Vector3(0, 1, 0);      // direction cible → caméra, pour les reflets
 export const pU = { uScale: { value: 20 }, uScaleP: { value: 800 }, uPersp: { value: 1 } }; // taille des particules
-const SKY = 0xa9d2e6, SEA_BG = 0x1d6a8c, fog = new T.Fog(SKY, 70, 240);
+export const BG = { sky: new T.Color(0xa9d2e6), sea: new T.Color(0x1d6a8c) }, fog = new T.Fog(0xa9d2e6, 70, 240);   // couleurs modifiées par le moment (render/sky.js)
 export const activeCam = () => view.mode === 'iso' ? camera : cam3;
 export function applyViewMode() {
   const iso = view.mode === 'iso';
-  scene.fog = iso ? null : fog; renderer.setClearColor(iso ? SEA_BG : SKY); frustum();
+  scene.fog = iso ? null : fog; renderer.setClearColor(iso ? BG.sea : BG.sky); frustum();
 }
 
 export function frustum() {
