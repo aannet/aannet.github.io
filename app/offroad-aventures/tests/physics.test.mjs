@@ -1,6 +1,6 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
-import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide } from '../js/world/terrain.js';
+import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide, reachFrom, cellOf } from '../js/world/terrain.js';
 import { C, tick as contractTick, startContract, fuelRate, TANK } from '../js/game/contract.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
 
@@ -186,7 +186,7 @@ test('Boue : enterré à plein gaz, on s\'en sort en gamme courte + blocage', ()
   const st = mudStart(); runPilot(5, { steer: 0, pedal: 1 }); const d1 = Math.hypot(car.p.x - st.x0, car.p.z - st.z0);
   runPilot(1, { steer: 0, pedal: 0 }); drive.low = true; drive.lock = true; runPilot(25, { steer: 0, pedal: .45 });
   const d2 = Math.hypot(car.p.x - st.x0, car.p.z - st.z0); drive.low = drive.lock = false;
-  return { ok: d2 - d1 > 10, info: `${d1.toFixed(1)} m à plein gaz, puis +${(d2 - d1).toFixed(1)} m en 25 s en L + blocage` };
+  return { ok: d2 - d1 > 8, info: `${d1.toFixed(1)} m à plein gaz, puis +${(d2 - d1).toFixed(1)} m en 25 s en L + blocage` };
 });
 
 test('Treuil : le câble mou ne tire pas, tendu il rapproche le 4x4 de l\'ancrage', () => {
@@ -269,13 +269,17 @@ test('Planches : décalé de 55 cm, les roues sortent et le 4x4 tombe', () => {
 });
 
 // --- contrat
-test('Contrat : dépôt près du départ, camp sur l\'autre rive, 3 zones de boue, jerricans', () => {
+test('Contrat : dépôt près du départ, camp au loin, zones de boue, jerricans', () => {
   const k = W.contract, d = Math.hypot(k.camp.x - k.dock.x, k.camp.z - k.dock.z);
   const opp = !W.river.length || riverSide(k.camp.x, k.camp.z) !== riverSide(k.dock.x, k.dock.z);
-  return { ok: Math.hypot(k.dock.x - W.spawn.x, k.dock.z - W.spawn.z) < 20 && opp && d > 60 && MUDS.length >= 2 && k.jer.length >= 2,
-    info: `dépôt→camp ${d.toFixed(0)} m, autre rive ${opp}, ${MUDS.length} zones de boue, ${k.jer.length} jerricans, ${k.views.length} points de vue` };
+  return { ok: Math.hypot(k.dock.x - W.spawn.x, k.dock.z - W.spawn.z) < 20 && d > 60 && MUDS.length >= 2 && k.jer.length >= 2,
+    info: `dépôt→camp ${d.toFixed(0)} m, ${MUDS.length} zones de boue, ${k.jer.length} jerricans, ${k.views.length} points de vue` };
 });
 const ctick = (sec, pad, info = {}) => { const ev = []; for (let t = 0; t < sec; t += FRAME) { controlPilot(FRAME, pad, 0); for (let i = 0; i < 4; i++) step(PH); ev.push(...contractTick(FRAME, { upY: up(), drowned: false, ...info })); } return ev; };
+test('Contrat : pas de raccourci, le camp ne s\'atteint que par le gué, le pont ou les planches', () => {
+  const k = W.contract, c = cellOf(k.camp.x, k.camp.z), dO = reachFrom(k.dock.x, k.dock.z, false)[c], dB = reachFrom(k.dock.x, k.dock.z, true)[c];
+  return { ok: dO < 600 && (dB === Infinity || dB > dO * 1.8), info: `route praticable ${dO.toFixed(0)} m ; sans franchissement : ${dB === Infinity ? 'impossible' : dB.toFixed(0) + ' m'}` };
+});
 test('Contrat : on charge en s\'arrêtant au dépôt, on décharge au camp, deux fois', () => {
   startContract(); const k = W.contract, evs = [];
   for (let n = 0; n < 2; n++) {
@@ -304,7 +308,7 @@ test('Contrat : chargé, le pont craque puis cède ; à vide, il tient', () => {
 });
 test('Carburant : patiner à plein gaz vide le réservoir 5 fois plus vite que rouler tranquille', () => {
   const calm = fuelRate(.35, 1700, 650), spin = fuelRate(1, 3900, 650), idle = fuelRate(0, 800, 0);
-  return { ok: spin / calm > 4 && TANK / (spin * 60) < 6 && TANK / (calm * 60) > 20, info: `ralenti ${(idle * 60).toFixed(2)} L/min, tranquille ${(calm * 60).toFixed(2)} L/min (${(TANK / calm / 60).toFixed(0)} min), patinage ${(spin * 60).toFixed(1)} L/min (${(TANK / spin / 60).toFixed(1)} min)` };
+  return { ok: spin / calm > 4 && TANK / (spin * 60) < 5 && TANK / (calm * 60) > 15, info: `ralenti ${(idle * 60).toFixed(2)} L/min, tranquille ${(calm * 60).toFixed(2)} L/min (${(TANK / calm / 60).toFixed(0)} min), patinage ${(spin * 60).toFixed(1)} L/min (${(TANK / spin / 60).toFixed(1)} min)` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

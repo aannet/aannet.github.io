@@ -3,7 +3,7 @@
 import { W, BR, BRIDGE_LIMIT, CARGO_KG } from '../world/terrain.js';
 import { car, setLoad, load, totalMass, engineRpm, ctrl } from '../vehicle/physics.js';
 
-export const TANK = 40;                       // litres
+export const TANK = 28;                       // litres
 export const C = { state: 'load', done: 0, need: 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0 };
 const ZONE_R = 4.5, LOAD_TIME = 2.5;
 
@@ -31,7 +31,7 @@ export function tick(dt, info) {
   if (C.fuel > 0) { const f = fuelRate(ctrl.throttle, engineRpm(), load.kg) * dt; C.fuel = Math.max(0, C.fuel - f); C.used += f; if (C.fuel === 0) ev.push({ t: 'toast', text: 'Réservoir vide', ms: 2500 }); }
   if (C.fuel <= 0) { if (spd < .4) C.dryT += dt; if (C.dryT > 4) return end(ev, false, 'Panne sèche'); }
   // jerricans
-  for (const j of k.jer) if (!j.taken && Math.hypot(car.p.x - j.x, car.p.z - j.z) < 2.6) { j.taken = true; C.jerTaken++; C.fuel = Math.min(TANK, C.fuel + 15); C.dryT = 0; ev.push({ t: 'jerrican', j }); }
+  for (const j of k.jer) if (!j.taken && Math.hypot(car.p.x - j.x, car.p.z - j.z) < 2.6) { j.taken = true; C.jerTaken++; C.fuel = Math.min(TANK, C.fuel + 12); C.dryT = 0; ev.push({ t: 'jerrican', j }); }
   // chargement / déchargement : s'arrêter dans le cercle
   const tg = target(), inZone = tg && Math.hypot(car.p.x - tg.x, car.p.z - tg.z) < ZONE_R;
   if (inZone && spd < 1) { C.loadT += dt; if (C.loadT >= LOAD_TIME) {

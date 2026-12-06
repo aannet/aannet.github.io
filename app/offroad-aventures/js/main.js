@@ -50,7 +50,7 @@ function onContract(ev) {
     if (e.t === 'toast') toast(e.text, e.ms || 1800);
     else if (e.t === 'loaded') { cargoG.visible = true; burst(500, .25, .4, 'thud'); toast(`Chargé : ${W.contract.kg} kg sur la galerie. Pont limité à 2,6 t`, 3200); }
     else if (e.t === 'unloaded') { cargoG.visible = false; burst(500, .25, .4, 'thud'); if (C.state !== 'end') toast(`Livraison ${C.done}/${C.need} — retour au dépôt`, 2600); }
-    else if (e.t === 'jerrican') { burst(1400, .2, .3); toast('+15 L de carburant', 1600); }
+    else if (e.t === 'jerrican') { burst(1400, .2, .3); toast('+12 L de carburant', 1600); }
     else if (e.t === 'creak') { impact(2); burst(220, .6, .5); toast('Le pont craque : trop lourd !', 2000); }
     else if (e.t === 'break') { impact(6); burst(160, 1.2, .7, 'thud'); toast('Le pont cède !', 2200); }
     else if (e.t === 'end') { cargoG.visible = false; setTimeout(() => showEnd(e.ok, e.reason), e.ok ? 600 : 1500); }
@@ -325,6 +325,6 @@ go.onclick = () => { initAudio(); $('intro').remove(); G.running = true; $('hint
 document.addEventListener('visibilitychange', () => { suspend(document.hidden); last = performance.now(); });
 window.__ready = true;
 // Accès de débogage (console / tests navigateur).
-window.__dbg = { G, C, W, MUD, drive, winch, WU, openMap, newContract, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
+window.__dbg = { G, C, W, MUD, drive, winch, WU, openMap, newContract, newIsle, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
   setZoom: z => { view.zoom = z; frustum(); }, setRun: v => { G.running = v; }, togglePerf,
   get bridge() { return W.bridge; }, get ford() { return W.ford; }, get river() { return W.river; }, get spawn() { return W.spawn; } };

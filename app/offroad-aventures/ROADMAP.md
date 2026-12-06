@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.9.0 (M3, en test) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.9.1 (M3, en test) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -63,7 +63,8 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.9.0 (M3, en test) 
 - Carte plein écran (bouton carte, touche M, jeu en pause) : relief et zones de boue, brouillard levé à 36 m autour du 4x4, points de vue (cairns sur les sommets) qui dévoilent 150 m, repères dépôt, camp, jerricans vus, pont avec sa limite, gué, planches.
 - HUD : objectif en haut (nom, distance, flèche relative à la caméra, étape), jauge de carburant, masse quand on est chargé.
 - Boue : 3 zones (abords du gué + 2 fonds de vallée placés par règles) sur 14 îles sur 15, ancrages à moins de 24 m partout.
-- Tests : 23 scénarios, 15 îles vertes. Nouveaux : placement du contrat (camp sur l'autre rive), boucle charger/livrer ×2, pont chargé qui cède / à vide qui tient, rapports de consommation.
+- Tests : 24 scénarios, 15 îles vertes. Nouveaux : pas de raccourci vers le camp, placement du contrat (camp sur l'autre rive), boucle charger/livrer ×2, pont chargé qui cède / à vide qui tient, rapports de consommation.
+- v0.9.1, retour de test (« par la plage ça reste simple », 75 % de carburant restant) : une arête rocheuse prolonge le massif de la source jusqu'à la côte opposée ; la rivière est profonde dès sa source (1,2 m) et son chenal se creuse jusque dans les lagunes et l'estuaire. Le camp est choisi par un calcul d'accessibilité (cases de 1,6 m, pente < 0,5, eau < 0,95 m) : sans gué, pont ni planches, il est inaccessible sur les 15 îles testées (route praticable 150-410 m). Réservoir 28 L, jerricans de 12 L. Tentes et caisses posées sur le sol.
 - Reste pour la session 2 : mesurer la durée réelle d'une partie (cible 8-12 min) et régler réservoir, cargaison et distances d'après ton test.
 
 ## Vitesse de développement recalée

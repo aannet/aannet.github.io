@@ -25,15 +25,22 @@ export function buildContractView() {
   const k = W.contract; if (!k) return;
   const { dock, camp } = k;
   // dépôt : palettes de caisses et un mât
-  { const h = sample(dock.x, dock.z), p = [];
-    for (const [x, z, s] of [[5.6, 1, 1], [5.6, -.2, 1], [6.8, .4, 1], [6.2, .4, 2]]) p.push([new T.BoxGeometry(1.05, .8, 1.05), s === 2 ? 0x8a6c42 : 0x9a7a4c, mt(x, (s === 2 ? .8 : 0) + .45, z, 0, .2 * x)]);
-    p.push([new T.BoxGeometry(2.4, .14, 2.2), 0x5f4630, mt(6.1, .05, .4)], [new T.CylinderGeometry(.06, .06, 4.2, 6), 0x3a3a36, mt(-5.3, 2.1, 0)], [new T.BoxGeometry(.9, .55, .03), 0xf2a33a, mt(-4.8, 3.8, 0)]);
+  // chaque pièce est posée sur le sol sous elle (gy : hauteur du terrain relative au centre)
+  { const h = sample(dock.x, dock.z), p = [], gy = (x, z) => sample(dock.x + x, dock.z + z) - h, pal = gy(6.1, .4);
+    for (const [x, z, s] of [[5.6, 1, 1], [5.6, -.2, 1], [6.8, .4, 1], [6.2, .4, 2]]) p.push([new T.BoxGeometry(1.05, .8, 1.05), s === 2 ? 0x8a6c42 : 0x9a7a4c, mt(x, pal + .12 + (s === 2 ? .8 : 0) + .4, z, 0, .2 * x)]);
+    p.push([new T.BoxGeometry(2.4, .14, 2.2), 0x5f4630, mt(6.1, pal + .05, .4)], [new T.CylinderGeometry(.06, .06, 4.6, 6), 0x3a3a36, mt(-5.3, gy(-5.3, 0) + 2.1, 0)], [new T.BoxGeometry(.9, .55, .03), 0xf2a33a, mt(-4.8, gy(-5.3, 0) + 4, 0)]);
     const m = add(new T.Mesh(mergeParts(p), vc())); m.position.set(dock.x, h, dock.z); m.castShadow = true; }
   // camp : deux tentes, feu, mât
-  { const h = sample(camp.x, camp.z), p = [];
-    for (const [x, z, c] of [[6.5, 3, 0xd9b26b], [-6, 4.5, 0x7d935f]]) { p.push([new T.ConeGeometry(2.1, 2.2, 4), c, mt(x, 1.1, z, 0, .785)]); p.push([new T.BoxGeometry(.5, .9, .05), 0x2a2722, mt(x, .45, z + 1.45)]); }
-    p.push([new T.CylinderGeometry(.06, .06, 4.6, 6), 0x3a3a36, mt(-1, 2.3, -5.5)], [new T.BoxGeometry(1, .6, .03), 0x2c9fc6, mt(-.45, 4.2, -5.5)]);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; p.push([new T.DodecahedronGeometry(.22, 0), 0x77736c, mt(Math.cos(a) * .6 + 1, .1, Math.sin(a) * .6 - 6)]); }
+  { const h = sample(camp.x, camp.z), p = [], gy = (x, z) => sample(camp.x + x, camp.z + z) - h;
+    for (const [x, z, c] of [[6.5, 3, 0xd9b26b], [-6, 4.5, 0x7d935f]]) {
+      // tente : on prend le point le plus bas sous son emprise, et une jupe descend jusqu'au sol
+      let lo = 1e9; for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, 0]]) lo = Math.min(lo, gy(x + a, z + b));
+      const y0 = lo - .05, y1 = gy(x, z);
+      p.push([new T.ConeGeometry(2.1, 2.2, 4), c, mt(x, y1 + 1.0, z, 0, .785)], [new T.CylinderGeometry(1.49, 1.49, Math.max(.1, y1 - y0 + .1), 4, 1, true), c, mt(x, (y0 + y1) / 2 - .05, z, 0, .785)]);
+      p.push([new T.BoxGeometry(.5, .9, .05), 0x2a2722, mt(x, y1 + .4, z + 1.45)]);
+    }
+    const fy = gy(-1, -5.5); p.push([new T.CylinderGeometry(.06, .06, 4.6, 6), 0x3a3a36, mt(-1, fy + 2.3, -5.5)], [new T.BoxGeometry(1, .6, .03), 0x2c9fc6, mt(-.45, fy + 4.2, -5.5)]);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28, x = Math.cos(a) * .6 + 1, z = Math.sin(a) * .6 - 6; p.push([new T.DodecahedronGeometry(.22, 0), 0x77736c, mt(x, gy(x, z) + .1, z)]); }
     const m = add(new T.Mesh(mergeParts(p), vc())); m.position.set(camp.x, h, camp.z); m.castShadow = true; }
   rings.dock = { ring: ringMesh(0xf2a33a), fill: fillMesh(0xf2a33a), at: dock };
   rings.camp = { ring: ringMesh(0x8fd16a), fill: fillMesh(0x8fd16a), at: camp };

@@ -32,7 +32,7 @@ export const MUD = { on: false, x0: 0, z0: 0, n: 0, cs: .25, cx: 0, cz: 0, R: 0,
 
 // État du monde courant, partagé par la physique, le rendu et le jeu.
 export const W = {
-  seed: 0, contract: null, river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
+  seed: 0, contract: null, ridge: [], river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
   spawn: { x: 0, z: 0, yaw: 0 }, obstacles: [], fordMarks: [],
   decor: { pine: [], oak: [], palm: [], rock: [], stump: [] }, geo: null, anchors: [],
 };
@@ -259,6 +259,21 @@ export function generate(sd) {
       H[j * NP + i] = hFn(x, z, val, mb);
     }
   }
+  // --- arête rocheuse : prolonge le massif de la source jusqu'à la côte opposée. Avec la rivière, elle coupe l'île en deux :
+  //     on ne change de moitié que par le gué, le pont (ou les planches s'ils sont du bon côté).
+  {
+    const rr = mulberry(sd * 31 + 51), ux = -dxm / dl, uz = -dzm / dl, RG = [];
+    let x = sx, z = sz, a = Math.atan2(ux, uz), len = 0;
+    while (len < 420) { RG.push([x, z]); a += (rr() - .5) * .35; a = Math.atan2(ux, uz) + clamp(a - Math.atan2(ux, uz), -.5, .5); x += Math.sin(a) * 4; z += Math.cos(a) * 4; len += 4; if (hFn(x, z) < -3 && len > 40) { for (let e = 0; e < 6; e++) { x += Math.sin(a) * 4; z += Math.cos(a) * 4; RG.push([x, z]); } break; } }
+    W.ridge = RG;
+    for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+      const px = -HALF + i * CS, pz = -HALF + j * CS; let bd = 1e9, bt = 0;
+      for (let k = 0; k < RG.length - 1; k++) { const A = RG[k], B = RG[k + 1], ex = B[0] - A[0], ez = B[1] - A[1]; let t = ((px - A[0]) * ex + (pz - A[1]) * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t; const ddx = px - A[0] - ex * t, ddz = pz - A[1] - ez * t, d = ddx * ddx + ddz * ddz; if (d < bd) { bd = d; bt = k + t; } }
+      const d = Math.sqrt(bd); if (d > 11) continue;
+      const k = j * NP + i, top = 11 + 4 * Math.sin(bt * .7) + 2 * Math.sin(bt * 2.3);
+      H[k] = Math.max(H[k], H[k] * .3 + top * (1 - smooth(1.5, 10, d)) + Math.max(0, H[k]) * .7 * (1 - smooth(1.5, 10, d)));
+    }
+  }
   // --- profil de la rivière : surface toujours descendante
   let sfv = 0;
   RP.forEach((p, i) => { const ht = sample(p.x, p.z); sfv = Math.max(0, Math.min(i ? sfv - .015 : ht - .4, ht - .45)); p.sf = sfv; });
@@ -268,8 +283,8 @@ export function generate(sd) {
     const a = RP[Math.max(0, i - 1)], b = RP[Math.min(RP.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l;
     const fb = Math.exp(-(((p.s - sF) / 7) ** 2)); p.fb = fb;
-    p.w = (1.3 + 3.3 * smooth(0, RL * .55, p.s)) * (1 + .8 * fb);
-    p.dep = lerp(lerp(.3, 1.45, smooth(RL * .04, RL * .3, p.s)), .4, fb);
+    p.w = (2.2 + 2.4 * smooth(0, RL * .55, p.s)) * (1 + .8 * fb);
+    p.dep = lerp(lerp(1.2, 1.5, smooth(RL * .02, RL * .12, p.s)), .4, fb);   // profonde presque partout : on ne la franchit qu'au gué ou au pont
     p.bed = p.sf - p.dep; p.bs = lerp(.5, .2, fb);
     p.fl = .9 + clamp((a.sf - b.sf) / l * 25, 0, 2.5);
   });
@@ -283,11 +298,22 @@ export function generate(sd) {
       for (let k = 0; k < RP.length - 1; k++) { const a = RP[k], b = RP[k + 1], ex = b.x - a.x, ez = b.z - a.z; let t = ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const dx = x - a.x - ex * t, dz = z - a.z - ez * t, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = k; bt = t; } }
       const a = RP[bi], b = RP[bi + 1] || a, d = Math.sqrt(bd), I = f => a[f] + (b[f] - a[f]) * bt;
       const w = I('w'), sf = I('sf'), bed = I('bed'), bs = I('bs'), k = j * NP + i, h0 = H[k];
-      if ((sf < .02 && h0 < -.2) || d > w + 50) continue;
+      if ((sf < .02 && h0 < bed) || d > w + 50) continue;   // le chenal se creuse aussi dans les lagunes au niveau de la mer
       let h; if (d < w) h = Math.min(h0, bed + (sf + .12 - bed) * (d / w) ** 2); else { h = Math.min(h0, sf + .12 + (d - w) * bs); if (d < w + 2.5) h = Math.max(h, sf + .12); }
       H[k] = h;
       if (d < w + .6 && sf > .02) WL[k] = sf;
       if (d < w + 3) { const f = I('fl'); FX[k] = I('tx') * f; FZ[k] = I('tz') * f; }
+    }
+  }
+  // --- estuaire : chenal profond à l'embouchure, on ne contourne plus la rivière par la plage
+  if (RP.length > 2) {
+    const m = RP[RP.length - 1], pm = RP[RP.length - 3], ex = m.x - pm.x, ez = m.z - pm.z, el = Math.hypot(ex, ez) || 1, ux = ex / el, uz = ez / el;
+    for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+      const x = -HALF + i * CS, z = -HALF + j * CS, dx = x - m.x, dz = z - m.z, s2 = dx * ux + dz * uz, a = Math.abs(dx * -uz + dz * ux);
+      if (s2 < -14 || s2 > 40) continue;
+      const hw = m.w + 2.5 + Math.max(0, s2) * .15; if (a > hw + 3) continue;
+      const k = j * NP + i, lvl = -1.7 - Math.max(0, s2) * .03, f = 1 - smooth(hw, hw + 3, a);
+      if (H[k] > lvl) H[k] = H[k] + (lvl - H[k]) * f * smooth(-14, -6, s2);
     }
   }
   // --- gué et pont
@@ -461,6 +487,28 @@ function placeGully(sd) {
   W.planks = { cx: x, cz: z, ax: nx, az: nz, tx: gx, tz: gz, L: PL, off: .78, hw: .28, y0: (hA + hB) / 2 + .16, sl: (hB - hA) / (2 * PL) };
 }
 
+// Praticabilité grossière (cases de 1,6 m) : pente < 0,6, eau < 0,95 m. Avec block, le gué, le pont et les planches sont fermés.
+// Renvoie la distance (m) depuis (x, z) pour chaque case, Infinity si inaccessible.
+export function reachFrom(x, z, block) {
+  const pass = new Uint8Array(N * N), D = new Float32Array(N * N).fill(Infinity), b = W.bridge, f = W.ford, pk = W.planks;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const cx = -HALF + (i + .5) * CS, cz = -HALF + (j + .5) * CS, h = sample(cx, cz), sl = Math.hypot(S.dx, S.dz);
+    let ok = wl(cx, cz) - h < .95 && sl < .5;
+    if (block) {
+      if (f && Math.hypot(cx - f.x, cz - f.z) < f.w + 9) ok = false;
+      if (pk && Math.hypot(cx - pk.cx, cz - pk.cz) < pk.L + 3) ok = false;
+      if (b) { const dx = cx - b.cx, dz = cz - b.cz, u = dx * b.ax + dz * b.az, v = dx * b.tx + dz * b.tz; if (Math.abs(v) < b.hw + 3 && u > -b.LA - 3 && u < b.LB + 3) ok = false; }
+    }
+    pass[j * N + i] = ok ? 1 : 0;
+  }
+  const si = Math.floor((x + HALF) / CS), sj = Math.floor((z + HALF) / CS); if (si < 0 || sj < 0 || si >= N || sj >= N) return D;
+  const q = new Int32Array(N * N); let qh = 0, qt = 0; q[qt++] = sj * N + si; D[sj * N + si] = 0;
+  while (qh < qt) { const c = q[qh++], ci = c % N, cj = (c / N) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue; const n = nj * N + ni; if (!pass[n]) continue; const nd = D[c] + (di && dj ? 1.414 : 1) * CS; if (nd < D[n] - .01) { if (D[n] === Infinity) q[qt++] = n; D[n] = nd; } } }
+  return D;
+}
+export const cellOf = (x, z) => Math.max(0, Math.min(N - 1, Math.floor((z + HALF) / CS))) * N + Math.max(0, Math.min(N - 1, Math.floor((x + HALF) / CS)));
+
 // Contrat : dépôt sur la plage près du départ, camp sur l'autre rive, jerricans, points de vue (aléatoire séparé).
 export const riverSide = (x, z) => { let b = null, bd = 1e18; for (const p of W.river) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } return b ? Math.sign((x - b.x) * -b.tz + (z - b.z) * b.tx) || 1 : 1; };
 export const BRIDGE_LIMIT = 2600, CARGO_KG = 650;
@@ -473,20 +521,21 @@ function placeContract(sd) {
   let dock = { x: sp.x + fx * 10, z: sp.z + fz * 10 };
   for (let t = 0; t < 400; t++) { const d = 7 + t * .06, a = (rc() - .5) * (t < 60 ? 1.4 : 6.28), x = sp.x + Math.sin(sp.yaw + a) * d, z = sp.z + Math.cos(sp.yaw + a) * d, h = sample(x, z); if (h - wl(x, z) > .4 && flat(x, z, 3, t < 200 ? .14 : .2) && !inGully(x, z, 4)) { dock = { x, z }; break; } }
   clearAround(dock.x, dock.z, 8);
-  // camp : sur l'autre rive, loin de l'eau, plat, à 140-260 m du dépôt
-  const side0 = riverSide(dock.x, dock.z); let camp = null;
-  for (const [dmin, dmax, fl, nr] of [[140, 260, .14, 20], [100, 300, .18, 14], [60, 400, .24, 10], [40, 420, .3, 7]]) {
-    let best = null;
-    for (let t = 0; t < (fl > .2 ? 8000 : 2000); t++) {
-      const x = (rc() - .5) * 290, z = (rc() - .5) * 290, h = sample(x, z), d = Math.hypot(x - dock.x, z - dock.z);
-      if (d < dmin || d > dmax || h < 1.2 || h > 30 || h - wl(x, z) < 1 || !flat(x, z, fl > .25 ? 4 : 6, fl) || nearRiver(x, z, nr) || inGully(x, z, 10) || zoneAt(x, z, -60)) continue;
-      if (W.river.length && riverSide(x, z) === side0) continue;
+  // camp : il faut passer par le gué, le pont ou les planches pour l'atteindre (contournement fermé, ou au moins deux fois plus long)
+  const Dopen = reachFrom(dock.x, dock.z, false), Dblk = reachFrom(dock.x, dock.z, true); let camp = null, best = null;
+  for (const [fl, nr, tries] of [[.14, 20, 2500], [.2, 12, 4000], [.28, 7, 6000]]) {
+    for (let t = 0; t < tries; t++) {
+      const x = (rc() - .5) * 290, z = (rc() - .5) * 290, h = sample(x, z);
+      if (h < 1.2 || h > 30 || h - wl(x, z) < 1 || !flat(x, z, fl > .25 ? 4 : 6, fl) || nearRiver(x, z, nr) || inGully(x, z, 10) || zoneAt(x, z, -60)) continue;
       if (W.bridge && Math.hypot(x - W.bridge.cx, z - W.bridge.cz) < 35) continue;
-      const cost = Math.abs(d - 190) * .02 + Math.hypot(S.dx, S.dz) * 10;
-      if (!best || cost < best.cost) best = { x, z, cost };
+      const c = cellOf(x, z), dO = Dopen[c], dB = Dblk[c]; if (!(dO < 600) || dO < 120) continue;
+      const ratio = dB === Infinity ? 99 : dB / dO; if (ratio < 1.25) continue;
+      const cost = -Math.min(ratio, 4) * 2 + Math.abs(dO - 260) * .01 + Math.hypot(S.dx, S.dz) * 5;
+      if (!best || cost < best.cost) best = { x, z, cost, ratio, dO };
     }
-    if (best) { camp = best; break; }
+    if (best && best.ratio > 3) break;
   }
+  camp = best;
   if (!camp) camp = { x: -dock.x * .6, z: -dock.z * .6 };
   clearAround(camp.x, camp.z, 10);
   W.obstacles.push({ x: camp.x + 6.5, z: camp.z + 3, r: 1.6, top: sample(camp.x + 6.5, camp.z + 3) + 2.2, d: 2 }, { x: camp.x - 6, z: camp.z + 4.5, r: 1.6, top: sample(camp.x - 6, camp.z + 4.5) + 2.2, d: 2 });   // tentes
@@ -507,7 +556,7 @@ function placeContract(sd) {
     if (!top) continue;
     views.push({ x, z, h, seen: false }); clearAround(x, z, 3); W.obstacles.push({ x, z, r: .6, top: h + 1.8, d: 2 });
   }
-  W.contract = { dock, camp, jer, views, need: 2, kg: CARGO_KG };
+  W.contract = { dock, camp, jer, views, need: 2, kg: CARGO_KG, route: best ? { ratio: best.ratio, len: best.dO } : null };
 }
 
 // Points d'ancrage du treuil : arbres, rochers, et des souches posées autour de la boue
