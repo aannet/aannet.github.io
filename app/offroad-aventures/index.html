@@ -236,19 +236,14 @@ body.wopen #toast{top:44%}
 #go:disabled{opacity:.55}
 #status{margin-top:10px;font-size:13px;color:var(--dim);text-align:center}
 #vline{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-/* écran d'accueil : image de départ, JOUER mène aux consignes, OPTIONS règle avant de partir */
+/* écran d'accueil : image de départ, JOUER mène aux consignes */
 #splash{position:fixed;inset:0;z-index:12;background:#1b2a1a url(img/splash.jpg) center top/cover no-repeat;transition:opacity .35s ease}
 #splash.off{opacity:0;pointer-events:none}
-#splash .acts{position:absolute;left:0;right:0;top:34%;display:flex;flex-direction:column;align-items:center;gap:14px}
+#splash .acts{position:absolute;left:0;right:0;top:37.5%;transform:translateY(-50%);display:flex;justify-content:center}   /* centré entre le titre et le 4x4 */
 #bPlay{min-width:200px;min-height:64px;padding:0 34px;border:1px solid #f6d79a;border-radius:16px;background:linear-gradient(#f3c879,#d9953f);color:#2c2416;font:700 36px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;box-shadow:0 6px 18px rgba(30,20,5,.45),inset 0 1px 0 rgba(255,255,255,.55)}
 #bPlay:active{transform:translateY(1px);filter:brightness(.95)}
-#bOpt{min-height:42px;padding:0 22px;border:1px solid rgba(233,214,160,.25);border-radius:999px;background:rgba(30,34,28,.72);color:#f1e2b8;font:700 19px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;backdrop-filter:blur(4px)}
 #splash .welcome{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:6px;color:#f5e6bd;font:700 16px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 #splash .welcome svg{width:34px;height:34px;fill:none;stroke:#f2c27a;stroke-width:2;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
-#optSheet{position:absolute;left:50%;top:calc(34% + 130px);transform:translateX(-50%);width:min(300px,86vw);padding:6px;display:none}
-#optSheet.on{display:grid}
-#optSheet button{display:flex;align-items:center;justify-content:space-between;min-height:46px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--ink);font:600 16px/1.2 Barlow,sans-serif;text-align:left}
-#optSheet button em{font-style:normal;color:var(--sand);font-size:14px}
 
 #ver{padding:2px 8px;border-radius:6px;background:var(--accent);color:#1d1a12;font:700 14px/1.3 'Barlow Condensed',sans-serif;letter-spacing:.02em}
 #verMs{font-size:13px;color:var(--dim)}
@@ -256,32 +251,21 @@ body.wopen #toast{top:44%}
 <div id="splash" role="dialog" aria-label="Accueil">
   <div class="acts">
     <button id="bPlay">JOUER</button>
-    <button id="bOpt" aria-expanded="false" aria-controls="optSheet">OPTIONS</button>
-  </div>
-  <div id="optSheet" class="pn" role="menu" aria-label="Options">
-    <button data-k="bCtl" role="menuitem"><span>Commandes</span><em data-s="ctlState"></em></button>
-    <button data-k="bSnd" role="menuitem"><span>Son</span><em data-s="sndState"></em></button>
-    <button data-k="bGrass" role="menuitem"><span>Herbe</span><em data-s="grassState"></em></button>
-    <button data-k="bPerf" role="menuitem"><span>Performances</span><em data-s="perfState"></em></button>
   </div>
   <div class="welcome"><span>BIENVENUE, PILOTE !</span><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5"/><circle cx="16" cy="16" r="3"/><path d="M4 14.5h9M19 14.5h9M16 19v10"/></svg></div>
 </div>
 <script>
 // accueil : script classique, actif même si le moteur 3D n'est pas encore chargé
 (function () {
-  var sp = document.getElementById('splash'), sh = document.getElementById('optSheet'), bo = document.getElementById('bOpt');
-  function sync() { sh.querySelectorAll('em').forEach(function (e) { var src = document.getElementById(e.dataset.s); e.textContent = src ? src.textContent : ''; }); }
+  var sp = document.getElementById('splash');
   function play() { sp.classList.add('off'); setTimeout(function () { sp.remove(); var g = document.getElementById('go'); if (g && !g.disabled) g.focus({ preventScroll: true }); }, 380); }
   document.getElementById('bPlay').onclick = play;
-  bo.onclick = function () { var on = !sh.classList.contains('on'); sh.classList.toggle('on', on); bo.setAttribute('aria-expanded', on); sync(); };
-  sh.querySelectorAll('button').forEach(function (b) { b.onclick = function () { var t = document.getElementById(b.dataset.k); if (t) t.click(); sync(); }; });
   addEventListener('keydown', function k(e) { if (!document.body.contains(sp)) return removeEventListener('keydown', k); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(); } });
-  document.getElementById('bPlay').focus({ preventScroll: true });
 })();
 </script>
 <div id="intro">
   <div class="card pn">
-    <div id="vline"><span id="ver">v0.10.5</span><span id="verMs">M3b · prairies hautes</span></div>
+    <div id="vline"><span id="ver">v0.10.6</span><span id="verMs">M3b · prairies hautes</span></div>
     <h1>Offroad <span>Adventures</span></h1>
     <p>Contrat : charge le matériel au dépôt, livre-le au camp sur l'autre rive, deux fois. Choisis ta route : le pont ne porte pas tout, le gué a sa boue, le carburant est compté.</p>
     <ul>
