@@ -1,7 +1,7 @@
 # Offroad Adventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.11.0 (M4, garage et progression) · prochaine : v1.0 après les tests de M4 · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.11.0 (M4, garage et progression) · prochaine : 0.12 (M5, ambiances) · v1.0 après les tests de M4 · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -177,11 +177,26 @@ Reporté (mesure A/B sur le S23 d'abord) : flou derrière les panneaux, ombres d
 - Écarts au plan : le snorkel est remplacé par le moteur préparé (rivière à 1,45 m presque partout, gué emporté par le courant : un snorkel n'y changeait rien ; il faudrait un passage profond, essai non concluant). « Blocages » existait déjà au volant. Le découpage de `main.js` et `terrain.js` est reporté.
 - [ ] Fini quand : l'envie de relancer une session existe chez au moins 3 testeurs sur 5.
 
-**v1.0** = M4 validé.
+### M5 · ambiances — v0.12 (prévu)
+Objectif : chaque contrat se joue à un moment de la journée reconnaissable au premier coup d'œil ; la pluie change la conduite et paie mieux ; 60 images/s sur le S23 ; îles inchangées (liens `#ile-N`).
+- Moments fixes par contrat (pas de cycle continu) : aube, midi (actuel), golden hour, pluie.
+- Choix : « Hasard » par défaut (tiré de la graine de l'île et du numéro de contrat, même météo pour tous sur l'île du jour), ou moment choisi par le joueur. Prime : pluie ×1,3 ; hasard +10 %.
+- Aube : soleil bas à l'est, ciel rose-orangé, brume sur l'eau. Rosée : herbe −10 % d'adhérence en début de contrat, qui sèche en ~5 min.
+- Golden hour : soleil rasant à l'ouest, lumière orange, ombres longues, grillons. Pas d'effet de conduite.
+- Pluie : ciel gris, ombres douces, brouillard proche, gouttes, sol assombri, flaques, ronds sur l'eau, son. Adhérence −20 % herbe, −25 % roche et corniche, −10 % sable ; boue 30 % plus molle. Niveau de la rivière inchangé (contrats toujours faisables).
+- Architecture : fiche `MOOD` (comme `VEH`) lue par le rendu et la physique ; `world/weather.js` (préréglages, testables sous Node), `render/sky.js` (ciel, pluie, sol mouillé). Pluie en un appel de rendu, pas d'ombre en plus, densité réduite automatiquement comme l'herbe.
+
+Étapes
+- [ ] v0.12.0 · lumières : aube, midi, golden hour (soleil, ciel, brouillard, eau, sons) ; choix du moment (hasard ou choisi) ; moment affiché à l'objectif et en fin de contrat.
+- [ ] v0.12.1 · pluie visible : gouttes, sol mouillé, flaques, éclaboussures, son.
+- [ ] v0.12.2 · pluie et rosée jouables : adhérence, boue, primes ; tests mesurés (freinage, pente d'herbe qui passe au sec mais pas sous la pluie, boue, rosée qui sèche) ; empreinte des îles identique.
+- [ ] Réglage sur le S23 : fps, lisibilité, dosage.
+
+**v1.0** = M4 validé (M5 peut arriver avant ou après, selon les retours des testeurs).
 
 ## À ne pas faire
 
-Multijoueur, flotte de véhicules avant M4, embrayage manuel, modèle de pneu complet, dégâts par pièce, simulation GPU de la boue, mottes de boue physiques, météo, cycle jour/nuit, île plus grande, classement en ligne, retouches de l'eau et des goélands (déjà au niveau), déformation du maillage global du terrain.
+Multijoueur, flotte de véhicules avant M4, embrayage manuel, modèle de pneu complet, dégâts par pièce, simulation GPU de la boue, mottes de boue physiques, cycle jour/nuit continu, nuit, neige ou orage, île plus grande, classement en ligne, retouches de l'eau et des goélands (déjà au niveau), déformation du maillage global du terrain.
 
 ## Risques
 
