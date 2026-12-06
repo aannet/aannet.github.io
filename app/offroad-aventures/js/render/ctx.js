@@ -4,6 +4,8 @@ import { PI } from '../util.js';
 export { T };
 
 export const uTime = { value: 0 };
+// météo partagée par les shaders : sol mouillé (0..1), pluie (0..1), couleur des flaques (reflet du ciel)
+export const moodU = { uWet: { value: 0 }, uRain: { value: 0 }, uPud: { value: new T.Color(0x5a6670) } };
 export const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 export const maxDpr = Math.min(devicePixelRatio || 1, 2);
 let dpr = maxDpr;

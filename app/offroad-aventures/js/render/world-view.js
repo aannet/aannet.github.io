@@ -1,5 +1,5 @@
 // Rendu du monde : terrain à facettes, mer, rivière, écume du rivage, pont, balises, décor instancié.
-import { T, scene, uTime, cutaway } from './ctx.js';
+import { T, scene, uTime, cutaway, moodU } from './ctx.js';
 import { mergeParts, mt, NOISE } from './geom.js';
 import { W, H, WL, N, NP, CS, HALF, MUD, MUDS, ROCK, CORN, BR, brAt, sample } from '../world/terrain.js';
 import { activeCam } from './ctx.js';
@@ -8,25 +8,40 @@ import { PI, lerp } from '../util.js';
 
 // Mer : grille qui suit la caméra, vagues dans le shader.
 const wGeo = new T.PlaneGeometry(320, 320, 160, 160); wGeo.rotateX(-PI / 2);
+// pluie : ronds qui s'élargissent sur l'eau (une goutte par case de 1,4 m, phase aléatoire) → rg
+const RINGS = '{vec2 q=P*.7,c=floor(q),f=fract(q)-.5;float h=hs(c),ph=fract(uTime*1.25+h),r=length(f-(vec2(h,hs(c+7.))-.5)*.5);rg=smoothstep(.06,0.,abs(r-ph*.42))*(1.-ph)*uRain;}';
 // teinte des eaux dessinées sans éclairage (rivière, écume), selon le moment de la journée
 export const moodTint = { value: new T.Vector3(1, 1, 1) };
 export const wMat = new T.MeshPhongMaterial({ color: 0x2c9fc6, transparent: true, opacity: 0.72, shininess: 80, specular: 0xa8e4ff, flatShading: true, depthWrite: false });
 wMat.onBeforeCompile = s => {
-  s.uniforms.uTime = uTime;
-  s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>',
-    'vec3 transformed=vec3(position);vec4 wq=modelMatrix*vec4(position,1.);transformed.y+=0.085*sin(wq.x*0.31+uTime*1.2)+0.07*sin(wq.z*0.37-uTime*0.9)+0.045*sin((wq.x+wq.z)*0.62+uTime*1.8);');
+  s.uniforms.uTime = uTime; s.uniforms.uRain = moodU.uRain;
+  s.fragmentShader = 'uniform float uTime,uRain;varying vec2 vWq;\n' + NOISE + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nfloat rg=0.;vec2 P=vWq;' + RINGS + 'gl_FragColor.rgb+=rg*.28;');
+  s.vertexShader = 'uniform float uTime;varying vec2 vWq;\n' + s.vertexShader.replace('#include <begin_vertex>',
+    'vec3 transformed=vec3(position);vec4 wq=modelMatrix*vec4(position,1.);vWq=wq.xz;transformed.y+=0.085*sin(wq.x*0.31+uTime*1.2)+0.07*sin(wq.z*0.37-uTime*0.9)+0.045*sin((wq.x+wq.z)*0.62+uTime*1.8);');
 };
 export const water = new T.Mesh(wGeo, wMat); water.renderOrder = 2; scene.add(water);
 
 // Rivière : traînées calées sur l'axe (coordonnée latérale en mètres), vitesse = débit.
-const rivMat = new T.ShaderMaterial({ uniforms: { uTime, uTint: moodTint }, transparent: true, depthWrite: false, side: T.DoubleSide,
+const rivMat = new T.ShaderMaterial({ uniforms: { uTime, uTint: moodTint, uRain: moodU.uRain }, transparent: true, depthWrite: false, side: T.DoubleSide,
   vertexShader: 'attribute float aSl;attribute float aFd;attribute float aFb;attribute float aAc;attribute float aHw;varying vec2 vUv;varying float vSl;varying float vFd;varying float vFb;varying float vAc;varying float vHw;void main(){vUv=uv;vSl=aSl;vFd=aFd;vFb=aFb;vAc=aAc;vHw=aHw;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: NOISE + 'uniform float uTime;uniform vec3 uTint;varying vec2 vUv;varying float vSl;varying float vFd;varying float vFb;varying float vAc;varying float vHw;void main(){float ac=vAc,s=vUv.y*5.,T=uTime*vSl*1.5,eW=vHw-abs(ac);float n1=vn(vec2(ac*.8,(s-T)*.22)),n2=vn(vec2(ac*1.6+4.,(s-T*1.2)*.45)),n3=vn(vec2(ac*.45+9.,(s-T*.8)*.11));float lines=smoothstep(.64,.93,n1*.55+n2*.45);float fleck=smoothstep(.83,.97,vn(vec2(ac*2.4,(s-T*1.1))));float rap=clamp((vSl-.9)*.45,0.,1.);float foam=lines*(.3+rap*.5+vFb*.12)+fleck*.4+smoothstep(.55-rap*.25,.9,n3)*rap*.8;float bank=smoothstep(1.1,0.,eW)*(.45+.55*vn(vec2(ac*1.3,(s-T)*.5)));vec3 c=mix(vec3(.38,.73,.8),vec3(.12,.44,.58),smoothstep(0.,2.6,eW)*(1.-vFb*.6))+(n3-.5)*.07;c=mix(c,vec3(.95,.98,1.),clamp(foam+bank*.85,0.,1.));gl_FragColor=vec4(c*uTint,(.8+foam*.15)*vFd);}' });
+  fragmentShader: NOISE + 'uniform float uTime;uniform vec3 uTint;uniform float uRain;varying vec2 vUv;varying float vSl;varying float vFd;varying float vFb;varying float vAc;varying float vHw;void main(){float ac=vAc,s=vUv.y*5.,T=uTime*vSl*1.5,eW=vHw-abs(ac);float n1=vn(vec2(ac*.8,(s-T)*.22)),n2=vn(vec2(ac*1.6+4.,(s-T*1.2)*.45)),n3=vn(vec2(ac*.45+9.,(s-T*.8)*.11));float lines=smoothstep(.64,.93,n1*.55+n2*.45);float fleck=smoothstep(.83,.97,vn(vec2(ac*2.4,(s-T*1.1))));float rap=clamp((vSl-.9)*.45,0.,1.);float foam=lines*(.3+rap*.5+vFb*.12)+fleck*.4+smoothstep(.55-rap*.25,.9,n3)*rap*.8;float bank=smoothstep(1.1,0.,eW)*(.45+.55*vn(vec2(ac*1.3,(s-T)*.5)));vec3 c=mix(vec3(.38,.73,.8),vec3(.12,.44,.58),smoothstep(0.,2.6,eW)*(1.-vFb*.6))+(n3-.5)*.07;c=mix(c,vec3(.95,.98,1.),clamp(foam+bank*.85,0.,1.));float rg=0.;vec2 P=vec2(ac,s*2.);' + RINGS + 'gl_FragColor=vec4(c*uTint+rg*.3,(.8+foam*.15)*vFd);}' });
 const shoreMat = new T.ShaderMaterial({ uniforms: { uTime, uTint: moodTint }, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   vertexShader: 'varying vec2 vUv;varying vec2 vW;void main(){vUv=uv;vW=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: NOISE + 'uniform float uTime;uniform vec3 uTint;varying vec2 vUv;varying vec2 vW;void main(){float x=vUv.x;float ph=fract(uTime*.2+vn(vW*.04)*2.);float ln=1.-ph;float wv=smoothstep(.15,0.,abs(x-ln))*(1.-ln*.4)*smoothstep(0.,.12,ph);float sh=smoothstep(.4,.08,x)*.5;float n=vn(vW*1.4+vec2(uTime*.15,0.))*.6+vn(vW*3.1)*.4;float a=(wv+sh)*smoothstep(.3,.62,n)*smoothstep(1.,.75,x);if(a<.01)discard;gl_FragColor=vec4(vec3(.96,.98,1.)*uTint,a*.85);}' });
 
-const terrMat = cutaway(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+const terrMat = wetGround(cutaway(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+// sol mouillé : couleurs plus sombres, flaques sur le plat (reflet gris du ciel)
+function wetGround(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    prev && prev(s, r); Object.assign(s.uniforms, moodU);
+    s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = 'uniform float uWet;uniform vec3 uPud;varying vec3 vWp;\n' + NOISE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      if (uWet > 0.) { vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); float pud = uWet * smoothstep(.66, .73, vn(vWp.xz * .3)) * smoothstep(.975, .99, abs(wn.y));
+        diffuseColor.rgb *= 1. - .3 * uWet; diffuseColor.rgb = mix(diffuseColor.rgb, uPud, pud * .8); }`);
+  };
+  return m;
+}
 const vcMat = () => new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 // Modèles du décor (un seul maillage chacun, instancié).

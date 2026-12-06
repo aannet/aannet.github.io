@@ -25,7 +25,11 @@ export function initAudio() {
   const vf = AC.createBiquadFilter(); vf.type = 'bandpass'; vf.frequency.value = 520; vf.Q.value = .6; const vg = AC.createGain(); vg.gain.value = 0;
   const sfF = AC.createBiquadFilter(); sfF.type = 'lowpass'; sfF.frequency.value = 420; const sg = AC.createGain(); sg.gain.value = 0;
   ns2.connect(vf).connect(vg).connect(master); ns2.connect(sfF).connect(sg).connect(master);
-  o1.start(); o2.start(); ns.start(); wo.start(); ns2.start(); au = { master, o1, o2, lp, eg, rg, wg, buf, rpm: 850, wo, wgn, vf, vg, sg, birdT: 1 };
+  // pluie : bruit clair et continu
+  const ns3 = AC.createBufferSource(); ns3.buffer = buf; ns3.loop = true; ns3.playbackRate.value = 1.13;
+  const rnH = AC.createBiquadFilter(); rnH.type = 'highpass'; rnH.frequency.value = 900; const rnL = AC.createBiquadFilter(); rnL.type = 'lowpass'; rnL.frequency.value = 7000; const rng = AC.createGain(); rng.gain.value = 0;
+  ns3.connect(rnH).connect(rnL).connect(rng).connect(master);
+  o1.start(); o2.start(); ns.start(); wo.start(); ns2.start(); ns3.start(); au = { master, o1, o2, lp, eg, rg, wg, buf, rpm: 850, wo, wgn, vf, vg, sg, rng, birdT: 1 };
 }
 export function toggleSound() {
   on = !on; initAudio();
@@ -77,8 +81,9 @@ export function updWinchAudio(active, load) {
 }
 
 // Ambiance selon le lieu : wind 0..1 (altitude, dégagement), surf 0..1 (proximité de la mer), birds 0..1 (arbres autour).
-export function updAmbience(dt, wind, surf, birds, crickets = 0) {
+export function updAmbience(dt, wind, surf, birds, crickets = 0, rain = 0) {
   if (!au || !on) return; const t = AC.currentTime;
+  au.rng.gain.setTargetAtTime(rain * (.055 + .015 * Math.sin(t * .4)), t, .6);
   const gust = .55 + .45 * Math.sin(t * .23) * Math.sin(t * .071 + 1.3);
   au.vg.gain.setTargetAtTime(.012 + wind * .05 * gust, t, .4); au.vf.frequency.setTargetAtTime(380 + 420 * gust * (.5 + wind * .5), t, .5);
   const wave = Math.pow(.5 + .5 * Math.sin(t * 2 * Math.PI / 6.5), 2.2);

@@ -1,7 +1,7 @@
 # Offroad Adventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.12.0 (M5, lumières) · prochaine : 0.12.1 (pluie visible) · v1.0 après les tests de M4 · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.12.2 (M5, pluie et rosée) · prochaine : réglage M5 sur le S23, puis v1.0 · v1.0 après les tests de M4 · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -188,8 +188,8 @@ Objectif : chaque contrat se joue à un moment de la journée reconnaissable au 
 
 Étapes
 - [x] v0.12.0 · lumières : aube, midi, golden hour (soleil, dôme de ciel avec halo, brouillard, mer, rivière, oiseaux à l'aube, grillons le soir) ; choix « Hasard » ou moment choisi (écran des consignes et menu, mémorisé) ; moment affiché à l'objectif et en fin de contrat.
-- [ ] v0.12.1 · pluie visible : gouttes, sol mouillé, flaques, éclaboussures, son.
-- [ ] v0.12.2 · pluie et rosée jouables : adhérence, boue, primes ; tests mesurés (freinage, pente d'herbe qui passe au sec mais pas sous la pluie, boue, rosée qui sèche) ; empreinte des îles identique.
+- [x] v0.12.1 · pluie visible : gouttes (un appel de rendu, densité réglée avec l'herbe), sol et herbe assombris, flaques sur le plat, ronds sur la mer et la rivière, gerbes d'eau au lieu de poussière, son de pluie, ciel gris et brouillard proche.
+- [x] v0.12.2 · pluie et rosée jouables : adhérence par surface, boue un peu plus molle, rosée qui sèche en 5 min, primes pluie ×1,3 et hasard ×1,1 ; changer de moment en cours de contrat ne vaut que pour le suivant. Tests : freinage sur herbe +20 à 45 % sous la pluie, 15 m de boue en gamme courte toujours franchis (7 à 60 % plus lent), rosée, primes ; empreinte des îles identique.
 - [ ] Réglage sur le S23 : fps, lisibilité, dosage.
 
 **v1.0** = M4 validé (M5 peut arriver avant ou après, selon les retours des testeurs).

@@ -5,7 +5,7 @@ import { C, tick as contractTick, startContract, fuelRate, TANK, payout } from '
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld, VEH, shocks } from '../js/vehicle/physics.js';
 import { applyUpgrades, UPGRADES } from '../js/game/upgrades.js';
 import { P, recordContract, buy, dailySeed } from '../js/game/save.js';
-import { momentFor, setMood, MOOD, ORDER } from '../js/world/weather.js';
+import { momentFor, setMood, MOOD, ORDER, dewAt } from '../js/world/weather.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
 const FRAME = 1 / 60;
@@ -420,6 +420,46 @@ test('Moments : le hasard dépend de l\'île et du contrat, les trois moments so
   const a = momentFor(SEED, 1), b = momentFor(SEED, 1), seen = new Set(); for (let n = 1; n <= 30; n++) seen.add(momentFor(SEED, n));
   setMood('golden'); const g = MOOD.name; setMood('nope'); const fb = MOOD.id; setMood('noon');
   return { ok: a === b && seen.size === ORDER.length && g === 'Golden hour' && fb === 'noon', info: `contrat 1 : ${a} ; ${seen.size} moments sur 30 contrats` };
+});
+
+// --- météo (v0.12.2) : la pluie et la rosée se sentent au volant
+function grassRun() {   // 33 m d'herbe peu pentue, sans obstacle ni bosse cachée, le plus près du départ
+  let best = null; const s = W.spawn;
+  for (let k = 0; k < 9000 && !best; k++) {
+    const r = 10 + k * .03, a = k * 2.399, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, h0 = sample(x, z); if (S.t !== 3) continue;
+    for (let d = 0; d < 8 && !best; d++) {
+      const dx = Math.cos(d * .785), dz = Math.sin(d * .785); let ok = true;
+      for (let u = -3; u <= 30 && ok; u += 1.5) { const px = x + dx * u, pz = z + dz * u, h = sample(px, pz); if (S.t !== 3 || Math.hypot(S.dx, S.dz) > .35 || Math.abs(h - h0) > 2.5 || wl(px, pz) > h - .3 || W.obstacles.some(o => Math.hypot(o.x - px, o.z - pz) < o.r + 1.8) || W.hidden.some(o => Math.hypot(o.x - px, o.z - pz) < o.r + 1.5)) ok = false; }
+      if (ok) best = { x, z, dx, dz };
+    }
+  }
+  return best;
+}
+function brakeOn(g, mood) {   // lancé en gamme haute, puis frein à fond : distance d'arrêt depuis ~22 km/h
+  setMood(mood); resetCar(g.x, g.z, Math.atan2(g.dx, g.dz)); runPilot(.5, { steer: 0, pedal: 0 });
+  for (let t = 0; t < 8 && fwdSpeed() < 6; t += FRAME) { controlPilot(FRAME, { steer: 0, pedal: 1 }, 0); for (let i = 0; i < 4; i++) step(PH); }
+  const v0 = fwdSpeed(), x0 = car.p.x, z0 = car.p.z; let t = 0;
+  for (; t < 8 && fwdSpeed() > .2; t += FRAME) { controlPilot(FRAME, { steer: 0, pedal: -1 }, 0); for (let i = 0; i < 4; i++) step(PH); }
+  const d = Math.hypot(car.p.x - x0, car.p.z - z0); setMood('noon'); return { d, v0 };
+}
+test('Pluie : sur l\'herbe, freinage plus long qu\'au sec', () => {
+  const g = grassRun(); if (!g) return { ok: true, info: 'pas de ligne droite d\'herbe plate près du départ' };
+  const a = brakeOn(g, 'noon'), b = brakeOn(g, 'rain');
+  return { ok: b.d > a.d * 1.12 && Math.abs(a.v0 - b.v0) < 1.5, info: `depuis ${(a.v0 * 3.6).toFixed(0)} km/h : ${a.d.toFixed(1)} m au sec, ${b.d.toFixed(1)} m sous la pluie` };
+});
+test('Pluie : la boue reste franchissable en gamme courte bloquée à 45 % (souvent plus lentement)', () => {
+  if (!MUD.on) return { ok: true, info: 'pas de boue sur cette île' };
+  const cross = m => { setMood(m); const st = mudStart(); drive.low = drive.lock = true; let t0 = 45;
+    for (let t = 0; t < 45; t += FRAME) { controlPilot(FRAME, { steer: 0, pedal: .45 }, 0); for (let i = 0; i < 4; i++) step(PH); if ((car.p.x - st.x0) * st.dx + (car.p.z - st.z0) * st.dz > 15) { t0 = t; break; } }
+    drive.low = drive.lock = false; setMood('noon'); return t0; };
+  const a = cross('noon'), b = cross('rain');
+  return { ok: b < 45, info: `15 m de boue : ${a < 45 ? a.toFixed(1) + ' s' : 'non franchis'} au sec, ${b < 45 ? b.toFixed(1) + ' s' : 'non franchis'} sous la pluie` };
+});
+test('Rosée : herbe à −10 % au départ de l\'aube, sèche en 5 min ; primes pluie et hasard', () => {
+  setMood('dawn'); const g = grassRun(), d0 = dewAt(0), d300 = dewAt(300); let mu0 = 0, mu1 = 0;
+  if (g) { resetCar(g.x, g.z, Math.atan2(g.dx, g.dz)); MOOD.dewK = dewAt(0); runPilot(.5, { steer: 0, pedal: .3 }); mu0 = Math.max(0, ...wheels.filter(w => w.surf === 3).map(w => w.mup)); MOOD.dewK = dewAt(400); runPilot(.5, { steer: 0, pedal: .3 }); mu1 = Math.max(0, ...wheels.filter(w => w.surf === 3).map(w => w.mup)); }
+  setMood('rain'); startContract(); C.bonus = MOOD.bonus * 1.1; C.quality = [100, 100]; C.fuel = 0; C.t = 900; const r = payout(true); setMood('noon'); startContract();
+  return { ok: Math.abs(d0 - .9) < 1e-9 && d300 === 1 && (!g || (mu0 < mu1 * .92 && mu1 > .8)) && r.total === Math.round(1200 * 1.3 * 1.1), info: `adhérence herbe ${mu0.toFixed(2)} → ${mu1.toFixed(2)} ; pluie au hasard : 1 200 → ${r.total} cr` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

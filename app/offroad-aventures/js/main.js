@@ -12,6 +12,7 @@ import { P, loadProfile, recordContract, dailySeed } from './game/save.js';
 import { initGarage, openGarage, fmtCr } from './ui/garage.js';
 import { MOOD, MOMENTS, setMood, momentFor } from './world/weather.js';
 import { applyMood, updateSky } from './render/sky.js';
+import { updateRain } from './render/rain.js';
 import { buildContractView, updateContractView } from './render/contract-view.js';
 import { buildMap, reveal, drawMap } from './ui/map.js';
 import { updateGrass, trampleGrass, setGrassDensity, getGrassDensity, resetGrass, grass } from './render/grass.js';
@@ -54,7 +55,7 @@ function showEnd(ok, reason) {
   $('endT').textContent = ok ? 'Contrat rempli' : 'Contrat échoué';
   $('endP').textContent = ok ? `${C.need} chargements livrés au camp.` : reason + (C.done ? ` — ${C.done}/${C.need} livré${C.done > 1 ? 's' : ''}.` : '.');
   const R = C.reward || { total: 0, trips: 0, fuel: 0, time: 0 }, rec = G.rec || { best: 0, record: false };
-  $('eG').textContent = '+' + fmtCr(R.total); $('eGd').textContent = ok ? `livraisons ${fmtCr(R.trips)} · carburant restant ${fmtCr(R.fuel)} · temps ${fmtCr(R.time)}` : (R.total ? 'livraisons faites, payées à moitié' : 'rien de livré');
+  $('eG').textContent = '+' + fmtCr(R.total); $('eGd').textContent = ok ? `livraisons ${fmtCr(R.trips)} · carburant restant ${fmtCr(R.fuel)} · temps ${fmtCr(R.time)}${R.bonus > 1 ? ` · prime ×${R.bonus.toFixed(2).replace('.', ',').replace(/0$/, '')}` : ''}` : (R.total ? 'livraisons faites, payées à moitié' : 'rien de livré');
   $('eB').textContent = rec.record ? 'nouveau record' : rec.best ? fmtCr(rec.best) : '—'; $('eB').classList.toggle('rec', rec.record);
   $('eM').textContent = MOOD.name + (C.momentAuto ? ' (hasard)' : '');
   $('eT').textContent = fmtT(C.t); $('eD').textContent = Math.round(C.dist) + ' m'; $('eF').textContent = C.used.toFixed(1) + ' L'; $('eJ').textContent = C.jerTaken + ' / ' + (W.contract?.jer.length || 0); $('eQ').textContent = C.quality.length ? C.quality.map(q => Math.round(q) + ' %').join(' · ') : '—';
@@ -100,14 +101,15 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem('oa-settings
 const startView = ['near', 'far', 'iso'].includes(saved.view) ? saved.view : 'near'; settings.ctl = saved.ctl === 'balade' ? 'balade' : 'pilote';
 const save = () => { try { localStorage.setItem('oa-settings', JSON.stringify({ view: curView, ctl: settings.ctl, mom: momChoice })); } catch (e) {} };
 // moment de la journée : « auto » (hasard, tiré de l'île et du n° de contrat) ou un moment choisi
-let momChoice = ['auto', 'dawn', 'noon', 'golden'].includes(saved.mom) ? saved.mom : 'auto';
-const MOM_LABEL = { auto: 'Hasard', dawn: 'Aube', noon: 'Midi', golden: 'Golden hour' }, MOM_NEXT = { auto: 'dawn', dawn: 'noon', noon: 'golden', golden: 'auto' };
+let momChoice = ['auto', 'dawn', 'noon', 'golden', 'rain'].includes(saved.mom) ? saved.mom : 'auto';
+const MOM_LABEL = { auto: 'Hasard', dawn: 'Aube', noon: 'Midi', golden: 'Golden hour', rain: 'Pluie' }, MOM_NEXT = { auto: 'dawn', dawn: 'noon', noon: 'golden', golden: 'rain', rain: 'auto' };
 function pickMoment() {
-  const id = momChoice === 'auto' ? momentFor(W.seed, G.cn) : momChoice; setMood(id); applyMood(); C.momentAuto = momChoice === 'auto';
+  const id = momChoice === 'auto' ? momentFor(W.seed, G.cn) : momChoice; setMood(id); applyMood(); C.momentAuto = momChoice === 'auto'; C.bonus = MOOD.bonus * (C.momentAuto ? 1.1 : 1);
   $('momState').textContent = MOM_LABEL[momChoice] + (momChoice === 'auto' ? ' · ' + MOOD.name : '');
   document.querySelectorAll('#momPick button').forEach(b => b.setAttribute('aria-checked', b.dataset.m === momChoice));
 }
-function setMoment(m) { momChoice = m; save(); pickMoment(); }
+// en cours de contrat, le nouveau moment ne s'applique qu'au suivant (sinon on choisirait la prime de pluie au soleil)
+function setMoment(m) { momChoice = m; save(); if (C.t > 10 && C.state !== 'end') { $('momState').textContent = MOM_LABEL[m] + ' · au prochain contrat'; return false; } pickMoment(); return true; }
 const HINTS = { pilote: 'Pouce gauche : volant · pouce droit : gaz / frein', balade: 'Pose un doigt et pousse vers où aller' };
 // Trois vues : 3D proche, 3D large (plus haut et plus loin, toujours derrière), isométrique.
 const VIEWS = { near: 'PRÈS', far: 'LOIN', iso: 'ISO' }, NEXT = { near: 'far', far: 'iso', iso: 'near' };
@@ -125,7 +127,7 @@ initInput({ onFirstTouch: () => { $('hint').style.opacity = 0; }, onTap: (x, y) 
 setView(startView); setCtl(settings.ctl);
 $('bView').onclick = () => setView(NEXT[curView]);
 $('bCtl').onclick = () => { setCtl(settings.ctl === 'pilote' ? 'balade' : 'pilote'); menu(false); };
-$('bMoment').onclick = () => { setMoment(MOM_NEXT[momChoice]); toast('Moment : ' + MOOD.name + (momChoice === 'auto' ? ' (hasard)' : ''), 1600); };
+$('bMoment').onclick = () => { const now = setMoment(MOM_NEXT[momChoice]); toast(now ? 'Moment : ' + MOOD.name + (momChoice === 'auto' ? ' (hasard)' : '') : MOM_LABEL[momChoice] + ' au prochain contrat', 1600); };
 document.querySelectorAll('#momPick button').forEach(b => b.onclick = () => setMoment(b.dataset.m));
 $('bGear').onclick = () => toggleGear();
 const fwdSpd = () => { const f = new T.Vector3(0, 0, 1).applyQuaternion(car.q); return car.v.dot(f); };
@@ -296,6 +298,10 @@ function frame(now) {
         while (wh.em >= 1) { wh.em--; const sgn = Math.sign(wh.omega || 1), up = 1.8 + r() * 2.6, sp2 = (1 + r()) * Math.min(slipV, 6) * .55;
           emit(wh.cp.x + (r() - .5) * .3, wh.cp.y + .2, wh.cp.z + (r() - .5) * .3, -wh.wf.x * sgn * sp2 + (r() - .5) * 1.2, up, -wh.wf.z * sgn * sp2 + (r() - .5) * 1.2, .7 + r() * .4, .13 + r() * .08, .1, .26, .18, .11, .95, 9.8, .3); }
       }
+      else if (!wet && MOOD.wet > 0) {        // sol mouillé : gerbes d'eau, pas de poussière
+        if (a < 2) { wh.em = 0; return; }
+        wh.em += a * dt * 2.2; while (wh.em >= 1) { wh.em--; emit(wh.cp.x + (r() - .5) * .3, wh.cp.y + .12, wh.cp.z + (r() - .5) * .3, -wh.wf.x * a * .2 + (r() - .5) * 1.2, 1 + r() * 1.8, -wh.wf.z * a * .2 + (r() - .5) * 1.2, .5, .13, .32, .78, .82, .86, .55, 9.8, .4); }
+      }
       else if (!wet) {
         if ((wh.surf === 5 && sp < .2) || wh.surf === 7) { wh.em = 0; return; }
         const col = wh.surf <= 2 ? [.88, .79, .6] : (wh.surf === 5 || wh.surf === 6) ? [.62, .6, .57] : [.56, .48, .34];
@@ -326,7 +332,7 @@ function frame(now) {
       for (let a = 0; a < 8; a++) if (sample(car.p.x + Math.cos(a * .785) * 22, car.p.z + Math.sin(a * .785) * 22) < -.3) sea++;
       for (const k of ['pine', 'oak', 'palm']) for (const d of W.decor[k]) if (Math.abs(d.x - car.p.x) < 28 && Math.abs(d.z - car.p.z) < 28) tr++;
       G.amb = { surf: Math.min(1, sea / 4), birds: Math.min(1, tr / 14), wind: Math.min(1, Math.max(0, (car.p.y - 4) / 22)) }; }
-    if (G.amb) updAmbience(dt, G.amb.wind, G.amb.surf, Math.min(1, G.amb.birds * MOOD.birds), MOOD.crickets * (1 - G.amb.surf));
+    if (G.amb) updAmbience(dt, G.amb.wind, G.amb.surf, Math.min(1, G.amb.birds * MOOD.birds), MOOD.crickets * (1 - G.amb.surf), MOOD.rain);
     // densité d'herbe automatique : baisse si l'image dépasse ~21 ms pendant 3 s, remonte si tout va bien
     G.fpsAcc += rawMs / 1000; G.fpsN++; if (G.fpsAcc > 3) { const avg = G.fpsAcc / G.fpsN, d = getGrassDensity(); if (G.grassOn) { if (avg > 1 / 47 && d > .2) setGrassDensity(d * .5); else if (avg < 1 / 57 && d < 1) setGrassDensity(Math.min(1, d * 1.5)); } G.fpsAcc = 0; G.fpsN = 0; }
     onContract(contractTick(dt, { upY: _u.y, drowned: G.drowned })); G.drowned = false;
@@ -358,7 +364,7 @@ function frame(now) {
   cutU.value.set(car.p.x, car.p.y + .3, car.p.z).applyMatrix4(cam.matrixWorldInverse);
   sun.position.copy(tgt).addScaledVector(SUN, 90); sun.target.position.copy(tgt);
   water.position.set(Math.round(tgt.x / 2) * 2, 0, Math.round(tgt.z / 2) * 2);
-  updateSky(cam, view.mode === 'iso');
+  updateSky(cam, view.mode === 'iso'); updateRain(cam, G.grassOn ? getGrassDensity() : .5);
   renderer.render(scene, cam);
   perfSample(rawMs, physMs); perfTick(dt); if (G.running) adaptDpr(dt);
 }

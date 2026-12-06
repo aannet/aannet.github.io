@@ -4,7 +4,7 @@
 // Chaque brin trouve sa place, sa taille et sa courbure dans le shader à partir de sa case du monde :
 // un même endroit garde toujours les mêmes brins. Deux niveaux de détail : brins fins jusqu'à 11 m,
 // brins larges d'un seul triangle jusqu'à 23 m. En prairie haute : brins de 0,75 à 1,2 m, 4 à 6 fois plus serrés.
-import { T, scene, uTime } from './ctx.js';
+import { T, scene, uTime, moodU } from './ctx.js';
 import { sample, S, wl, meadowAt } from '../world/terrain.js';
 
 const RES = 128, TS = .4, data = new Float32Array(RES * RES * 4);
@@ -16,7 +16,7 @@ const uWind = { value: new T.Vector2(1, .35).normalize() };
 const uBase = { value: new T.Color(0x5f8c3c) }, uTipN = { value: new T.Color(0xcfdc86) }, uTipM = { value: new T.Color(0xe2d687) };
 
 const VS = `
-uniform float uTime, uDens, uCell, uBN, uLod; uniform vec3 uCarG, uBase, uTipN, uTipM; uniform vec2 uOrigin, uWind; uniform sampler2D uGround;
+uniform float uTime, uDens, uCell, uBN, uLod, uWet; uniform vec3 uCarG, uBase, uTipN, uTipM; uniform vec2 uOrigin, uWind; uniform sampler2D uGround;
 attribute vec3 aCell;
 float hs(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec4 gt(vec2 I) { return texture2D(uGround, (mod(I, ${RES}.) + .5) / ${RES}.); }
@@ -51,14 +51,14 @@ const BODY = `
     float hz = phi > 1e-3 ? (1. - cos(an)) / phi : 0., vt = phi > 1e-3 ? sin(an) / phi : t;   // arc de longueur H : le brin plie sans s'allonger
     vec3 P = vec3(bp.x + bd.x * hz * H + fd.x * position.x * Wd, hg.x - .03 + vt * H, bp.y + bd.y * hz * H + fd.y * position.x * Wd);
     transformed = alive > .5 ? P : vec3(bp.x, hg.x - 2., bp.y);   // brin retiré : tous ses sommets confondus
-    vColor = mix(uBase, mix(uTipN, uTipM, m), pow(t, 1.2)) * (.85 + .3 * h2);
+    vColor = mix(uBase, mix(uTipN, uTipM, m), pow(t, 1.2)) * (.85 + .3 * h2) * (1. - .22 * uWet);   // herbe mouillée plus sombre
   }`;
 
 function bladeMat(lod, cell, bn) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const u = { uOrigin: { value: new T.Vector2() } };
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime, uDens, uCarG: uCarG, uWind, uBase, uTipN, uTipM, uGround: { value: ground }, uCell: { value: cell }, uBN: { value: bn }, uLod: { value: lod }, uOrigin: u.uOrigin });
+    Object.assign(s.uniforms, { uWet: moodU.uWet, uTime, uDens, uCarG: uCarG, uWind, uBase, uTipN, uTipM, uGround: { value: ground }, uCell: { value: cell }, uBN: { value: bn }, uLod: { value: lod }, uOrigin: u.uOrigin });
     s.vertexShader = VS + s.vertexShader.replace('#include <begin_vertex>', BODY);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);');   // les deux faces éclairées comme le dessus (sinon le revers est noir)
   };

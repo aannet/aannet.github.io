@@ -1,6 +1,6 @@
 // Ciel et lumière selon le moment : dôme dégradé (zénith → horizon, halo autour du soleil), soleil, ciel ambiant,
 // brouillard, mer, teinte des eaux sans éclairage. Un seul appel de rendu pour le ciel, rien en plus pour les ombres.
-import { T, scene, sun, SUN, hemi, BG, fog, applyViewMode } from './ctx.js';
+import { T, scene, sun, SUN, hemi, BG, fog, applyViewMode, moodU } from './ctx.js';
 import { wMat, moodTint } from './world-view.js';
 import { MOOD } from '../world/weather.js';
 
@@ -23,6 +23,7 @@ export function applyMood() {
   BG.sea.setHex(M.sea).multiplyScalar(.62);
   wMat.color.setHex(M.sea); wMat.specular.setHex(M.seaSpec);
   moodTint.value.set(...M.tint);
+  moodU.uWet.value = M.wet; moodU.uRain.value = M.rain; moodU.uPud.value.setHex(M.hor).multiplyScalar(.62);
   applyViewMode();
 }
 // chaque image : le dôme suit la caméra

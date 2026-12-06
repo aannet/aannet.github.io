@@ -2,6 +2,7 @@
 // Logique pure (pas de rendu) : testable sous Node. Le jeu lit les évènements renvoyés par tick().
 import { W, BR, BRIDGE_LIMIT, CARGO_KG } from '../world/terrain.js';
 import { car, setLoad, load, totalMass, engineRpm, ctrl, shocks, VEH } from '../vehicle/physics.js';
+import { MOOD, dewAt } from '../world/weather.js';
 
 export const TANK = 28;                       // litres, réservoir d'origine (VEH.tank avec la galerie)
 export const C = { state: 'load', done: 0, need: 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] };
@@ -14,7 +15,7 @@ export function fuelRate(throttle, rpm, kg) {
 }
 
 export function startContract() {
-  Object.assign(C, { state: 'load', done: 0, need: W.contract?.need || 2, fuel: VEH.tank, reward: null, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] });
+  Object.assign(C, { state: 'load', done: 0, need: W.contract?.need || 2, fuel: VEH.tank, reward: null, bonus: MOOD.bonus * (C.momentAuto ? 1.1 : 1), t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] });
   setLoad(0); if (W.contract) for (const j of W.contract.jer) j.taken = false;
   repairBridge();
 }
@@ -26,7 +27,7 @@ export function target() { const k = W.contract; if (!k) return null; return C.s
 // info : { dt, upY, drowned } ; renvoie une liste d'évènements { t: 'toast'|'loaded'|'unloaded'|'jerrican'|'creak'|'break'|'end', ... }
 export function tick(dt, info) {
   const ev = [], k = W.contract; if (!k || C.state === 'end') return ev;
-  C.t += dt; const spd = car.v.length(); C.dist += spd * dt;
+  C.t += dt; const spd = car.v.length(); C.dist += spd * dt; MOOD.dewK = dewAt(C.t);
   // carburant
   if (C.fuel > 0) { const f = fuelRate(ctrl.throttle, engineRpm(), load.kg) * VEH.fuelMul * dt; C.fuel = Math.max(0, C.fuel - f); C.used += f; if (C.fuel === 0) ev.push({ t: 'toast', text: 'Réservoir vide', ms: 2500 }); }
   if (C.fuel <= 0) { if (spd < .4) C.dryT += dt; if (C.dryT > 4) return end(ev, false, 'Panne sèche'); }
@@ -71,6 +72,7 @@ export const PAY = { trip: 600, perL: 20, timePar: 900, perS: .5 };
 export function payout(ok) {
   const trips = C.quality.reduce((a, q) => a + Math.round(PAY.trip * q / 100), 0) * (ok ? 1 : .5);
   const fuel = ok ? Math.round(C.fuel * PAY.perL) : 0, time = ok ? Math.round(Math.max(0, PAY.timePar - C.t) * PAY.perS) : 0;
-  return { trips: Math.round(trips), fuel, time, total: Math.round(trips) + fuel + time };
+  const base = Math.round(trips) + fuel + time, bonus = C.bonus || 1;   // pluie ×1,3, hasard ×1,1
+  return { trips: Math.round(trips), fuel, time, bonus, total: Math.round(base * bonus) };
 }
 export { CARGO_KG, BRIDGE_LIMIT };

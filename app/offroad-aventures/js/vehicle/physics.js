@@ -3,6 +3,7 @@
 import { Vector3 as V3, Quaternion } from 'three';
 import { PI, clamp, wrap, smooth } from '../util.js';
 import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, BR } from '../world/terrain.js';
+import { MOOD } from '../world/weather.js';
 
 export const PH = 1 / 240;                         // pas fixe de la physique
 export const REST = .55, RAD = .42;                // suspension au repos, rayon de roue
@@ -113,6 +114,7 @@ export function step(dt) {
     wh.vf = _vp.dot(wh.wfp); wh.vs = _vp.dot(wh.sd); wh.N = wh.load * clamp((n.dot(_u) - .35) / .5, 0, 1);   // sur une paroi raide, le pneu n'a plus d'appui pour tracter
     wh.inW = wh.cp.y < wl(wh.cp.x, wh.cp.z) - .05; const sf = wh.inW ? 0 : wh.surf;
     wh.mup = wh.inW ? .5 : MU[sf]; wh.muk = wh.inW ? .36 : MUK[sf]; wh.kp = wh.inW ? .2 : KP[sf]; wh.fxs = 0;
+    if (!wh.inW) { const gw = MOOD.grip[sf] * (sf === 3 ? MOOD.dewK : 1); wh.mup *= gw; wh.muk *= gw; }   // pluie, rosée
     // boue : plus la roue est enfoncée, plus le fond est gras (chaque roue a son adhérence propre)
     if (sf === 8) { const sk = Math.min(1, mudSink(wh.cp.x, wh.cp.z) / .3), g = VEH.mudGrip * (1 - VEH.slick * sk); wh.mup *= g; wh.muk *= g; }
   }
@@ -153,7 +155,7 @@ export function step(dt) {
     const wc = _c.copy(wh.o).addScaledVector(_u, -(REST + RAD - wh.x - RAD)).sub(p);
     applyAt(Fv, wc);
     // la boue se creuse sous la roue : tassement par le poids, approfondissement par le patinage
-    if (sf === 8) mudDig(wh.cp.x, wh.cp.z, wh.wfp.x, wh.wfp.z, TUNE.dig * Math.pow(Math.min(slipV, 8) / 5, TUNE.dpow) * 5 * dt, TUNE.settle * N / 5400);   // le patinage violent creuse bien plus vite
+    if (sf === 8) mudDig(wh.cp.x, wh.cp.z, wh.wfp.x, wh.wfp.z, TUNE.dig * MOOD.mudSoft * Math.pow(Math.min(slipV, 8) / 5, TUNE.dpow) * 5 * dt, TUNE.settle * (1 + (MOOD.mudSoft - 1) * .4) * N / 5400);   // pluie : un peu plus d'enfoncement statique   // le patinage violent creuse bien plus vite
   }
   // caisse contre le sol
   for (const c of CORNERS) {
