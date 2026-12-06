@@ -1,4 +1,4 @@
-# Offroad aventures
+# Offroad Adventures
 
 Jeu mobile de conduite tout-terrain : une île générée à chaque partie, un Land Rover Defender en vue isométrique.
 En ligne : https://aannet.github.io/app/offroad-aventures/

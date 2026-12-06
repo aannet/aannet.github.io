@@ -2,7 +2,7 @@
   "name": "offroad-aventures",
   "private": true,
   "type": "module",
-  "description": "Offroad aventures — off-road mobile, Three.js sans build",
+  "description": "Offroad Adventures — off-road mobile, Three.js sans build",
   "scripts": { "test": "node tests/physics.test.mjs" },
   "devDependencies": { "three": "0.160.0" }
 }

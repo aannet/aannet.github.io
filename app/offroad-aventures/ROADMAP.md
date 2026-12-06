@@ -1,7 +1,7 @@
-# Offroad aventures — feuille de route
+# Offroad Adventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.3 (prairies hautes) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.5 (accueil, nom Offroad Adventures) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
