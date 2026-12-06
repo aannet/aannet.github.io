@@ -784,7 +784,7 @@ function placeAnchors(sd) {
 }
 
 // --- Prairies hautes : plaques d'herbe dense de 1 m (visuel), avec des rochers bas et des souches
-//     cachés dedans (relief réel). Deux sur le chemin du contrat, les autres ailleurs. Aléatoire séparé.
+//     cachés dedans (relief réel). Jusqu'à trois sur le chemin du contrat, 13 en tout. Aléatoire séparé.
 export function meadowAt(x, z) {
   let m = 0;
   for (const p of W.meadows) {
@@ -799,12 +799,12 @@ function placeMeadows(sd) {
   const keep = []; if (K) { keep.push([K.dock, 14], [K.camp, 18]); for (const j of K.jer) keep.push([j, 5]); for (const v of K.views) keep.push([v, 5]); }
   keep.push([W.spawn, 14]);
   const okCenter = (x, z, r) => {
-    const h = sample(x, z); if (S.t !== 3 || h - wl(x, z) < 1 || Math.hypot(S.dx, S.dz) > .42) return false;
-    if (keep.some(([p, m]) => Math.hypot(p.x - x, p.z - z) < r + m) || W.meadows.some(p => Math.hypot(p.x - x, p.z - z) < p.r + r + 10)) return false;
+    const h = sample(x, z); if (S.t !== 3 || h - wl(x, z) < 1 || Math.hypot(S.dx, S.dz) > .5) return false;
+    if (keep.some(([p, m]) => Math.hypot(p.x - x, p.z - z) < r + m) || W.meadows.some(p => Math.hypot(p.x - x, p.z - z) < p.r + r + 4)) return false;
     if (W.crossings.some(c => Math.hypot(c.cx - x, c.cz - z) < r + c.LA + 16) || zoneAt(x, z, -(r / .25 + 8)) || inGully(x, z, r + 6) || inCorniche(x, z, r + 4) || nearRiver(x, z, r * .3)) return false;
     if (ROCK.on && Math.hypot(ROCK.cx - x, ROCK.cz - z) < r + ROCK.L * .6 + 6) return false;
     let g = 0; for (let a = 0; a < 12; a++) { sample(x + Math.cos(a * .52) * r * .8, z + Math.sin(a * .52) * r * .8); if (S.t === 3) g++; }
-    return g >= 8;   // surtout de l'herbe autour
+    return g >= 7;   // surtout de l'herbe autour
   };
   const add = (x, z, r) => W.meadows.push({ x, z, r, f1: rm() * 6.28, f2: rm() * 6.28 });
   // sur le chemin le plus court dépôt → camp (descente du champ de distance)
@@ -816,14 +816,14 @@ function placeMeadows(sd) {
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue; const q = nj * N + ni; if (D[q] < D[b]) b = q; }
       if (b === c) break; c = b; path.push({ x: -HALF + (ci + .5) * CS, z: -HALF + (cj + .5) * CS });
     }
-    for (const f of [.4, .7]) for (let t = 0; t < 40; t++) {
+    for (const f of [.3, .55, .8]) for (let t = 0; t < 40; t++) {
       const i = Math.round(path.length * (f + (rm() - .5) * .25)); const p = path[i]; if (!p) break;
       const r = 13 + rm() * 7, a = rm() * 6.28, o = rm() * r * .4, x = p.x + Math.cos(a) * o, z = p.z + Math.sin(a) * o;
       if (okCenter(x, z, r)) { add(x, z, r); break; }
     }
   }
-  for (let t = 0; t < 2500 && W.meadows.length < 7; t++) {
-    const r = 12 + rm() * 12, x = (rm() - .5) * WORLD * .8, z = (rm() - .5) * WORLD * .8;
+  for (let t = 0; t < 6000 && W.meadows.length < 14; t++) {
+    const r = 11 + rm() * 15, x = (rm() - .5) * WORLD * .8, z = (rm() - .5) * WORLD * .8;
     if (okCenter(x, z, r)) add(x, z, r);
   }
   // bosses cachées : environ une pour 90 m² de prairie haute

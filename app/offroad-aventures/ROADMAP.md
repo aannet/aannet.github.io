@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.2 (prairies hautes) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.3 (prairies hautes) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -167,6 +167,7 @@ Reporté (mesure A/B sur le S23 d'abord) : flou derrière les panneaux, ombres d
 - [x] Vent en rafales qui traversent la prairie ; le 4x4 écarte l'herbe ; les roues la couchent, elle se relève en ~20 s.
 - [x] Pierres moussues (30 à 42 cm) et souches coupées cachées, ~1 pour 90 m² : à 25 km/h une pierre coûte 3 à 15 % de cargaison, une souche jusqu'à 35 % ; au pas, rien. Conseil au premier passage, « Herbe haute » au HUD.
 - [x] Tests : rocher et souche cachés (à fond / au pas), placement des bosses ; empreinte réenregistrée (couleurs du sol et prairies, relief inchangé).
+- [x] v0.10.3 : deux fois plus de prairies hautes, ~10 par île (7 à 13), 18 % de l'herbe en moyenne, jusqu'à trois sur le chemin du contrat.
 
 ### M4 · méta — v0.11.0
 - Argent, 5 améliorations à effet mécanique lisible (pneus boue, snorkel, blocages, treuil, galerie).
