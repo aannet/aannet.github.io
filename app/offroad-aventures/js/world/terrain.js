@@ -333,9 +333,8 @@ export function generate(sd) {
     p.fl = .9 + clamp((a.sf - b.sf) / l * 25, 0, 2.5);
   });
   W.river = RP;
-  // --- creusement du lit, niveau d'eau, courant
-  {
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of RP) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  // --- creusement du lit, niveau d'eau, courant (rejoué plus tard autour du passage profond)
+  const carve = (x0, x1, z0, z1) => {
     const i0 = Math.max(0, Math.floor((x0 - 40 + HALF) / CS)), i1 = Math.min(N, Math.ceil((x1 + 40 + HALF) / CS)), j0 = Math.max(0, Math.floor((z0 - 40 + HALF) / CS)), j1 = Math.min(N, Math.ceil((z1 + 40 + HALF) / CS));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = -HALF + i * CS, z = -HALF + j * CS; let bd = 1e9, bi = 0, bt = 0;
@@ -348,7 +347,8 @@ export function generate(sd) {
       if (d < w + .6 && sf > .02) WL[k] = sf;
       if (d < w + 3) { const f = I('fl'); FX[k] = I('tx') * f; FZ[k] = I('tz') * f; }
     }
-  }
+  };
+  { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of RP) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); } carve(x0, x1, z0, z1); }
   // --- estuaire : chenal profond à l'embouchure, on ne contourne plus la rivière par la plage
   if (RP.length > 2) {
     const m = RP[RP.length - 1], pm = RP[RP.length - 3], ex = m.x - pm.x, ez = m.z - pm.z, el = Math.hypot(ex, ez) || 1, ux = ex / el, uz = ez / el;
@@ -434,8 +434,7 @@ export function generate(sd) {
     for (let i = 1; i < BR.n - 1; i++) { const u = BR.u0 + i * BR.du; for (const s2 of [-1, 1]) W.obstacles.push({ x: b.cx + b.ax * u + b.tx * s2 * (b.hw + .08), z: b.cz + b.az * u + b.tz * s2 * (b.hw + .08), r: .07, top: b.y(u) + 3 }); }
     for (const u of [-b.LA - .3, b.LB + .3]) for (const s2 of [-1, 1]) W.obstacles.push({ x: b.cx + b.ax * u + b.tx * s2 * (b.hw + .3), z: b.cz + b.az * u + b.tz * s2 * (b.hw + .3), r: .22, top: b.y(u) + 6 });
   }
-  const fd = W.ford;
-  if (fd) {
+  for (const fd of [W.ford]) if (fd) {   // balises du gué
     const ax = -fd.tz, az = fd.tx;
     for (const sg of [-1, 1]) for (const off of [-3.4, 3.4]) {
       const u = fd.w + 1.8, x = fd.x + ax * u * sg + fd.tx * off, z = fd.z + az * u * sg + fd.tz * off, h = sample(x, z);

@@ -1,8 +1,10 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
 import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide, reachFrom, cellOf, ROCK, CORN, S, MEAD, meadowAt } from '../js/world/terrain.js';
-import { C, tick as contractTick, startContract, fuelRate, TANK } from '../js/game/contract.js';
-import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
+import { C, tick as contractTick, startContract, fuelRate, TANK, payout } from '../js/game/contract.js';
+import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld, VEH, shocks } from '../js/vehicle/physics.js';
+import { applyUpgrades, UPGRADES } from '../js/game/upgrades.js';
+import { P, recordContract, buy, dailySeed } from '../js/game/save.js';
 
 const AZ = Math.PI / 4;           // azimut caméra par défaut
 const FRAME = 1 / 60;
@@ -378,6 +380,39 @@ test('Corniche : chaussée penchée vers le vide, un 4x4 chargé y tient à l\'a
   const park = off => { setLoad(W.contract.kg); resetCar(P[i].x + nx * down * off, P[i].z + nz * down * off, Math.atan2(ex, ez)); runPilot(5, { steer: 0, pedal: 0 }); const y = car.p.y - P[i].y, dv = Math.abs((car.p.x - P[i].x) * nx + (car.p.z - P[i].z) * nz); setLoad(0); return { y, dv }; };
   const ok0 = park(0), off = park(3);
   return { ok: tilt > 4 && tilt < 14 && ok0.y > .3 && ok0.dv < 1.2 && off.y < -.6, info: `dévers ${tilt.toFixed(0)}° ; à l'arrêt : reste sur la chaussée (${ok0.dv.toFixed(2)} m du centre) ; décalé de 3 m : ${off.y < -.6 ? 'tombe' : 'reste'} (${off.y.toFixed(1)} m)` };
+});
+
+// --- améliorations (M4) : chacune doit se sentir au volant
+const withUp = (own, fn) => { applyUpgrades(own); try { return fn(); } finally { applyUpgrades({}); drive.low = drive.lock = false; setLoad(0); } };
+test('Améliorations : pneus boue → en gamme haute à plein gaz, jamais pire, souvent on s\'arrache', () => {
+  if (!MUD.on) return { ok: true, info: 'pas de boue sur cette île' };
+  const go = () => { const st = mudStart(); runPilot(10, { steer: 0, pedal: 1 }); return (car.p.x - st.x0) * st.dx + (car.p.z - st.z0) * st.dz; };
+  const a = withUp({}, go), b = withUp({ tires: true }, go);
+  return { ok: b >= a - .5, info: `gamme haute, 10 s : ${a.toFixed(1)} m d'origine, ${b.toFixed(1)} m en pneus boue${b > 15 ? ' (sorti)' : ''}` };
+});
+test('Améliorations : moteur préparé → plus vite sur la plage', () => {
+  const go = () => { const s = W.spawn, a = flatHeading(s); resetCar(s.x, s.z, a); run(4, hold(Math.sin(a), Math.cos(a), 1)); return car.v.length() * 3.6; };
+  const a = withUp({}, go), b = withUp({ engine: true }, go);
+  return { ok: b > a * 1.08, info: `après 4 s : ${a.toFixed(1)} km/h d'origine, ${b.toFixed(1)} km/h préparé` };
+});
+test('Améliorations : treuil renforcé → des ancrages à plus de 30 m deviennent accessibles', () => {
+  const s = W.spawn; resetCar(s.x, s.z, s.yaw); run(.5);
+  const a = withUp({}, () => winchCandidates(99).length), b = withUp({ winch: true }, () => winchCandidates(99).length);
+  return { ok: b > a && VEH.winchLen === 30, info: `ancrages à portée : ${a} avec 30 m, ${b} avec 45 m` };
+});
+test('Améliorations : galerie → contrat démarré avec 40 L ; suspension → un même choc coûte deux fois moins', () => {
+  const tank = withUp({ rack: true }, () => { startContract(); return C.fuel; });
+  const hit = own => withUp(own, () => { startContract(); C.state = 'deliver'; setLoad(W.contract.kg); const s = W.spawn; resetCar(s.x, s.z, flatHeading(s)); run(2, hold(Math.sin(flatHeading(s)), Math.cos(flatHeading(s)), 1)); C.cargo = 100; shocks.max = 9; contractTick(FRAME, { upY: 1, drowned: false }); return 100 - C.cargo; });
+  const a = hit({}), b = hit({ susp: true }); startContract();
+  return { ok: tank === 40 && a > 0 && b < a * .55, info: `réservoir ${tank} L ; choc de 9 : −${a.toFixed(1)} % d'origine, −${b.toFixed(1)} % renforcée` };
+});
+test('Progression : gain au contrat, record par île, achat refusé sans crédits, île du jour stable', () => {
+  const save = { ...P, owned: { ...P.owned }, best: { ...P.best } }; Object.assign(P, { money: 0, owned: {}, best: {}, contracts: 0, done: 0 });
+  startContract(); C.quality = [90, 80]; C.fuel = 10; C.t = 500; const r = payout(true);
+  const rec = recordContract(SEED, r, true), m1 = P.money, noBuy = !buy(UPGRADES.find(u => u.price > r.total)); P.money = 5000; const yes = buy(UPGRADES[1]) && P.owned.rack && P.money === 5000 - UPGRADES[1].price;
+  const d1 = dailySeed(new Date(2026, 11, 6)), d2 = dailySeed(new Date(2026, 11, 6, 23)), d3 = dailySeed(new Date(2026, 11, 7));
+  Object.assign(P, save); startContract();
+  return { ok: r.total === 1020 + 200 + 200 && rec.record && m1 === r.total && noBuy && yes && d1 === d2 && d1 !== d3, info: `gain ${r.total} (livraisons ${r.trips}, carburant ${r.fuel}, temps ${r.time}) ; île du jour ${d1}` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

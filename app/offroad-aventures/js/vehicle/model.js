@@ -82,3 +82,15 @@ export const cargoG = (() => {
   p.push([new T.BoxGeometry(1.5, .04, .05), 0xf2a33a, mt(0, 1.88, -.38)], [new T.BoxGeometry(1.5, .04, .05), 0xf2a33a, mt(0, 1.79, -1.15)]);
   const m = new T.Mesh(mergeParts(p), dirty(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), false)); m.castShadow = true; m.visible = false; body.add(m); return m;
 })();
+
+// Équipements visibles achetés au garage : jerricans et plaques sur la galerie, caisse relevée par la suspension.
+const rackKit = (() => {
+  const p = [];
+  for (const x of [-.55, -.3, .3, .55]) p.push([new T.BoxGeometry(.17, .42, .32), x < 0 ? 0x5a6b3a : 0xb3261e, mt(x, 1.46, .42)]);
+  for (const s of [-1, 1]) p.push([new T.BoxGeometry(.06, .3, 1.1), 0xd9822b, mt(s * .9, 1.3, -.9)]);   // plaques de désensablement
+  const m = new T.Mesh(mergeParts(p), dirty(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), false)); m.castShadow = true; m.visible = false; body.add(m); return m;
+})();
+export function setKit(owned) {
+  rackKit.visible = !!owned.rack;
+  for (const v of wheelViz) v.spin.scale.set(owned.tires ? 1.18 : 1, 1, 1);   // pneus boue : plus larges
+}

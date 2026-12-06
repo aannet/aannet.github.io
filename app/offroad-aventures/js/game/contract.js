@@ -1,9 +1,9 @@
 // Contrat « ravitailler le camp » : charger au dépôt, livrer au camp sur l'autre rive, deux fois.
 // Logique pure (pas de rendu) : testable sous Node. Le jeu lit les évènements renvoyés par tick().
 import { W, BR, BRIDGE_LIMIT, CARGO_KG } from '../world/terrain.js';
-import { car, setLoad, load, totalMass, engineRpm, ctrl, shocks } from '../vehicle/physics.js';
+import { car, setLoad, load, totalMass, engineRpm, ctrl, shocks, VEH } from '../vehicle/physics.js';
 
-export const TANK = 28;                       // litres
+export const TANK = 28;                       // litres, réservoir d'origine (VEH.tank avec la galerie)
 export const C = { state: 'load', done: 0, need: 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] };
 const ZONE_R = 4.5, LOAD_TIME = 2.5;
 
@@ -14,7 +14,7 @@ export function fuelRate(throttle, rpm, kg) {
 }
 
 export function startContract() {
-  Object.assign(C, { state: 'load', done: 0, need: W.contract?.need || 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] });
+  Object.assign(C, { state: 'load', done: 0, need: W.contract?.need || 2, fuel: VEH.tank, reward: null, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] });
   setLoad(0); if (W.contract) for (const j of W.contract.jer) j.taken = false;
   repairBridge();
 }
@@ -28,10 +28,10 @@ export function tick(dt, info) {
   const ev = [], k = W.contract; if (!k || C.state === 'end') return ev;
   C.t += dt; const spd = car.v.length(); C.dist += spd * dt;
   // carburant
-  if (C.fuel > 0) { const f = fuelRate(ctrl.throttle, engineRpm(), load.kg) * dt; C.fuel = Math.max(0, C.fuel - f); C.used += f; if (C.fuel === 0) ev.push({ t: 'toast', text: 'Réservoir vide', ms: 2500 }); }
+  if (C.fuel > 0) { const f = fuelRate(ctrl.throttle, engineRpm(), load.kg) * VEH.fuelMul * dt; C.fuel = Math.max(0, C.fuel - f); C.used += f; if (C.fuel === 0) ev.push({ t: 'toast', text: 'Réservoir vide', ms: 2500 }); }
   if (C.fuel <= 0) { if (spd < .4) C.dryT += dt; if (C.dryT > 4) return end(ev, false, 'Panne sèche'); }
   // jerricans
-  for (const j of k.jer) if (!j.taken && Math.hypot(car.p.x - j.x, car.p.z - j.z) < 2.6) { j.taken = true; C.jerTaken++; C.fuel = Math.min(TANK, C.fuel + 12); C.dryT = 0; ev.push({ t: 'jerrican', j }); }
+  for (const j of k.jer) if (!j.taken && Math.hypot(car.p.x - j.x, car.p.z - j.z) < 2.6) { j.taken = true; C.jerTaken++; C.fuel = Math.min(VEH.tank, C.fuel + 12); C.dryT = 0; ev.push({ t: 'jerrican', j }); }
   // chargement / déchargement : s'arrêter dans le cercle
   const tg = target(), inZone = tg && Math.hypot(car.p.x - tg.x, car.p.z - tg.z) < ZONE_R;
   if (inZone && spd < 1) { C.loadT += dt; if (C.loadT >= LOAD_TIME) {
@@ -41,8 +41,8 @@ export function tick(dt, info) {
   } } else C.loadT = 0;
   // chocs : rouler vite sur les rochers ou retomber lourdement abîme la cargaison ; au pas, elle tient
   const sh = shocks.max; shocks.max = 0;
-  if (load.kg && sh > 4) {
-    const d = (sh - 4) * 3 * Math.min(1, Math.max(0, (spd - 2) / 2.5));
+  if (load.kg && sh > VEH.shockMin) {
+    const d = (sh - VEH.shockMin) * 3 * VEH.shockMul * Math.min(1, Math.max(0, (spd - 2) / 2.5));
     if (d > 0) { C.cargo = Math.max(0, C.cargo - d); C.hitAcc += d; if (C.cargo <= 0) return end(ev, false, 'Cargaison détruite par les chocs'); }
   }
   if (C.hitAcc > 8) { ev.push({ t: 'toast', text: `Ça secoue : cargaison ${Math.round(C.cargo)} %`, ms: 1600 }); C.hitAcc = 0; }
@@ -64,5 +64,13 @@ export function tick(dt, info) {
   }
   return ev;
 }
-function end(ev, ok, reason) { C.state = 'end'; C.ok = ok; C.reason = reason; setLoad(0); ev.push({ t: 'end', ok, reason }); return ev; }
+function end(ev, ok, reason) { C.state = 'end'; C.ok = ok; C.reason = reason; setLoad(0); C.reward = payout(ok); ev.push({ t: 'end', ok, reason }); return ev; }
+// Gain du contrat (en crédits, c'est aussi le score) : chaque livraison payée selon l'état de la cargaison,
+// puis, si le contrat est rempli, prime au carburant restant et prime de temps. Échec : livraisons faites payées à moitié.
+export const PAY = { trip: 600, perL: 20, timePar: 900, perS: .5 };
+export function payout(ok) {
+  const trips = C.quality.reduce((a, q) => a + Math.round(PAY.trip * q / 100), 0) * (ok ? 1 : .5);
+  const fuel = ok ? Math.round(C.fuel * PAY.perL) : 0, time = ok ? Math.round(Math.max(0, PAY.timePar - C.t) * PAY.perS) : 0;
+  return { trips: Math.round(trips), fuel, time, total: Math.round(trips) + fuel + time };
+}
 export { CARGO_KG, BRIDGE_LIMIT };

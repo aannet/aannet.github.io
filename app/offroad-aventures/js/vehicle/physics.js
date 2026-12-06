@@ -2,7 +2,7 @@
 // Dépend seulement des classes mathématiques de three (pas du rendu) : testable sous Node.
 import { Vector3 as V3, Quaternion } from 'three';
 import { PI, clamp, wrap, smooth } from '../util.js';
-import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, WINCH_LEN, BR } from '../world/terrain.js';
+import { W, S, sample, wl, current, MU, MUK, KP, CRR, mudSink, mudDig, BR } from '../world/terrain.js';
 
 export const PH = 1 / 240;                         // pas fixe de la physique
 export const REST = .55, RAD = .42;                // suspension au repos, rayon de roue
@@ -24,6 +24,13 @@ const GEARS = { H: { f0: 13500, vmax: 11, iw: 4 }, L: { f0: 21000, vmax: 4.2, iw
 // Réglages de la boue et des différentiels (exposés pour les tests de réglage)
 export const TUNE = { pre: .55, bias: 3, bull: .4, dig: .035, settle: .16, slick: .35, lug: .35, dpow: 2 };
 let PRE = TUNE.pre, BIAS = TUNE.bias;
+// Fiche du véhicule, lue en direct par la physique, le contrat et le jeu. Les améliorations la modifient (game/upgrades.js).
+//   mudGrip : adhérence dans la boue · slick : perte d'adhérence quand la roue s'enfonce · lug : couple gardé en gamme haute dans la boue
+//   wade : profondeur d'eau avant que le moteur ne se noie · shockMin / shockMul : seuil et poids des chocs sur la cargaison
+//   winchLen / winchPull : longueur du câble, effort de calage du treuil · tank : réservoir (L)
+//   power / vmax / fuelMul : poussée, vitesse de roue max et consommation relatives
+export const VEH_BASE = { mudGrip: 1, slick: TUNE.slick, lug: TUNE.lug, wade: 1.05, shockMin: 4, shockMul: 1, winchLen: 30, winchPull: 38000, tank: 28, power: 1, vmax: 1, fuelMul: 1 };
+export const VEH = { ...VEH_BASE };
 export const gearDef = () => ctrl.gear > 0 ? (drive.low ? GEARS.L : GEARS.H) : (drive.low ? GEARS.RL : GEARS.R);
 // Courbe d'adhérence : montée jusqu'au pic (glissement kp), puis décroissance vers muk quand ça patine.
 function mu(kap, mup, muk, kp) {
@@ -87,11 +94,11 @@ export function step(dt) {
   const g = gearDef(), cs = Math.cos(ctrl.steer), sn = Math.sin(ctrl.steer);
   let wm = 0; for (const wh of wheels) wm += wh.omega; wm /= 4; phys.wmean = wm;
   // poussée totale selon la vitesse moyenne des roues (différentiels ouverts : une roue qui patine fait chuter le couple de toutes)
-  const rv = Math.max(0, ctrl.gear * wm * RAD / g.vmax), fTot = ctrl.throttle * g.f0 * clamp(1 - rv * rv, 0, 1);   // couple plein à bas régime, chute près de vmax
+  const rv = Math.max(0, ctrl.gear * wm * RAD / (g.vmax * VEH.vmax)), fTot = ctrl.throttle * g.f0 * VEH.power * clamp(1 - rv * rv, 0, 1);   // couple plein à bas régime, chute près de vmax
   // gamme haute dans la boue : à bas régime le moteur s'écroule sous la charge (il faut des tours, donc du patinage).
   //   La gamme courte reste dans sa plage de couple ; sur sol ferme l'embrayage compense, pas de pénalité.
   let mudN = 0; for (const wh of wheels) if (wh.contact && wh.surf === 8) mudN++;
-  const lugF = drive.low ? 1 : 1 - (1 - TUNE.lug) * (mudN / 4) * (1 - smooth(0, .25, rv));
+  const lugF = drive.low ? 1 : 1 - (1 - VEH.lug) * (mudN / 4) * (1 - smooth(0, .25, rv));
   const fEng = fTot * lugF;
   const Tw = ctrl.gear * fEng * RAD / 4, Tb = ctrl.brake * 2800 + (ctrl.hold ? 2500 : 0);
   const SUBW = 8, h = dt / SUBW;
@@ -107,7 +114,7 @@ export function step(dt) {
     wh.inW = wh.cp.y < wl(wh.cp.x, wh.cp.z) - .05; const sf = wh.inW ? 0 : wh.surf;
     wh.mup = wh.inW ? .5 : MU[sf]; wh.muk = wh.inW ? .36 : MUK[sf]; wh.kp = wh.inW ? .2 : KP[sf]; wh.fxs = 0;
     // boue : plus la roue est enfoncée, plus le fond est gras (chaque roue a son adhérence propre)
-    if (sf === 8) { const sk = Math.min(1, mudSink(wh.cp.x, wh.cp.z) / .3); wh.mup *= 1 - TUNE.slick * sk; wh.muk *= 1 - TUNE.slick * sk; }
+    if (sf === 8) { const sk = Math.min(1, mudSink(wh.cp.x, wh.cp.z) / .3), g = VEH.mudGrip * (1 - VEH.slick * sk); wh.mup *= g; wh.muk *= g; }
   }
   // 2) dynamique des roues en sous-pas. Différentiels ouverts à glissement limité : le couple transmis
   //    suit la roue qui accroche le moins (55 % garantis) ; « Bloc. » rend tout rigide.
@@ -212,7 +219,7 @@ function bridgeStep(dt) {
 // --- Treuil (pare-chocs avant). Câble de 30 m, raide quand il est tendu, mou sinon.
 //     Le moteur du treuil enroule à vitesse constante tant que l'effort reste sous la charge de calage.
 export const HOOK = new V3(0, -.3, 2.45), HOOK_R = new V3(0, -.3, -2.42);   // treuil avant, point de traction arrière (câble renvoyé)
-const WK = 120000, WC = 9000, TSTALL = 38000, TMAX = 90000;
+const WK = 120000, WC = 9000, TMAX = 90000;   // longueur et effort de calage : VEH.winchLen, VEH.winchPull
 export const winch = { on: false, rear: false, a: new V3(), L: 0, d: 0, mode: 0, T: 0, Ts: 0, anchor: null, hook: new V3() };
 const _wh = new V3(), _wd = new V3(), _wr = new V3(), _wv = new V3();
 export function hookWorld(out = _wh, rear = winch.rear) { return out.copy(rear ? HOOK_R : HOOK).applyQuaternion(car.q).add(car.p); }
@@ -222,7 +229,7 @@ export function winchCandidates(max = 8) {
   const hf = hookWorld(new V3(), false), hr = hookWorld(new V3(), true), out = [];
   for (const a of W.anchors) {
     const ex = a.x - car.p.x, ez = a.z - car.p.z, c = (ex * fx + ez * fz) / ((Math.hypot(ex, ez) || 1) * fl), rear = c < -.35, h = rear ? hr : hf;
-    const d = Math.hypot(a.x - h.x, a.z - h.z); if (d > WINCH_LEN - .5 || d < 2.2) continue;
+    const d = Math.hypot(a.x - h.x, a.z - h.z); if (d > VEH.winchLen - .5 || d < 2.2) continue;
     out.push({ a, d, rear, score: d + (rear ? 10 : (1 - c) * 6) });
   }
   return out.sort((p, q) => p.score - q.score).slice(0, max);
@@ -243,9 +250,9 @@ function winchForce(dt) {
   if (T > 0) applyAt(_vp.copy(D).multiplyScalar(T), r);
   winch.T = T; winch.Ts += (T - winch.Ts) * Math.min(1, dt * 8);
   if (winch.mode > 0) {
-    const sp = d < winch.L - .05 ? 1.6 : .7 * clamp(1 - T / TSTALL, 0, 1);       // reprend le mou vite, puis tire
+    const sp = d < winch.L - .05 ? 1.6 : .7 * clamp(1 - T / VEH.winchPull, 0, 1);       // reprend le mou vite, puis tire
     winch.L = Math.max(2.4, winch.L - sp * dt); if (winch.L <= 2.4) winch.mode = 0;
-  } else if (winch.mode < 0) winch.L = Math.min(WINCH_LEN, winch.L + .9 * dt);
+  } else if (winch.mode < 0) winch.L = Math.min(VEH.winchLen, winch.L + .9 * dt);
 }
 
 // Joystick « absolu » : on pousse vers une direction de l'écran, le 4x4 braque et avance.

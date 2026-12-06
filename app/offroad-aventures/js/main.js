@@ -4,8 +4,12 @@ import { water, buildView, updateMud, updateBridge } from './render/world-view.j
 import { W, MUD, ROCK, S, generate, sample, wl, SURF, inGully, meadowAt } from './world/terrain.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from './vehicle/physics.js';
 import { drawCable, drawMarks, screenOf } from './render/winch-view.js';
-import { carG, wheelViz, dirtU, cargoG } from './vehicle/model.js';
-import { C, tick as contractTick, startContract, target as contractTarget, TANK } from './game/contract.js';
+import { carG, wheelViz, dirtU, cargoG, setKit } from './vehicle/model.js';
+import { C, tick as contractTick, startContract, target as contractTarget } from './game/contract.js';
+import { VEH } from './vehicle/physics.js';
+import { applyUpgrades } from './game/upgrades.js';
+import { P, loadProfile, recordContract, dailySeed } from './game/save.js';
+import { initGarage, openGarage, fmtCr } from './ui/garage.js';
 import { buildContractView, updateContractView } from './render/contract-view.js';
 import { buildMap, reveal, drawMap } from './ui/map.js';
 import { updateGrass, trampleGrass, setGrassDensity, getGrassDensity, resetGrass, grass } from './render/grass.js';
@@ -30,12 +34,16 @@ function newIsle(sd) {
   newContract();
   resetBirds(); clearWaterFX(); clearMarks(); resetGrass(); tgt.copy(car.p); G.dirt = 0; dirtU.value = 0;
   try { history.replaceState(null, '', '#ile-' + sd); } catch (e) {}
-  $('isleName').textContent = 'Île ' + sd;
+  $('isleName').textContent = sd === dailySeed() ? 'Île du jour' : 'Île ' + sd;
 }
+// progression : crédits, améliorations (fiche véhicule + équipements visibles)
+function refreshProfile() { applyUpgrades(P.owned); setKit(P.owned); $('garState').textContent = fmtCr(P.money); const ds = dailySeed(); $('dailyState').textContent = P.best[ds] ? 'record ' + fmtCr(P.best[ds]) : 'n° ' + ds; }
+loadProfile(); refreshProfile();
+initGarage(u => { refreshProfile(); toast(`${u.name} installé`, 2000); burst(700, .3, .4, 'thud'); });
 
 // --- contrat : départ au dépôt, deux livraisons au camp
 function newContract() {
-  clearTimeout(G.endTimer); startContract(); cargoG.visible = false; $('endc').classList.remove('on');
+  clearTimeout(G.endTimer); G.rec = null; startContract(); cargoG.visible = false; $('endc').classList.remove('on');
   respawn(W.spawn.x, W.spawn.z, W.spawn.yaw); G.safe = { ...W.spawn }; G.revT = 0; G.meadHint = false; reveal(car.p.x, car.p.z, 45);
 }
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -43,6 +51,9 @@ function showEnd(ok, reason) {
   const el = $('endc'); el.classList.toggle('ok', ok); el.classList.toggle('ko', !ok);
   $('endT').textContent = ok ? 'Contrat rempli' : 'Contrat échoué';
   $('endP').textContent = ok ? `${C.need} chargements livrés au camp.` : reason + (C.done ? ` — ${C.done}/${C.need} livré${C.done > 1 ? 's' : ''}.` : '.');
+  const R = C.reward || { total: 0, trips: 0, fuel: 0, time: 0 }, rec = G.rec || { best: 0, record: false };
+  $('eG').textContent = '+' + fmtCr(R.total); $('eGd').textContent = ok ? `livraisons ${fmtCr(R.trips)} · carburant restant ${fmtCr(R.fuel)} · temps ${fmtCr(R.time)}` : (R.total ? 'livraisons faites, payées à moitié' : 'rien de livré');
+  $('eB').textContent = rec.record ? 'nouveau record' : rec.best ? fmtCr(rec.best) : '—'; $('eB').classList.toggle('rec', rec.record);
   $('eT').textContent = fmtT(C.t); $('eD').textContent = Math.round(C.dist) + ' m'; $('eF').textContent = C.used.toFixed(1) + ' L'; $('eJ').textContent = C.jerTaken + ' / ' + (W.contract?.jer.length || 0); $('eQ').textContent = C.quality.length ? C.quality.map(q => Math.round(q) + ' %').join(' · ') : '—';
   el.classList.add('on'); $('eAgain').focus();
 }
@@ -54,11 +65,14 @@ function onContract(ev) {
     else if (e.t === 'jerrican') { burst(1400, .2, .3); toast('+12 L de carburant', 1600); }
     else if (e.t === 'creak') { impact(2); burst(220, .6, .5); toast('Le pont craque : trop lourd !', 2000); }
     else if (e.t === 'break') { impact(6); burst(160, 1.2, .7, 'thud'); toast('Le pont cède !', 2200); }
-    else if (e.t === 'end') { cargoG.visible = false; clearTimeout(G.endTimer); G.endTimer = setTimeout(() => { if (C.state === 'end') showEnd(e.ok, e.reason); }, e.ok ? 600 : 1500); }
+    else if (e.t === 'end') { G.rec = recordContract(W.seed, C.reward, e.ok); refreshProfile(); cargoG.visible = false; clearTimeout(G.endTimer); G.endTimer = setTimeout(() => { if (C.state === 'end') showEnd(e.ok, e.reason); }, e.ok ? 600 : 1500); }
   }
 }
 $('eAgain').onclick = () => newContract();
 $('eNew').onclick = () => newIsle(Math.floor(Math.random() * 90000) + 10000);
+$('eGar').onclick = () => openGarage();
+$('bGarage').onclick = () => { menu(false); openGarage(); };
+$('bDaily').onclick = () => { menu(false); newIsle(dailySeed()); toast('Île du jour : la même pour tout le monde aujourd\'hui', 2600); };
 // carte : met le jeu en pause tant qu'elle est ouverte
 let mapOn = false;
 function openMap(on) { mapOn = on; $('mapv').classList.toggle('on', on); if (on) $('mapX').focus(); }
@@ -238,8 +252,8 @@ function frame(now) {
     // états de jeu : noyade, flanc, dernier point sûr
     const gh = sample(car.p.x, car.p.z), wlc = wl(car.p.x, car.p.z), depth = wlc - gh;
     if (!G.stalled) {
-      if (depth > 1.05 && car.p.y < wlc + .55) { G.drownT += dt; if (G.drownT > .4) { G.stalled = 2.6; G.drowned = true; toast('Moteur noyé — retour au rivage', 2400); impact(4); } } else G.drownT = 0;
-      if (depth > .55 && depth <= 1.05 && Math.random() < dt * .8) toast('Gué profond', 900);
+      if (depth > VEH.wade && car.p.y < wlc + .55) { G.drownT += dt; if (G.drownT > .4) { G.stalled = 2.6; G.drowned = true; toast('Moteur noyé — retour au rivage', 2400); impact(4); } } else G.drownT = 0;
+      if (depth > .55 && depth <= VEH.wade && Math.random() < dt * .8) toast('Gué profond', 900);
     } else { G.stalled -= dt; if (G.stalled <= 0) respawn(G.safe.x, G.safe.z, G.safe.yaw); }
     if (phys.sub > .04 && G.prevSub <= .04 && car.v.length() > 2.5) {
       for (let i = 0; i < 46; i++) { const a = Math.random() * 2 * PI, s = 1 + Math.random() * 3; emit(car.p.x + Math.cos(a) * 1.4, wlc + .1, car.p.z + Math.sin(a) * 2, Math.cos(a) * s + car.v.x * .3, 3 + Math.random() * 3.5, Math.sin(a) * s + car.v.z * .3, .9, .35, .7, .93, .97, 1, .9, 9.8, .6); }
@@ -317,7 +331,7 @@ function frame(now) {
     if (G.hudT <= 0) {
       G.hudT = .1; const cw = wheels.find(w => w.contact);
       updObjective();
-      $('fuelL').textContent = Math.ceil(C.fuel); $('fuelBar').style.width = (C.fuel / TANK * 100) + '%'; $('fuel').classList.toggle('low', C.fuel < 5);
+      $('fuelL').textContent = Math.ceil(C.fuel); $('fuelBar').style.width = (C.fuel / VEH.tank * 100) + '%'; $('fuel').classList.toggle('low', C.fuel < 5);
       $('mass').hidden = !cargoG.visible; $('cargo').hidden = !cargoG.visible; $('cargo').textContent = '▣ ' + Math.round(C.cargo) + ' %'; $('cargo').classList.toggle('bad', C.cargo < 50); $('mass').textContent = ((2200 + (cargoG.visible ? W.contract.kg : 0)) / 1000).toFixed(2).replace('.', ',') + ' t';
       $('bGear').textContent = ctrl.gear > 0 ? 'D' : 'R'; $('bGear').classList.toggle('rev', ctrl.gear < 0);
       updateHud({ kmh: Math.round(Math.abs(spd) * 3.6), gear: (ctrl.gear > 0 ? 'D' : 'R') + (drive.low ? '·L' : '') + (drive.lock ? '·B' : ''), pitch: Math.asin(clamp(_f.y, -1, 1)) * 180 / PI, roll: Math.asin(clamp(-_r.y, -1, 1)) * 180 / PI,

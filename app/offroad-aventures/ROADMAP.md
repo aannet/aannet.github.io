@@ -1,7 +1,7 @@
 # Offroad Adventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.10.5 (accueil, nom Offroad Adventures) · prochaine : 0.11.0 (M4) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 6 déc. 2026 · version en ligne : 0.11.0 (M4, garage et progression) · prochaine : v1.0 après les tests de M4 · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -169,10 +169,13 @@ Reporté (mesure A/B sur le S23 d'abord) : flou derrière les panneaux, ombres d
 - [x] Tests : rocher et souche cachés (à fond / au pas), placement des bosses ; empreinte réenregistrée (couleurs du sol et prairies, relief inchangé).
 - [x] v0.10.3 : deux fois plus de prairies hautes, ~10 par île (7 à 13), 18 % de l'herbe en moyenne, jusqu'à trois sur le chemin du contrat.
 
-### M4 · méta — v0.11.0
-- Argent, 5 améliorations à effet mécanique lisible (pneus boue, snorkel, blocages, treuil, galerie).
-- Sauvegarde locale, île du jour à graine fixe, score temps / carburant.
-- Fini quand : l'envie de relancer une session existe chez au moins 3 testeurs sur 5.
+### M4 · méta — v0.11.0 (6 déc., en test)
+- [x] Crédits par contrat (= score) : livraisons payées selon l'état de la cargaison (600 cr chacune), carburant restant (20 cr/L), temps sous 15 min (0,5 cr/s). Échec : livraisons faites payées à moitié.
+- [x] Garage, 5 améliorations lues en direct par la physique (fiche véhicule `VEH`) : pneus boue (900), galerie 28 → 40 L (700), suspension renforcée, chocs ×0,5 (1 200), treuil 45 m et +60 % (1 000), moteur préparé +20 % de couple (1 500). Jerricans, plaques et pneus élargis visibles sur le 4x4.
+- [x] Sauvegarde locale (crédits, améliorations, record par île), séparée du monde généré ; île du jour à graine datée ; record affiché en fin de contrat.
+- [x] Tests : effet de chaque amélioration, gains, record, achat refusé sans crédits, île du jour stable.
+- Écarts au plan : le snorkel est remplacé par le moteur préparé (rivière à 1,45 m presque partout, gué emporté par le courant : un snorkel n'y changeait rien ; il faudrait un passage profond, essai non concluant). « Blocages » existait déjà au volant. Le découpage de `main.js` et `terrain.js` est reporté.
+- [ ] Fini quand : l'envie de relancer une session existe chez au moins 3 testeurs sur 5.
 
 **v1.0** = M4 validé.
 
