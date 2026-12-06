@@ -27,12 +27,16 @@ export function brAt(u) {   // flèche, pente de flèche, roulis à l'abscisse u
 const _br = { d: 0, s: 0, r: 0 };
 // Zones de boue : MUDS[0] === MUD (abords du gué), puis les fonds de vallée.
 export const MUDS = [];
+// Champ de rochers : grille fine (25 cm) de hauteurs de blocs posées sur le terrain.
+// Corniche : grille fine de hauteurs absolues (NaN hors chaussée) qui remplace le terrain.
+export const CORN = { on: false, x0: 0, z0: 0, n: 0, m: 0, cs: .25, hg: null };
+export const ROCK = { on: false, x0: 0, z0: 0, n: 0, m: 0, cs: .25, hgt: null, cx: 0, cz: 0, ax: 0, az: 1, L: 0, Wd: 0 };
 export function zoneAt(x, z, pad = 0) { for (const M of MUDS) { const mx = (x - M.x0) / M.cs, mz = (z - M.z0) / M.cs; if (mx >= pad && mz >= pad && mx < M.n - 1 - pad && mz < M.n - 1 - pad) return M; } return null; }
 export const MUD = { on: false, x0: 0, z0: 0, n: 0, cs: .25, cx: 0, cz: 0, R: 0, side: 1, soft: null, depth: null, base: null, dirty: null };
 
 // État du monde courant, partagé par la physique, le rendu et le jeu.
 export const W = {
-  seed: 0, contract: null, ridge: [], river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
+  seed: 0, contract: null, corniche: null, rock: null, ridge: [], river: [], bridge: null, ford: null, crossings: [], perches: [], gully: null, planks: null,
   spawn: { x: 0, z: 0, yaw: 0 }, obstacles: [], fordMarks: [],
   decor: { pine: [], oak: [], palm: [], rock: [], stump: [] }, geo: null, anchors: [],
 };
@@ -50,9 +54,10 @@ export function current(x, z, o) {
 }
 export const nearRiver = (x, z, m) => W.river.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.w + m) ** 2);
 const crossUV = (c, x, z) => { const dx = x - c.cx, dz = z - c.cz; return [dx * c.ax + dz * c.az, dx * c.tx + dz * c.tz]; };
-export const onRoad = (x, z) => W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 2.4 && ((u > -c.LA - 16 && u < -c.LA + 1.5) || (u > c.LB - 1.5 && u < c.LB + 16)); });
+export const onRoad = (x, z) => W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 2.4 && ((u > -c.LA - 16 && u < -c.LA + 1.5) || (u > c.LB - 1.5 && u < c.LB + 16)); }) || inCorniche(x, z, -.9);
 const nearCross = (x, z) => W.crossings.some(c => { const [u, v] = crossUV(c, x, z); return Math.abs(v) < 6 && u > -c.LA - 18 && u < c.LB + 18; });
 // Ravin : distance au ravin (m) dans son repère, pour l'éviter (décor, boue, départ).
+export const inCorniche = (x, z, m) => { const c = W.corniche; if (!c) return false; for (const p of c.pts) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (2.6 + m) ** 2) return true; return false; };
 export const inGully = (x, z, m) => { const g = W.gully; if (!g) return false; const dx = x - g.cx, dz = z - g.cz, s = dx * g.gx + dz * g.gz, a = dx * g.nx + dz * g.nz; return (Math.abs(s) < g.L + m && Math.abs(a) < g.wt + m) || (Math.abs(s) < 3.5 + m && Math.abs(a) < 18); };   // + couloir d'approche des planches
 
 // Échantillonne la surface (terrain à facettes + tablier du pont) : hauteur, pente, type de sol.
@@ -79,6 +84,29 @@ export function sample(x, z, yref = 1e9) {
       S.dx -= ((d10 - d00) * (1 - az) + (d11 - d01) * az) / M.cs;
       S.dz -= (d1 - d0) / M.cs;
       if (M.soft[Math.round(mz) * n + Math.round(mx)] > .15) S.t = 8;
+    }
+  }
+  if (CORN.on) {
+    const C2 = CORN, mx = (x - C2.x0) / C2.cs, mz = (z - C2.z0) / C2.cs;
+    if (mx >= 0 && mz >= 0 && mx < C2.n - 1 && mz < C2.m - 1) {
+      const i = mx | 0, j = mz | 0, ax = mx - i, az = mz - j, q = j * C2.n + i, G = C2.hg, n = C2.n, g00 = G[q], g10 = G[q + 1], g01 = G[q + n], g11 = G[q + n + 1];
+      if (g00 === g00 && g10 === g10 && g01 === g01 && g11 === g11) {
+        const g0 = g00 + (g10 - g00) * ax, g1 = g01 + (g11 - g01) * ax;
+        S.h = g0 + (g1 - g0) * az; S.dx = ((g10 - g00) * (1 - az) + (g11 - g01) * az) / C2.cs; S.dz = (g1 - g0) / C2.cs;
+        if (Math.hypot(S.dx, S.dz) < .4) S.t = 4; else S.t = 5;
+      }
+    }
+  }
+  if (ROCK.on) {
+    const R = ROCK, mx = (x - R.x0) / R.cs, mz = (z - R.z0) / R.cs;
+    if (mx >= 0 && mz >= 0 && mx < R.n - 1 && mz < R.m - 1) {
+      const i = mx | 0, j = mz | 0, ax = mx - i, az = mz - j, q = j * R.n + i, G = R.hgt, n = R.n;
+      const g00 = G[q], g10 = G[q + 1], g01 = G[q + n], g11 = G[q + n + 1];
+      if (g00 || g10 || g01 || g11) {
+        const g0 = g00 + (g10 - g00) * ax, g1 = g01 + (g11 - g01) * ax;
+        S.h += g0 + (g1 - g0) * az; S.dx += ((g10 - g00) * (1 - az) + (g11 - g01) * az) / R.cs; S.dz += (g1 - g0) / R.cs;
+        if (Math.max(g00, g10, g01, g11) > .04) S.t = 5;
+      }
     }
   }
   const b = W.bridge;
@@ -205,7 +233,7 @@ function createValleyMud(sd) {
     const cands = [];
     for (let t = 0; t < 1400; t++) {
       const x = (rv() - .5) * 250, z = (rv() - .5) * 250, h = sample(x, z), sl = Math.hypot(S.dx, S.dz);
-      if (h < 1.6 || h > 28 || sl > slMax || nearRiver(x, z, 12) || inGully(x, z, 10) || nearBridge(x, z) || Math.hypot(x - W.spawn.x, z - W.spawn.z) < 45) continue;
+      if (h < 1.6 || h > 28 || sl > slMax || nearRiver(x, z, 18) || inGully(x, z, 10) || nearBridge(x, z) || Math.hypot(x - W.spawn.x, z - W.spawn.z) < 45 || (W.ford && Math.hypot(x - W.ford.x, z - W.ford.z) < 42) || inCorniche(x, z, 14)) continue;
       let ring = 0, ok = true;
       for (let a = 0; a < 8 && ok; a++) for (const r of [8, 16]) { const px = x + Math.cos(a * .785) * r, pz = z + Math.sin(a * .785) * r, ph = sample(px, pz); if (ph - wl(px, pz) < .4 || Math.hypot(S.dx, S.dz) > ringMax) ok = false; ring += ph - h; }
       if (ok) cands.push({ x, z, score: ring / 16 });       // > 0 : cuvette
@@ -223,7 +251,7 @@ function createValleyMud(sd) {
 // Génère l'île complète pour une graine. L'ordre des tirages aléatoires est figé :
 // le changer modifierait toutes les îles déjà partagées (#ile-N).
 export function generate(sd) {
-  W.seed = sd; MUD.on = false; MUDS.length = 0; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);
+  W.seed = sd; ROCK.on = false; CORN.on = false; W.rock = null; W.planks = null; W.gully = null; W.corniche = null; W.contract = null; W.ridge = []; MUD.on = false; MUDS.length = 0; HL.fill(0); const rnd = mulberry(sd * 9301 + 49297);   // rien de l'île précédente ne doit influencer celle-ci
   const n1 = perlin(rnd), n2 = perlin(rnd), n3 = perlin(rnd);
   const fbm = (x, z) => n1(x, z) * .55 + n2(x * 2.03, z * 2.03) * .28 + n3(x * 4.1, z * 4.1) * .14 + n1(x * 8.3 + 5, z * 8.3) * .06;
   const hFn = (x, z, val = 1, mb = 0) => {
@@ -341,6 +369,7 @@ export function generate(sd) {
     }
   }
   placeGully(sd);
+  placeCorniche(sd);
   // --- facettes : type de sol et couleur par triangle
   const tri = N * N * 2, pos = new Float32Array(tri * 9), nor = new Float32Array(tri * 9), col = new Float32Array(tri * 9);
   const C = {}; ['d0e0b4', '2a6a73', 'c9b27c', 'ead7a2', '6f9a45', '8db35a', 'a6a560', '8c7550', '8a8580', 'aaa59b', 'a39a86', '3d6f6a', '9b7f55'].forEach(h => C[h] = new Color('#' + h));
@@ -373,6 +402,7 @@ export function generate(sd) {
   W.geo = { pos, nor, col };
 
   // --- point de départ : sur la plage, face à l'intérieur
+  W.spawn = { x: 0, z: 0, yaw: 0 };
   for (let tries = 0; tries < 200; tries++) {
     const a = rnd() * 2 * PI; let r = 165, ok = false;
     while (r > 10) { const x = Math.sin(a) * r, z = Math.cos(a) * r; if (sample(x, z) > .45) { ok = true; break; } r -= 1; }
@@ -402,7 +432,7 @@ export function generate(sd) {
     for (let a = 0; a < count * 40 && n < count; a++) {
       const x = (rnd() - .5) * 300, z = (rnd() - .5) * 300, h = sample(x, z), sl = Math.hypot(S.dx, S.dz), t = S.t;
       if (Math.hypot(x - W.spawn.x, z - W.spawn.z) < 12 || !test(h, sl, t, x, z)) continue;
-      if (wl(x, z) > h - .4 || nearRiver(x, z, 2.5) || nearCross(x, z) || inGully(x, z, 2.5)) continue;
+      if (wl(x, z) > h - .4 || nearRiver(x, z, 2.5) || nearCross(x, z) || inGully(x, z, 2.5) || inCorniche(x, z, 1)) continue;
       if (W.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + rad * 1.6)) continue;
       const s = lerp(sMin, sMax, rnd()), ry = rnd() * 2 * PI;
       const sy = rock ? s * lerp(.5, .85, rnd()) : s;
@@ -442,6 +472,7 @@ export function generate(sd) {
     }
   }
   placeContract(sd);
+  placeRocks(sd);
   placeAnchors(sd);
   return W;
 }
@@ -549,6 +580,7 @@ function placeContract(sd) {
   }
   // points de vue : sommets dégagés (cairn) qui dévoilent la carte autour
   const views = [];
+  if (W.corniche) { const t0 = W.corniche.top; views.push({ x: t0.x, z: t0.z, h: sample(t0.x, t0.z), seen: false, corniche: true }); clearAround(t0.x, t0.z, 3); W.obstacles.push({ x: t0.x, z: t0.z, r: .6, top: t0.h + 1.8, d: 2 }); }
   for (let t = 0; t < 2500 && views.length < 3; t++) {
     const x = (rc() - .5) * 260, z = (rc() - .5) * 260, h = sample(x, z);
     if (h < 14 || Math.hypot(S.dx, S.dz) > .3 || !free(x, z, 3) || views.some(v => Math.hypot(v.x - x, v.z - z) < 90)) continue;
@@ -557,6 +589,121 @@ function placeContract(sd) {
     views.push({ x, z, h, seen: false }); clearAround(x, z, 3); W.obstacles.push({ x, z, r: .6, top: h + 1.8, d: 2 });
   }
   W.contract = { dock, camp, jer, views, need: 2, kg: CARGO_KG, route: best ? { ratio: best.ratio, len: best.dO } : null };
+}
+
+// Route praticable du dépôt au camp (cases de 1,6 m), en descendant le champ de distances.
+export function routePath(a, b) {
+  const D = reachFrom(a.x, a.z, false), out = []; let c = cellOf(b.x, b.z); if (D[c] === Infinity) return out;
+  for (let it = 0; it < 3000 && D[c] > 0; it++) {
+    const ci = c % N, cj = (c / N) | 0; let nb = c;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue; const n = nj * N + ni; if (D[n] < D[nb]) nb = n; }
+    if (nb === c) break; c = nb; out.push({ x: -HALF + (c % N + .5) * CS, z: -HALF + ((c / N | 0) + .5) * CS, d: D[c] });
+  }
+  return out.reverse();
+}
+
+// Champ de rochers posé en travers de la route du camp, sur une pente douce (aléatoire séparé).
+function placeRocks(sd) {
+  const k = W.contract; if (!k) return;
+  const rr = mulberry(sd * 31 + 61), path = routePath(k.dock, k.camp); if (path.length < 30) return;
+  const L = 24, Wd = 15;
+  let best = null;
+  for (let i = 8; i < path.length - 8; i++) {
+    const p = path[i], q = path[Math.min(path.length - 1, i + 5)], ax = q.x - path[i - 5].x, az = q.z - path[i - 5].z, al = Math.hypot(ax, az) || 1, h = sample(p.x, p.z), sl = Math.hypot(S.dx, S.dz);
+    if (h - wl(p.x, p.z) < 1 || sl > .3 || nearRiver(p.x, p.z, 12) || inGully(p.x, p.z, 10) || zoneAt(p.x, p.z, -50)) continue;
+    if (Math.hypot(p.x - k.dock.x, p.z - k.dock.z) < 30 || Math.hypot(p.x - k.camp.x, p.z - k.camp.z) < 30 || Math.hypot(p.x - W.spawn.x, p.z - W.spawn.z) < 30) continue;
+    if (W.bridge && Math.hypot(p.x - W.bridge.cx, p.z - W.bridge.cz) < W.bridge.LA + W.bridge.LB + 12) continue;
+    if (W.ford && Math.hypot(p.x - W.ford.x, p.z - W.ford.z) < 25) continue;
+    let ok = true; for (let u = -L / 2 - 8; u <= L / 2 + 8 && ok; u += 3) { const x = p.x + ax / al * u, z = p.z + az / al * u; sample(x, z); if (Math.abs(S.dx * ax / al + S.dz * az / al) > .36) ok = false; }
+    for (const [u, v] of [[-L / 2, 0], [L / 2, 0], [0, -Wd / 2], [0, Wd / 2]]) { const x = p.x + ax / al * u - az / al * v, z = p.z + az / al * u + ax / al * v, hh = sample(x, z); if (hh - wl(x, z) < .8 || Math.hypot(S.dx, S.dz) > .55 || zoneAt(x, z)) ok = false; }
+    if (!ok) continue;
+    const cost = Math.abs(sl - .14) * 2 + Math.abs(i / path.length - .55) * .4;
+    if (!best || cost < best.cost) best = { cost, x: p.x, z: p.z, ax: ax / al, az: az / al, sl };
+  }
+  if (!best) return;
+  const R = ROCK, size = Math.hypot(L, Wd) + 2, n = Math.ceil(size / R.cs) + 1;
+  Object.assign(R, { cx: best.x, cz: best.z, ax: best.ax, az: best.az, L, Wd, n, m: n, x0: best.x - size / 2, z0: best.z - size / 2, hgt: new Float32Array(n * n) });
+  // blocs : dômes de 25 à 60 cm, plus serrés au milieu de la bande, sans laisser de ligne droite propre
+  const rocks = [], lA = lerp(2, 3.5, rr()), lF = rr() * 6.28, lane = u => lA * Math.sin(u * .22 + lF);   // une ligne sinueuse où les blocs restent bas
+  R.lane = { A: lA, F: lF };
+  for (let t = 0; t < 1500 && rocks.length < 72; t++) {
+    const u = (rr() - .5) * L, v = (rr() - .5) * Wd, edge = 1 - smooth(Wd * .3, Wd * .5, Math.abs(v)) * smooth(L * .35, L * .5, Math.abs(u)) * 0, dens = 1 - smooth(L * .38, L * .5, Math.abs(u));
+    if (rr() > dens) continue;
+    const r = lerp(.5, 1.15, rr()), hgt = lerp(.28, .65, rr() ** .8) * (.7 + .3 * edge) * (1 - smooth(.15, .42, best.sl) * .35);   // plus la pente est forte, plus les blocs sont bas
+    if (rocks.some(o => Math.hypot(o.u - u, o.v - v) < (o.r + r) * .5)) continue;
+    const inLane = 1 - smooth(1.1, 1.9, Math.abs(v - lane(u)));
+    rocks.push({ u, v, r, h: hgt * (1 - .62 * inLane), e: lerp(.7, 1.3, rr()), a: rr() * PI });
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = R.x0 + i * R.cs, z = R.z0 + j * R.cs, dx = x - R.cx, dz = z - R.cz, u = dx * R.ax + dz * R.az, v = -dx * R.az + dz * R.ax; let g = 0;
+    for (const o of rocks) { const du = u - o.u, dv = v - o.v, ca = Math.cos(o.a), sa = Math.sin(o.a), p1 = (du * ca + dv * sa) / o.e, p2 = (-du * sa + dv * ca) * o.e, rr2 = (p1 * p1 + p2 * p2) / (o.r * o.r); if (rr2 < 1) g = Math.max(g, o.h * Math.pow(1 - rr2, .55)); }
+    const dl = Math.abs(v - lane(u)); if (dl < 1.35 && Math.abs(u) < L / 2 + 1) g = Math.min(g, .18 + .3 * smooth(.95, 1.35, dl));   // la ligne : blocs plafonnés à 18 cm
+    R.hgt[j * n + i] = g;
+  }
+  R.on = true; R.rocks = rocks.length; W.rock = { cx: R.cx, cz: R.cz };
+  // dégager le décor
+  const inR = (x, z, m) => { const dx = x - R.cx, dz = z - R.cz, u = dx * R.ax + dz * R.az, v = -dx * R.az + dz * R.ax; return Math.abs(u) < L / 2 + m && Math.abs(v) < Wd / 2 + m; };
+  const acc = (x, z) => { const dx = x - R.cx, dz = z - R.cz, u = dx * R.ax + dz * R.az, v = -dx * R.az + dz * R.ax; return Math.abs(v) < 4 && Math.abs(u) < L / 2 + 16; };   // couloir d'accès dégagé
+  for (const kk in W.decor) W.decor[kk] = W.decor[kk].filter(d => !inR(d.x, d.z, 1.5) && !acc(d.x, d.z));
+  W.obstacles = W.obstacles.filter(o => !o.d || (!inR(o.x, o.z, 1.5) && !acc(o.x, o.z)));
+}
+export const inRocks = (x, z, m = 0) => { const R = ROCK; if (!R.on) return false; const dx = x - R.cx, dz = z - R.cz, u = dx * R.ax + dz * R.az, v = -dx * R.az + dz * R.ax; return Math.abs(u) < R.L / 2 + m && Math.abs(v) < R.Wd / 2 + m; };
+
+// Corniche : chemin taillé à flanc de colline qui monte en lacet doux vers un sommet (cairn),
+// penché vers le vide (dévers 7°), paroi côté amont, à-pic côté aval. Aléatoire séparé, creusé avant les facettes.
+function placeCorniche(sd) {
+  W.corniche = null;
+  const rc = mulberry(sd * 31 + 71), G = () => { const e = .8, h0 = sample(cx, cz); return [(sample(cx + e, cz) - h0) / e, (sample(cx, cz + e) - h0) / e]; };
+  let cx = 0, cz = 0, best = null;
+  const nearRidge = (x, z, m) => W.ridge.some(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < m * m);
+  for (let t = 0; t < 1400; t++) {
+    const tx = (rc() - .5) * 250, tz = (rc() - .5) * 250, th = sample(tx, tz);
+    if (th < 10 || th > 46 || Math.hypot(S.dx, S.dz) > .3 || nearRiver(tx, tz, 18) || nearRidge(tx, tz, 13) || inGully(tx, tz, 15)) continue;   // (le départ n'est pas encore connu ici : la plage est loin des sommets)
+    let top = true; for (let a = 0; a < 8 && top; a++) if (sample(tx + Math.cos(a * .785) * 10, tz + Math.sin(a * .785) * 10) > th + .2) top = false;
+    if (!top) continue;
+    // descente en lacet : on suit la courbe de niveau en perdant 14 cm par mètre
+    const dirS = rc() < .5 ? 1 : -1, a0 = rc() * 6.28; cx = tx + Math.cos(a0) * 6; cz = tz + Math.sin(a0) * 6;
+    let y = sample(cx, cz) - .2; const pts = [{ x: tx, z: tz, y: th - .1 }, { x: cx, z: cz, y }]; let steep = 0, ok = true;
+    for (let k = 0; k < 40; k++) {
+      let [gx, gz] = G(); const gl = Math.hypot(gx, gz); if (gl < .05) { ok = pts.length > 14; break; }
+      const ux = -gz / gl * dirS, uz = gx / gl * dirS; y -= 2 * .14;
+      let nx = cx + ux * 2, nz = cz + uz * 2;
+      for (let it = 0; it < 3; it++) { const hh = sample(nx, nz), sx = S.dx, sz = S.dz, s2 = sx * sx + sz * sz || 1; nx -= (hh - y) * sx / s2; nz -= (hh - y) * sz / s2; }
+      const st = Math.hypot(nx - cx, nz - cz); if (st > 3.5 || st < .8) { ok = pts.length > 14; break; }
+      cx = nx; cz = nz; sample(cx, cz); const sl = Math.hypot(S.dx, S.dz);
+      if (y < 3 || wl(cx, cz) > y - 1 || nearRiver(cx, cz, 6) || nearRidge(cx, cz, 10) || pts.some((p, i) => i < pts.length - 4 && Math.hypot(p.x - cx, p.z - cz) < 7)) { ok = pts.length > 14; break; }
+      if (sl > .33) steep++;
+      pts.push({ x: cx, z: cz, y });
+      if (sl < .18 && pts.length > 18) break;   // arrivé en bas
+    }
+    if (!ok || steep < 7) continue;
+    const score = steep + pts.length * .3;
+    if (!best || score > best.score) best = { score, pts, top: { x: tx, z: tz, h: th } };
+  }
+  if (!best) return;
+  const P = best.pts, HW = 1.9, TILT = .12;
+  // aval : côté où le terrain descend, pour chaque segment
+  const segs = []; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], ex = b.x - a.x, ez = b.z - a.z, el = Math.hypot(ex, ez) || 1, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, nx = -ez / el, nz = ex / el; const down = sample(mx + nx * 3, mz + nz * 3) < sample(mx - nx * 3, mz - nz * 3) ? 1 : -1; segs.push({ a, b, ex, ez, el, nx: nx * down, nz: nz * down }); }
+  // grille fine (25 cm) qui remplace le terrain sous la corniche : chaussée penchée, paroi amont, à-pic aval
+  const EX = HW + 3, x0 = Math.min(...P.map(p => p.x)) - EX - 1, x1 = Math.max(...P.map(p => p.x)) + EX + 1, z0 = Math.min(...P.map(p => p.z)) - EX - 1, z1 = Math.max(...P.map(p => p.z)) + EX + 1;
+  const cs = .25, n = Math.ceil((x1 - x0) / cs) + 1, m = Math.ceil((z1 - z0) / cs) + 1, hg = new Float32Array(n * m).fill(NaN);
+  const near = (x, z) => { let bd = 1e9, bs = null, bt = 0; for (const sg of segs) { let t = ((x - sg.a.x) * sg.ex + (z - sg.a.z) * sg.ez) / (sg.el * sg.el); t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - sg.a.x - sg.ex * t, z - sg.a.z - sg.ez * t); if (d < bd) { bd = d; bs = sg; bt = t; } } return { bd, bs, bt }; };
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const x = x0 + i * cs, z = z0 + j * cs, { bd, bs, bt } = near(x, z); if (bd > EX) continue;
+    const yr = bs.a.y + (bs.b.y - bs.a.y) * bt, lat = (x - bs.a.x - bs.ex * bt) * bs.nx + (z - bs.a.z - bs.ez * bt) * bs.nz, nat = sample(x, z), e = (Math.abs(lat) - HW) / (EX - HW);
+    let h;
+    if (Math.abs(lat) <= HW) h = yr - TILT * lat;
+    else if (lat > 0) { const edge = yr - TILT * HW; h = Math.min(edge, edge - (lat - HW) * 2.2); h = h + (Math.min(nat, h) - h) * smooth(.55, 1, e); }   // bord puis à-pic
+    else { const edge = yr + TILT * HW; h = Math.max(edge, edge + (-lat - HW) * 1.8); h = h + (Math.max(nat, edge) - h) * smooth(.4, 1, e); }                // paroi amont
+    hg[j * n + i] = h;
+  }
+  // le terrain grossier passe sous la corniche
+  for (let j = Math.max(0, Math.floor((z0 + HALF) / CS)); j <= Math.min(N, Math.ceil((z1 + HALF) / CS)); j++) for (let i = Math.max(0, Math.floor((x0 + HALF) / CS)); i <= Math.min(N, Math.ceil((x1 + HALF) / CS)); i++) {
+    const x = -HALF + i * CS, z = -HALF + j * CS, { bd, bs, bt } = near(x, z); if (bd > HW + 1.4) continue;
+    const yr = bs.a.y + (bs.b.y - bs.a.y) * bt; H[j * NP + i] = Math.min(H[j * NP + i], yr - TILT * HW - 1.4);
+  }
+  Object.assign(CORN, { on: true, x0, z0, n, m, cs, hg });
+  W.corniche = { pts: P, top: best.top, len: P.length * 2 };
 }
 
 // Points d'ancrage du treuil : arbres, rochers, et des souches posées autour de la boue

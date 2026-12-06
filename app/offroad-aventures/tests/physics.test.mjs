@@ -1,6 +1,6 @@
 // Tests de scénario de la physique, sans navigateur : node tests/physics.test.mjs
 // Chaque scénario pose le 4x4 quelque part sur une île à graine fixe, simule, puis vérifie un résultat jouable.
-import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide, reachFrom, cellOf } from '../js/world/terrain.js';
+import { generate, W, sample, wl, H, MUD, MUDS, BR, brAt, riverSide, reachFrom, cellOf, ROCK, CORN, S } from '../js/world/terrain.js';
 import { C, tick as contractTick, startContract, fuelRate, TANK } from '../js/game/contract.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, resetCar, worldToStick, PH, setLoad, load, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from '../js/vehicle/physics.js';
 
@@ -73,12 +73,12 @@ test('Accélération sur la plage : 0 → plus de 15 km/h en 4 s, sans se retour
   return { ok: kmh > 15 && kmh < 95 && up() > .8, info: `${kmh.toFixed(1)} km/h après 4 s` };
 });
 
-test('Traversée du gué à mi-gaz', () => {
+test('Traversée du gué aux deux tiers du gaz', () => {
   const f = W.ford; if (!f) return { ok: true, info: 'pas de gué sur cette île' };
   const sg = MUD.on && MUD.side < 0 ? -1 : 1, ax = -f.tz * sg, az = f.tx * sg, u0 = -(f.w + 6);   // part du côté sans boue
   place(f.x + ax * u0, f.z + az * u0, ax, az); run(1);
   let maxDepth = 0;
-  const t = run(25, hold(ax, az, .5), () => {
+  const t = run(25, hold(ax, az, .65), () => {
     const d = wl(car.p.x, car.p.z) - sample(car.p.x, car.p.z); maxDepth = Math.max(maxDepth, d);
     const u = (car.p.x - f.x) * ax + (car.p.z - f.z) * az; return u > f.w + 3;
   });
@@ -309,6 +309,40 @@ test('Contrat : chargé, le pont craque puis cède ; à vide, il tient', () => {
 test('Carburant : patiner à plein gaz vide le réservoir 5 fois plus vite que rouler tranquille', () => {
   const calm = fuelRate(.35, 1700, 650), spin = fuelRate(1, 3900, 650), idle = fuelRate(0, 800, 0);
   return { ok: spin / calm > 4 && TANK / (spin * 60) < 5 && TANK / (calm * 60) > 15, info: `ralenti ${(idle * 60).toFixed(2)} L/min, tranquille ${(calm * 60).toFixed(2)} L/min (${(TANK / calm / 60).toFixed(0)} min), patinage ${(spin * 60).toFixed(1)} L/min (${(TANK / spin / 60).toFixed(1)} min)` };
+});
+
+// --- rochers et corniche
+function rockRun(low, ped, follow) {
+  const R = ROCK; startContract(); C.state = 'deliver'; setLoad(W.contract.kg);
+  const lane = u => R.lane.A * Math.sin(u * .22 + R.lane.F), u0 = -R.L / 2 - 5, v0 = follow ? lane(-R.L / 2) : 0;
+  resetCar(R.cx + R.ax * u0 - R.az * v0, R.cz + R.az * u0 + R.ax * v0, Math.atan2(R.ax, R.az)); drive.low = drive.lock = low;
+  let pass = false;
+  for (let t = 0; t < 40; t += FRAME) {
+    const c = car.p, dx = c.x - R.cx, dz = c.z - R.cz, u = dx * R.ax + dz * R.az, v = -dx * R.az + dz * R.ax, q = car.q;
+    const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.y * q.y + q.x * q.x), lx = 1 - 2 * (q.y * q.y + q.z * q.z), lz = 2 * (q.x * q.z - q.w * q.y), ft = -fx * R.az + fz * R.ax, lt = -lx * R.az + lz * R.ax;
+    const want = -Math.max(-.45, Math.min(.45, (v - (follow ? lane(Math.min(R.L / 2, u + 2.5)) : v)) * .7)), steer = follow ? Math.max(-1, Math.min(1, (ft - want) * 4 * Math.sign(lt || 1))) : 0;
+    controlPilot(FRAME, { steer, pedal: ped }, 0); for (let i = 0; i < 4; i++) step(PH); contractTick(FRAME, { upY: up(), drowned: false });
+    if (C.state === 'end') break; if (u > R.L / 2 + 3) { pass = true; break; }
+  }
+  const r = { pass, cargo: C.cargo, dead: C.state === 'end' }; drive.low = drive.lock = false; setLoad(0); startContract(); return r;
+}
+test('Rochers : en gamme courte sur la bonne ligne on passe, à fond en gamme haute on casse ou on bute', () => {
+  if (!ROCK.on) return { ok: true, info: 'pas de champ de rochers sur la route de cette île' };
+  const fast = rockRun(false, .7, false), slow = [[.5, true], [.65, true], [.8, true]].map(([p, l]) => rockRun(true, p, l)).find(r => r.pass && r.cargo >= 60);
+  const fastBad = !fast.pass || fast.dead || fast.cargo < 80;
+  return { ok: !!slow && fastBad, info: `gamme courte sur la ligne : ${slow ? 'passe, cargaison ' + Math.round(slow.cargo) + ' %' : 'bloqué'} ; gamme haute à fond : ${fast.dead ? 'cargaison détruite' : fast.pass ? 'passe, cargaison ' + Math.round(fast.cargo) + ' %' : 'bute'}` };
+});
+test('Corniche : chaussée penchée vers le vide, un 4x4 chargé y tient à l\'arrêt, un écart de 3 m et il tombe', () => {
+  const co = W.corniche; if (!co) return { ok: true, info: 'pas de corniche sur cette île' };
+  // point le plus exposé : là où le vide est le plus profond à 4 m du bord
+  const P = co.pts; let i = 2, drop = 0;
+  for (let k = 2; k < P.length - 2; k++) { const ex = P[k + 1].x - P[k - 1].x, ez = P[k + 1].z - P[k - 1].z, el = Math.hypot(ex, ez), nx = -ez / el, nz = ex / el; const d = Math.max(P[k].y - sample(P[k].x + nx * 4.5, P[k].z + nz * 4.5, -99), P[k].y - sample(P[k].x - nx * 4.5, P[k].z - nz * 4.5, -99)); if (d > drop) { drop = d; i = k; } }
+  const a = P[i - 1], b = P[i + 1], ex = b.x - a.x, ez = b.z - a.z, el = Math.hypot(ex, ez), nx = -ez / el, nz = ex / el;
+  const down = sample(P[i].x + nx * 3, P[i].z + nz * 3) < sample(P[i].x - nx * 3, P[i].z - nz * 3) ? 1 : -1;
+  sample(P[i].x, P[i].z); const tilt = Math.abs(S.dx * nx + S.dz * nz) * 57.3;
+  const park = off => { setLoad(W.contract.kg); resetCar(P[i].x + nx * down * off, P[i].z + nz * down * off, Math.atan2(ex, ez)); runPilot(5, { steer: 0, pedal: 0 }); const y = car.p.y - P[i].y, dv = Math.abs((car.p.x - P[i].x) * nx + (car.p.z - P[i].z) * nz); setLoad(0); return { y, dv }; };
+  const ok0 = park(0), off = park(3);
+  return { ok: tilt > 4 && tilt < 14 && ok0.y > .3 && ok0.dv < 1.2 && off.y < -.6, info: `dévers ${tilt.toFixed(0)}° ; à l'arrêt : reste sur la chaussée (${ok0.dv.toFixed(2)} m du centre) ; décalé de 3 m : ${off.y < -.6 ? 'tombe' : 'reste'} (${off.y.toFixed(1)} m)` };
 });
 
 test('Coût de la physique : 1 s simulée en moins de 40 ms', () => {

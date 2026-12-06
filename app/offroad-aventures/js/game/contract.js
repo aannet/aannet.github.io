@@ -1,10 +1,10 @@
 // Contrat « ravitailler le camp » : charger au dépôt, livrer au camp sur l'autre rive, deux fois.
 // Logique pure (pas de rendu) : testable sous Node. Le jeu lit les évènements renvoyés par tick().
 import { W, BR, BRIDGE_LIMIT, CARGO_KG } from '../world/terrain.js';
-import { car, setLoad, load, totalMass, engineRpm, ctrl } from '../vehicle/physics.js';
+import { car, setLoad, load, totalMass, engineRpm, ctrl, shocks } from '../vehicle/physics.js';
 
 export const TANK = 28;                       // litres
-export const C = { state: 'load', done: 0, need: 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0 };
+export const C = { state: 'load', done: 0, need: 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] };
 const ZONE_R = 4.5, LOAD_TIME = 2.5;
 
 // Consommation (L/s) : ralenti + part liée au régime et à la pédale, majorée par la charge.
@@ -14,7 +14,7 @@ export function fuelRate(throttle, rpm, kg) {
 }
 
 export function startContract() {
-  Object.assign(C, { state: 'load', done: 0, need: W.contract?.need || 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0 });
+  Object.assign(C, { state: 'load', done: 0, need: W.contract?.need || 2, fuel: TANK, t: 0, used: 0, dist: 0, loadT: 0, reason: '', jerTaken: 0, dryT: 0, flipT: 0, creakT: 0, cargo: 100, hitAcc: 0, quality: [] });
   setLoad(0); if (W.contract) for (const j of W.contract.jer) j.taken = false;
   repairBridge();
 }
@@ -36,9 +36,16 @@ export function tick(dt, info) {
   const tg = target(), inZone = tg && Math.hypot(car.p.x - tg.x, car.p.z - tg.z) < ZONE_R;
   if (inZone && spd < 1) { C.loadT += dt; if (C.loadT >= LOAD_TIME) {
     C.loadT = 0;
-    if (C.state === 'load') { setLoad(k.kg); C.state = 'deliver'; ev.push({ t: 'loaded' }); }
-    else { setLoad(0); C.done++; ev.push({ t: 'unloaded' }); if (C.done >= C.need) return end(ev, true, ''); C.state = 'load'; }
+    if (C.state === 'load') { setLoad(k.kg); C.state = 'deliver'; C.cargo = 100; ev.push({ t: 'loaded' }); }
+    else { setLoad(0); C.done++; C.quality.push(C.cargo); ev.push({ t: 'unloaded' }); if (C.done >= C.need) return end(ev, true, ''); C.state = 'load'; }
   } } else C.loadT = 0;
+  // chocs : rouler vite sur les rochers ou retomber lourdement abîme la cargaison ; au pas, elle tient
+  const sh = shocks.max; shocks.max = 0;
+  if (load.kg && sh > 4) {
+    const d = (sh - 4) * 3 * Math.min(1, Math.max(0, (spd - 2) / 2.5));
+    if (d > 0) { C.cargo = Math.max(0, C.cargo - d); C.hitAcc += d; if (C.cargo <= 0) return end(ev, false, 'Cargaison détruite par les chocs'); }
+  }
+  if (C.hitAcc > 8) { ev.push({ t: 'toast', text: `Ça secoue : cargaison ${Math.round(C.cargo)} %`, ms: 1600 }); C.hitAcc = 0; }
   // la cargaison se perd si le 4x4 se couche ou se noie
   if (load.kg) {
     if (info.upY < .3) { C.flipT += dt; if (C.flipT > 1.5) return end(ev, false, 'Cargaison renversée'); } else C.flipT = 0;

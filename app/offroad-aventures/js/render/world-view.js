@@ -1,9 +1,9 @@
 // Rendu du monde : terrain à facettes, mer, rivière, écume du rivage, pont, balises, décor instancié.
 import { T, scene, uTime, cutaway } from './ctx.js';
 import { mergeParts, mt, NOISE } from './geom.js';
-import { W, H, WL, N, NP, CS, HALF, MUD, MUDS, BR, brAt, sample } from '../world/terrain.js';
+import { W, H, WL, N, NP, CS, HALF, MUD, MUDS, ROCK, CORN, BR, brAt, sample } from '../world/terrain.js';
 import { activeCam } from './ctx.js';
-import { PI } from '../util.js';
+import { PI, lerp } from '../util.js';
 
 // Mer : grille qui suit la caméra, vagues dans le shader.
 const wGeo = new T.PlaneGeometry(320, 320, 160, 160); wGeo.rotateX(-PI / 2);
@@ -30,11 +30,25 @@ const vcMat = () => new T.MeshLambertMaterial({ vertexColors: true, flatShading:
 const GEO = {
   pine: mergeParts([[new T.CylinderGeometry(.16, .24, 1.6, 5), 0x6b4a2f, mt(0, .8, 0)], [new T.ConeGeometry(1.5, 2.6, 6), 0x3d6a34, mt(0, 2.3, 0)], [new T.ConeGeometry(1.05, 2, 6), 0x4a7c3b, mt(0, 3.5, 0, 0, .5)]]),
   oak: mergeParts([[new T.CylinderGeometry(.18, .26, 1.8, 5), 0x6b4a2f, mt(0, .9, 0)], [new T.IcosahedronGeometry(1.6, 0), 0x5b8b39, mt(0, 2.8, 0)], [new T.IcosahedronGeometry(1.1, 0), 0x6a9a42, mt(.7, 3.4, .3)]]),
+  // palmier : tronc courbe en anneaux, couronne de 9 palmes qui retombent (3 segments chacune), noix de coco
   palm: (() => {
-    const p = [];
-    for (let i = 0; i < 4; i++) p.push([new T.CylinderGeometry(.12, .16, 1.25, 5), 0x8a6e4b, mt(i * i * .07, .6 + i * 1.18, 0, 0, 0, -.06 * i)]);
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 2 * PI; p.push([new T.BoxGeometry(.32, .05, 2.1), 0x4c8a38, mt(1.1 + Math.sin(a) * .9, 4.75, Math.cos(a) * .9, 0, a, 0).multiply(mt(0, 0, 0, .38, 0, 0))]); }
-    p.push([new T.IcosahedronGeometry(.28, 0), 0x6b5233, mt(1.1, 4.7, 0)]);
+    const p = [], H5 = 5.2, seg = 7, tx = t => 1.25 * t * t;
+    for (let i = 0; i < seg; i++) {
+      const t0 = i / seg, t1 = (i + 1) / seg, x0 = tx(t0), x1 = tx(t1), y0 = t0 * H5, y1 = t1 * H5, l = Math.hypot(x1 - x0, y1 - y0), r = lerp(.19, .12, t0);
+      p.push([new T.CylinderGeometry(r * .92, r, l, 6), i % 2 ? 0x8a6e4b : 0x7a5f40, mt((x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, -Math.atan2(x1 - x0, y1 - y0))]);
+      p.push([new T.CylinderGeometry(r * 1.08, r * 1.08, .07, 6), 0x5f4a32, mt(x1, y1 - .02, 0, 0, 0, -Math.atan2(x1 - x0, y1 - y0))]);
+    }
+    const cx = tx(1), cy = H5;
+    for (let f = 0; f < 9; f++) {
+      const a = f / 9 * 2 * PI + (f % 2) * .2, ca = Math.cos(a), sa = Math.sin(a); let px = cx, py = cy + .1, pz = 0;
+      for (let k = 0; k < 3; k++) {
+        const pitch = .25 - k * .5 - (f % 3) * .12, L = .95 - k * .12, dx = ca * Math.cos(pitch) * L, dy = Math.sin(pitch) * L, dz = sa * Math.cos(pitch) * L;
+        const m = new T.Matrix4().compose(new T.Vector3(px + dx / 2, py + dy / 2, pz + dz / 2), new T.Quaternion().setFromEuler(new T.Euler(0, -a, pitch, 'YXZ')), new T.Vector3(1, 1, 1));
+        p.push([new T.BoxGeometry(L, .03, .62 - k * .14), k === 2 ? 0x6f9a45 : f % 2 ? 0x4c8a38 : 0x5a9a3f, m]);
+        px += dx; py += dy; pz += dz;
+      }
+    }
+    for (let i = 0; i < 3; i++) p.push([new T.IcosahedronGeometry(.15, 0), 0x6b5233, mt(cx + Math.cos(i * 2.1) * .2, cy - .15, Math.sin(i * 2.1) * .2)]);
     return mergeParts(p);
   })(),
   rock: mergeParts([[new T.IcosahedronGeometry(1, 0), 0x8e8a83, mt(0, 0, 0)]]),
@@ -112,6 +126,31 @@ export function buildView() {
   g.setAttribute('position', new T.BufferAttribute(W.geo.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(W.geo.nor, 3)); g.setAttribute('color', new T.BufferAttribute(W.geo.col, 3));
   const terrain = add(new T.Mesh(g, terrMat)); terrain.receiveShadow = true;
   mudV = []; for (const M of MUDS) buildMud(M);
+  // corniche : chaussée de terre, paroi et à-pic rocheux (grille fine, la même que la physique)
+  if (CORN.on) {
+    const C2 = CORN, n = C2.n, m = C2.m, pos = new Float32Array(n * m * 3), col = new Float32Array(n * m * 3), idx = [], c = new T.Color(), ROAD = new T.Color(0x9b7f55), RUT = new T.Color(0x7d6545), ROCKC = new T.Color(0x8a8580), GR = new T.Color(0x6f9a45);
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      const v = j * n + i, h = C2.hg[v]; if (h !== h) continue;
+      const x = C2.x0 + i * C2.cs, z = C2.z0 + j * C2.cs; pos.set([x, h + .02, z], v * 3);
+      const hx = C2.hg[v + 1] === C2.hg[v + 1] && i < n - 1 ? C2.hg[v + 1] : h, hz = C2.hg[v + n] === C2.hg[v + n] && j < m - 1 ? C2.hg[v + n] : h, sl = Math.hypot(hx - h, hz - h) / C2.cs;
+      c.copy(sl < .3 ? ROAD : sl < .7 ? GR : ROCKC); if (sl < .3 && Math.sin(x * 2.1 + z * 1.3) > .6) c.lerp(RUT, .5); col.set([c.r, c.g, c.b], v * 3);
+      if (i < n - 1 && j < m - 1) { const a = C2.hg[v + 1], b = C2.hg[v + n], d = C2.hg[v + n + 1]; if (a === a && b === b && d === d) idx.push(v, v + n, v + 1, v + 1, v + n, v + n + 1); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const mm = add(new T.Mesh(g, cutaway(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })))); mm.castShadow = mm.receiveShadow = true;
+  }
+  // champ de rochers : maillage fin calé sur la grille physique (ce qu'on voit est ce qui porte les roues)
+  if (ROCK.on) {
+    const R = ROCK, n = R.n, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), idx = [], c = new T.Color(), A = new T.Color(0x8e8a83), B = new T.Color(0x6d6a64), D = new T.Color(0x56524b);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const v = j * n + i, x = R.x0 + i * R.cs, z = R.z0 + j * R.cs, g = R.hgt[v], nz = Math.sin(x * 3.1 + z * 1.7) * .5 + Math.sin(x * .9 - z * 2.3) * .5;
+      pos[v * 3] = x; pos[v * 3 + 1] = sample(x, z) + .01; pos[v * 3 + 2] = z;
+      c.copy(D).lerp(A, Math.min(1, g / .35)).lerp(B, .25 + .25 * nz); col.set([c.r, c.g, c.b], v * 3);
+      if (i < n - 1 && j < n - 1) { const g4 = Math.max(g, R.hgt[v + 1], R.hgt[v + n], R.hgt[v + n + 1]); if (g4 > .02) idx.push(v, v + n, v + 1, v + 1, v + n, v + n + 1); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = add(new T.Mesh(g, cutaway(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })))); m.castShadow = m.receiveShadow = true;
+  }
   const RP = W.river;
   // ruban de la rivière (5 sommets par section)
   {
@@ -203,12 +242,28 @@ export function buildView() {
   const m4 = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), sc = new T.Vector3(), c = new T.Color(), Y = new T.Vector3(0, 1, 0);
   for (const kind of ['pine', 'oak', 'palm', 'rock', 'stump']) {
     const list = W.decor[kind]; if (!list.length) continue;
-    const im = new T.InstancedMesh(GEO[kind], cutaway(vcMat()), list.length);
+    const im = new T.InstancedMesh(GEO[kind], wind(cutaway(vcMat()), WIND[kind] || 0), list.length);
     im.castShadow = true; im.receiveShadow = true;
     list.forEach((d, i) => { m4.compose(v.set(d.x, d.y, d.z), q.setFromAxisAngle(Y, d.ry), sc.set(d.sx, d.sy, d.sz)); im.setMatrixAt(i, m4); c.setHSL(0, 0, d.l); im.setColorAt(i, c); });
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     add(im, false);
   }
+}
+
+// Vent : les arbres se balancent (plus fort en haut), chaque instance avec sa phase. amp en mètres à 5 m de haut.
+const WIND = { pine: .12, oak: .1, palm: .3 };
+function wind(m, amp) {
+  if (!amp) return m; const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    prev && prev(s, r); s.uniforms.uTime = uTime;
+    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      { vec3 ip = instanceMatrix[3].xyz; float hf = pow(max(position.y, 0.) / 5., 1.6), ph = ip.x * .21 + ip.z * .17;
+        float g = sin(uTime * 1.3 + ph) * .7 + sin(uTime * 2.9 + ph * 1.7) * .3;
+        transformed.x += g * ${amp.toFixed(3)} * hf; transformed.z += sin(uTime * 1.1 + ph * 1.3) * ${(amp * .5).toFixed(3)} * hf; }
+      #endif`);
+  };
+  return m;
 }
 
 // Déforme le pont à chaque image selon l'état de la physique (flèche + roulis).

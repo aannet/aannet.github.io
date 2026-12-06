@@ -21,7 +21,12 @@ export function initAudio() {
   // moteur électrique du treuil : sifflement qui baisse quand il force
   const wo = AC.createOscillator(); wo.type = 'sawtooth'; wo.frequency.value = 180; const wf = AC.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 900; wf.Q.value = 2; const wgn = AC.createGain(); wgn.gain.value = 0;
   wo.connect(wf).connect(wgn).connect(master);
-  o1.start(); o2.start(); ns.start(); wo.start(); au = { master, o1, o2, lp, eg, rg, wg, buf, rpm: 850, wo, wgn };
+  // ambiance : vent (souffle filtré qui varie), ressac (grondement grave par vagues)
+  const ns2 = AC.createBufferSource(); ns2.buffer = buf; ns2.loop = true; ns2.playbackRate.value = .9;
+  const vf = AC.createBiquadFilter(); vf.type = 'bandpass'; vf.frequency.value = 520; vf.Q.value = .6; const vg = AC.createGain(); vg.gain.value = 0;
+  const sfF = AC.createBiquadFilter(); sfF.type = 'lowpass'; sfF.frequency.value = 420; const sg = AC.createGain(); sg.gain.value = 0;
+  ns2.connect(vf).connect(vg).connect(master); ns2.connect(sfF).connect(sg).connect(master);
+  o1.start(); o2.start(); ns.start(); wo.start(); ns2.start(); au = { master, o1, o2, lp, eg, rg, wg, buf, rpm: 850, wo, wgn, vf, vg, sg, birdT: 1 };
 }
 export function toggleSound() {
   on = !on; initAudio();
@@ -70,4 +75,22 @@ export function updWinchAudio(active, load) {
   if (!au) return; const t = AC.currentTime;
   au.wgn.gain.setTargetAtTime(active ? .05 + load * .04 : 0, t, .06);
   au.wo.frequency.setTargetAtTime(230 - load * 110, t, .08);
+}
+
+// Ambiance selon le lieu : wind 0..1 (altitude, dégagement), surf 0..1 (proximité de la mer), birds 0..1 (arbres autour).
+export function updAmbience(dt, wind, surf, birds) {
+  if (!au || !on) return; const t = AC.currentTime;
+  const gust = .55 + .45 * Math.sin(t * .23) * Math.sin(t * .071 + 1.3);
+  au.vg.gain.setTargetAtTime(.012 + wind * .05 * gust, t, .4); au.vf.frequency.setTargetAtTime(380 + 420 * gust * (.5 + wind * .5), t, .5);
+  const wave = Math.pow(.5 + .5 * Math.sin(t * 2 * Math.PI / 6.5), 2.2);
+  au.sg.gain.setTargetAtTime(surf * (.025 + .09 * wave), t, .25);
+  // oiseaux : petites trilles aléatoires
+  au.birdT -= dt;
+  if (au.birdT <= 0) { au.birdT = .6 + Math.random() * (5 - birds * 3.8); if (birds > .08 && Math.random() < birds + .1) chirp(t, birds); }
+}
+function chirp(t, birds) {
+  const n = 2 + (Math.random() * 4 | 0), f0 = 2300 + Math.random() * 1800, g = AC.createGain(); g.connect(au.master); g.gain.value = 0;
+  const o = AC.createOscillator(); o.type = 'sine'; o.connect(g);
+  for (let i = 0; i < n; i++) { const ti = t + i * .11; o.frequency.setValueAtTime(f0, ti); o.frequency.exponentialRampToValueAtTime(f0 * (1.25 + Math.random() * .3), ti + .07); g.gain.setValueAtTime(0, ti); g.gain.linearRampToValueAtTime(.018 + birds * .02, ti + .015); g.gain.linearRampToValueAtTime(0, ti + .09); }
+  o.start(t); o.stop(t + n * .11 + .1);
 }

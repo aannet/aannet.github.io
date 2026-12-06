@@ -1,17 +1,18 @@
 // Point d'entrée : assemble monde, véhicule, effets, interface et boucle de jeu.
 import { T, renderer, scene, camera, cam3, activeCam, applyViewMode, viewDir, sun, SUN, EL, view, tgt, uTime, cutU, frustum, getDpr, setDpr, maxDpr } from './render/ctx.js';
 import { water, buildView, updateMud, updateBridge } from './render/world-view.js';
-import { W, MUD, generate, sample, wl, SURF } from './world/terrain.js';
+import { W, MUD, ROCK, S, generate, sample, wl, SURF } from './world/terrain.js';
 import { car, wheels, ctrl, phys, drive, step, control, controlPilot, toggleGear, resetCar, setImpact, engineRpm, PH, REST, RAD, winch, winchCandidates, winchAttach, winchDetach, hookWorld } from './vehicle/physics.js';
 import { drawCable, drawMarks, screenOf } from './render/winch-view.js';
 import { carG, wheelViz, dirtU, cargoG } from './vehicle/model.js';
 import { C, tick as contractTick, startContract, target as contractTarget, TANK } from './game/contract.js';
 import { buildContractView, updateContractView } from './render/contract-view.js';
 import { buildMap, reveal, drawMap } from './ui/map.js';
+import { updateGrass, setGrassDensity, getGrassDensity, resetGrass, grass } from './render/grass.js';
 import { addMark, clearMarks, emit, updParticles } from './fx/particles.js';
 import { waterFX, clearWaterFX } from './fx/water.js';
 import { resetBirds, updBirds, birds, flocks } from './fx/birds.js';
-import { initAudio, toggleSound, burst, updAudio, impact, suspend, updWinchAudio } from './fx/audio.js';
+import { initAudio, toggleSound, burst, updAudio, impact, suspend, updWinchAudio, updAmbience } from './fx/audio.js';
 import { inp, pad, camIn, settings, setControlMode, initInput, keyInput, rotateView } from './ui/input.js';
 import { toast, tickToast, updateHud, perf, perfSample, perfTick, togglePerf } from './ui/hud.js';
 import { VERSION, MILESTONE } from './version.js';
@@ -22,12 +23,12 @@ setImpact(impact);
 for (const wh of wheels) Object.assign(wh, { vis: REST, last: new T.Vector3(), hasLast: false, em: 0 });
 
 // --- état de jeu
-const G = { drowned: false, revT: 0, running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
+const G = { ambT: 0, amb: null, grassOn: true, fpsAcc: 0, fpsN: 0, drowned: false, revT: 0, running: false, stalled: 0, drownT: 0, flipT: 0, safe: { x: 0, z: 0, yaw: 0 }, safeT: 0, prevSub: 0, plankD: 0, hudT: 0, dirt: 0, stuckT: 0, stuckHintT: -99, stuckN: 0 };
 function respawn(x, z, yaw) { resetCar(x, z, yaw); closeWinch(); chase.init = false; G.stuckT = 0; G.stalled = 0; G.drownT = 0; G.flipT = 0; for (const wh of wheels) wh.hasLast = false; }
 function newIsle(sd) {
   generate(sd); buildView(); buildContractView(); buildMap();
   newContract();
-  resetBirds(); clearWaterFX(); clearMarks(); tgt.copy(car.p); G.dirt = 0; dirtU.value = 0;
+  resetBirds(); clearWaterFX(); clearMarks(); resetGrass(); tgt.copy(car.p); G.dirt = 0; dirtU.value = 0;
   try { history.replaceState(null, '', '#ile-' + sd); } catch (e) {}
   $('isleName').textContent = 'Île ' + sd;
 }
@@ -42,7 +43,7 @@ function showEnd(ok, reason) {
   const el = $('endc'); el.classList.toggle('ok', ok); el.classList.toggle('ko', !ok);
   $('endT').textContent = ok ? 'Contrat rempli' : 'Contrat échoué';
   $('endP').textContent = ok ? `${C.need} chargements livrés au camp.` : reason + (C.done ? ` — ${C.done}/${C.need} livré${C.done > 1 ? 's' : ''}.` : '.');
-  $('eT').textContent = fmtT(C.t); $('eD').textContent = Math.round(C.dist) + ' m'; $('eF').textContent = C.used.toFixed(1) + ' L'; $('eJ').textContent = C.jerTaken + ' / ' + (W.contract?.jer.length || 0);
+  $('eT').textContent = fmtT(C.t); $('eD').textContent = Math.round(C.dist) + ' m'; $('eF').textContent = C.used.toFixed(1) + ' L'; $('eJ').textContent = C.jerTaken + ' / ' + (W.contract?.jer.length || 0); $('eQ').textContent = C.quality.length ? C.quality.map(q => Math.round(q) + ' %').join(' · ') : '—';
   el.classList.add('on'); $('eAgain').focus();
 }
 function onContract(ev) {
@@ -118,6 +119,7 @@ $('bSnd').onclick = () => { const on = toggleSound(); $('bSnd').classList.toggle
 $('bNew').onclick = () => { menu(false); newIsle(Math.floor(Math.random() * 90000) + 10000); };
 const perfBtn = () => { togglePerf(); $('bPerf').classList.toggle('on', perf.shown); $('bPerf').setAttribute('aria-checked', perf.shown); $('perfState').textContent = perf.shown ? 'affichées' : 'masquées'; };
 $('bPerf').onclick = () => { perfBtn(); menu(false); };
+$('bGrass').onclick = () => { G.grassOn = !G.grassOn; grass.visible = G.grassOn; if (G.grassOn) { resetGrass(); setGrassDensity(1); } $('grassState').textContent = G.grassOn ? 'auto' : 'coupée'; $('bGrass').setAttribute('aria-checked', G.grassOn); };
 // menu ☰ : se ferme au choix, à un toucher ailleurs ou avec Échap
 function menu(on) { $('menu').classList.toggle('on', on); $('bMenu').setAttribute('aria-expanded', on); $('bMenu').classList.toggle('on', on); }
 $('bMenu').onclick = e => { e.stopPropagation(); menu(!$('menu').classList.contains('on')); };
@@ -284,8 +286,17 @@ function frame(now) {
     }
     if (G.stuckT === 0) G.stuckN = 0;
     updWinchUI(dt);
+    if (G.grassOn) updateGrass(car.p);
+    // ambiance sonore : mer proche, arbres autour, altitude
+    G.ambT -= dt; if (G.ambT <= 0) { G.ambT = .5; let sea = 0, tr = 0;
+      for (let a = 0; a < 8; a++) if (sample(car.p.x + Math.cos(a * .785) * 22, car.p.z + Math.sin(a * .785) * 22) < -.3) sea++;
+      for (const k of ['pine', 'oak', 'palm']) for (const d of W.decor[k]) if (Math.abs(d.x - car.p.x) < 28 && Math.abs(d.z - car.p.z) < 28) tr++;
+      G.amb = { surf: Math.min(1, sea / 4), birds: Math.min(1, tr / 14), wind: Math.min(1, Math.max(0, (car.p.y - 4) / 22)) }; }
+    if (G.amb) updAmbience(dt, G.amb.wind, G.amb.surf, G.amb.birds);
+    // densité d'herbe automatique : baisse si l'image dépasse ~21 ms pendant 3 s, remonte si tout va bien
+    G.fpsAcc += rawMs / 1000; G.fpsN++; if (G.fpsAcc > 3) { const avg = G.fpsAcc / G.fpsN, d = getGrassDensity(); if (G.grassOn) { if (avg > 1 / 47 && d > .2) setGrassDensity(d * .5); else if (avg < 1 / 57 && d < 1) setGrassDensity(Math.min(1, d * 1.5)); } G.fpsAcc = 0; G.fpsN = 0; }
     onContract(contractTick(dt, { upY: _u.y, drowned: G.drowned })); G.drowned = false;
-    updateContractView(C.state, C.loadT / 2.5, uTime.value);
+    updateContractView(C.state, C.loadT / 2.5, uTime.value, car.p);
     G.revT -= dt; if (G.revT <= 0) { G.revT = .3; reveal(car.p.x, car.p.z, 36);
       for (const v of W.contract?.views || []) if (!v.seen && Math.hypot(car.p.x - v.x, car.p.z - v.z) < 8) { v.seen = true; reveal(v.x, v.z, 150); burst(900, .3, .3); toast('Point de vue : la carte se dévoile', 2400); } }
     updateMud(); updateBridge();
@@ -300,7 +311,7 @@ function frame(now) {
       G.hudT = .1; const cw = wheels.find(w => w.contact);
       updObjective();
       $('fuelL').textContent = Math.ceil(C.fuel); $('fuelBar').style.width = (C.fuel / TANK * 100) + '%'; $('fuel').classList.toggle('low', C.fuel < 5);
-      $('mass').hidden = !cargoG.visible; $('mass').textContent = ((2200 + (cargoG.visible ? W.contract.kg : 0)) / 1000).toFixed(2).replace('.', ',') + ' t';
+      $('mass').hidden = !cargoG.visible; $('cargo').hidden = !cargoG.visible; $('cargo').textContent = '▣ ' + Math.round(C.cargo) + ' %'; $('cargo').classList.toggle('bad', C.cargo < 50); $('mass').textContent = ((2200 + (cargoG.visible ? W.contract.kg : 0)) / 1000).toFixed(2).replace('.', ',') + ' t';
       $('bGear').textContent = ctrl.gear > 0 ? 'D' : 'R'; $('bGear').classList.toggle('rev', ctrl.gear < 0);
       updateHud({ kmh: Math.round(Math.abs(spd) * 3.6), gear: (ctrl.gear > 0 ? 'D' : 'R') + (drive.low ? '·L' : '') + (drive.lock ? '·B' : ''), pitch: Math.asin(clamp(_f.y, -1, 1)) * 180 / PI, roll: Math.asin(clamp(-_r.y, -1, 1)) * 180 / PI,
         surface: inWater ? (depth > .55 ? 'Gué profond' : 'Gué') : cw ? SURF[cw.surf] : 'En l\'air' });
@@ -325,6 +336,6 @@ go.onclick = () => { initAudio(); $('intro').remove(); G.running = true; $('hint
 document.addEventListener('visibilitychange', () => { suspend(document.hidden); last = performance.now(); });
 window.__ready = true;
 // Accès de débogage (console / tests navigateur).
-window.__dbg = { G, C, W, MUD, drive, winch, WU, openMap, newContract, newIsle, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
+window.__dbg = { ROCK, S, G, C, W, MUD, drive, winch, WU, openMap, newContract, newIsle, setLow, setLock, car, wheels, inp, pad, ctrl, view, setView, setCtl, sample, wl, tgt, birds, flocks, perf, VERSION,
   setZoom: z => { view.zoom = z; frustum(); }, setRun: v => { G.running = v; }, togglePerf,
   get bridge() { return W.bridge; }, get ford() { return W.ford; }, get river() { return W.river; }, get spawn() { return W.spawn; } };

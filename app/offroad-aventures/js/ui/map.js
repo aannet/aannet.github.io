@@ -3,7 +3,7 @@ import { W, H, TT, N, NP, CS, HALF, MUDS, BRIDGE_LIMIT } from '../world/terrain.
 
 const FOG = 128, base = document.createElement('canvas'), fog = document.createElement('canvas');
 base.width = base.height = N; fog.width = fog.height = FOG;
-const fg = fog.getContext('2d');
+const fg = fog.getContext('2d', { willReadFrequently: true });
 const toPx = (x, z, S) => [(x + HALF) / (2 * HALF) * S, (z + HALF) / (2 * HALF) * S];
 
 export function buildMap() {
@@ -39,6 +39,8 @@ export function drawMap(cv, car, target, time) {
   if (b && seen(b.cx, b.cz)) { const [a1, b1] = P(b.cx - b.ax * b.LA, b.cz - b.az * b.LA), [a2, b2] = P(b.cx + b.ax * b.LB, b.cz + b.az * b.LB); g.lineWidth = 5; g.strokeStyle = '#7a5b3a'; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke(); label(b.cx, b.cz, 'pont ' + (BRIDGE_LIMIT / 1000).toFixed(1).replace('.', ',') + ' t', -10); }
   if (W.ford && seen(W.ford.x, W.ford.z)) label(W.ford.x, W.ford.z, 'gué', 4);
   const pk = W.planks; if (pk && seen(pk.cx, pk.cz)) { const [a1, b1] = P(pk.cx - pk.ax * pk.L, pk.cz - pk.az * pk.L), [a2, b2] = P(pk.cx + pk.ax * pk.L, pk.cz + pk.az * pk.L); g.lineWidth = 3; g.strokeStyle = '#c9a26b'; g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke(); label(pk.cx, pk.cz, 'planches', -8); }
+  const co = W.corniche; if (co && seen(co.pts[co.pts.length >> 1].x, co.pts[co.pts.length >> 1].z)) { g.lineWidth = 3; g.strokeStyle = '#c9a26b'; g.setLineDash([5, 4]); g.beginPath(); co.pts.forEach((p, i) => { const [a, c] = P(p.x, p.z); i ? g.lineTo(a, c) : g.moveTo(a, c); }); g.stroke(); g.setLineDash([]); const pm = co.pts[co.pts.length >> 1]; label(pm.x, pm.z, 'corniche', -8); }
+  if (W.rock && seen(W.rock.cx, W.rock.cz)) label(W.rock.cx, W.rock.cz, 'rochers', 4);
   if (k) {
     for (const v of k.views) { const [a, c] = P(v.x, v.z); g.beginPath(); g.moveTo(a, c - 8); g.lineTo(a + 7, c + 5); g.lineTo(a - 7, c + 5); g.closePath(); g.fillStyle = v.seen ? '#9a9488' : '#f4edd9'; g.fill(); g.strokeStyle = '#1d1a12'; g.lineWidth = 1.5; g.stroke(); }
     for (const j of k.jer) if (!j.taken && seen(j.x, j.z)) dot(j.x, j.z, '#e4694f', 5);

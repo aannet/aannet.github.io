@@ -1,7 +1,7 @@
 # Offroad aventures — feuille de route
 
 Cible : un off-road sim mobile façon MudRunner / SnowRunner / RoadCraft, jouable en sessions de 5 à 15 min sur Samsung S23, dans une page web sans build.
-Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.9.1 (M3, en test) · https://aannet.github.io/app/offroad-aventures/
+Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.10.0 (M3b, en test) · https://aannet.github.io/app/offroad-aventures/
 
 ## Décisions prises
 
@@ -67,6 +67,17 @@ Dernière mise à jour : 5 déc. 2026 · version en ligne : 0.9.1 (M3, en test) 
 - v0.9.1, retour de test (« par la plage ça reste simple », 75 % de carburant restant) : une arête rocheuse prolonge le massif de la source jusqu'à la côte opposée ; la rivière est profonde dès sa source (1,2 m) et son chenal se creuse jusque dans les lagunes et l'estuaire. Le camp est choisi par un calcul d'accessibilité (cases de 1,6 m, pente < 0,5, eau < 0,95 m) : sans gué, pont ni planches, il est inaccessible sur les 15 îles testées (route praticable 150-410 m). Réservoir 28 L, jerricans de 12 L. Tentes et caisses posées sur le sol.
 - Reste pour la session 2 : mesurer la durée réelle d'une partie (cible 8-12 min) et régler réservoir, cargaison et distances d'après ton test.
 
+**M3b · terrain et vie — v0.10.0** (en test, ajouté à la demande, avant M4)
+- Champ de rochers (aléatoire séparé) posé en travers de la route du camp sur 9 îles sur 15 : 72 blocs de 30 à 65 cm sur 24 × 15 m, grille fine de 25 cm qui porte les roues et sert au rendu, une ligne sinueuse où les blocs sont plafonnés à 18 cm. Couloir d'accès dégagé.
+- Cargaison qui s'abîme : les chocs violents (butées, retombées) au-delà de 7 km/h retirent des points ; à 0 % le contrat échoue. État affiché dans le HUD et au bilan. Au pas en gamme courte, elle tient.
+- Corniche (14 îles sur 15) : chemin de 50 à 85 m taillé à flanc de colline jusqu'à un cairn (point de vue), chaussée de 3,8 m penchée de 7° vers le vide, paroi côté amont, à-pic côté aval, grille fine de 25 cm. Tracée en pointillés sur la carte.
+- Herbe au vent : jusqu'à 2 400 touffes dans une fenêtre de 40 m autour du 4x4, ondulent, se couchent sous la voiture, s'estompent au bord ; densité automatique (moitié si l'image dépasse 21 ms pendant 3 s), réglage « Herbe » dans le menu.
+- Arbres et palmiers qui se balancent (calcul dans le shader, coût quasi nul) ; palmiers refaits (tronc courbe annelé, 9 palmes en 3 segments, noix de coco).
+- Camp vivant : feu et fumée, drapeaux qui flottent (dépôt et camp), campeur qui fait signe quand on approche.
+- Son d'ambiance : vent selon l'altitude, ressac près de la mer, trilles d'oiseaux selon les arbres autour.
+- Correctifs : la génération ne dépend plus de l'île précédente (planches, départ), boue de vallée tenue loin du gué.
+- Tests : 26 scénarios, 15 îles vertes. Nouveaux : rochers (gamme courte sur la ligne passe, gamme haute à fond casse ou bute), corniche (dévers, tient à l'arrêt, tombe si décalé de 3 m).
+
 ## Vitesse de développement recalée
 
 M0 était estimé à 2 jours-homme. Il a pris environ **1 h de session** (code, tests, vérification, publication), plus un aller-retour de test sur le téléphone.
@@ -121,7 +132,7 @@ Objectif joueur : « je me suis planté parce que j'ai trop accéléré, je m'en
 - 3-4 zones de boue placées par règles (fonds de vallée, abords du gué) ; carte avec brouillard et points de vue.
 - Fini quand : une session de 8-12 min avec un début, un choix de route, un échec possible et une fin.
 
-### M4 · méta — v0.10.0
+### M4 · méta — v0.11.0
 - Argent, 5 améliorations à effet mécanique lisible (pneus boue, snorkel, blocages, treuil, galerie).
 - Sauvegarde locale, île du jour à graine fixe, score temps / carburant.
 - Fini quand : l'envie de relancer une session existe chez au moins 3 testeurs sur 5.

@@ -38,8 +38,11 @@ export const wheels = [[-.78, 1.4, 1], [.78, 1.4, 1], [-.78, -1.4, 0], [.78, -1.
   cp: new V3(), n: new V3(0, 1, 0), wf: new V3(0, 0, 1), vf: 0, slip: 0, surf: 2, omega: 0,
 }));
 
-let impactCb = () => {};
-export const setImpact = f => { impactCb = f; };
+let impactCb0 = () => {};
+// shocks.max : choc le plus violent depuis la dernière lecture (m/s de compression ou de contact) — sert à abîmer la cargaison
+export const shocks = { max: 0 };
+const impactCb = v => { if (v > shocks.max) shocks.max = v; impactCb0(v); };
+export const setImpact = f => { impactCb0 = f; };
 
 const _cur = { x: 0, z: 0 }, _u = new V3(), _f = new V3(), _r = new V3(), _o = new V3(), _F = new V3(), _T = new V3();
 const _a = new V3(), _b = new V3(), _c = new V3(), _vp = new V3(), _iq = new Quaternion(), _dq = new Quaternion();

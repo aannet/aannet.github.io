@@ -76,6 +76,7 @@ body:not(.iso) #bRotL,body:not(.iso) #bRotR{display:none}
   <button class="mi" id="bNew" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 17c3-6 6-9 9-9s6 3 9 9"/><path d="M8 17c1.5-3 2.5-4 4-4s2.5 1 4 4"/><path d="M12 3v3"/></svg><span>Nouvelle île</span></button>
   <button class="mi" id="bCtl" role="menuitemcheckbox" aria-checked="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5h6.4M13.8 10.5h6.4M12 14v6.3"/></svg><span>Commandes</span><em id="ctlState">volant</em></button>
   <button class="mi on" id="bSnd" role="menuitemcheckbox" aria-checked="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span>Son</span><em id="sndState">activé</em></button>
+  <button class="mi on" id="bGrass" role="menuitemcheckbox" aria-checked="true"><svg viewBox="0 0 24 24"><path d="M4 20c1-5 2-8 4-11M10 20c0-6 1-10 3-14M16 20c0-4 1-7 4-9"/></svg><span>Herbe</span><em id="grassState">auto</em></button>
   <button class="mi" id="bPerf" role="menuitemcheckbox" aria-checked="false"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4.5-5"/></svg><span>Performances</span><em id="perfState">masquées</em></button>
   <hr>
   <div class="foot"><span id="verChip">v</span> · <span id="msChip"></span> · graine procédurale</div>
@@ -95,6 +96,7 @@ body:not(.iso) #bRotL,body:not(.iso) #bRotR{display:none}
 #fuel .bar i{display:block;height:100%;width:100%;background:var(--sand)}
 #fuel b{font:600 13px/1 Barlow,sans-serif;font-variant-numeric:tabular-nums;min-width:16px}
 #fuel.low .bar i{background:#e4694f}#fuel.low b{color:#e4694f}
+#cargo{font:600 13px/1 Barlow,sans-serif;font-variant-numeric:tabular-nums;color:var(--sand)}#cargo.bad{color:#e4694f}
 #mass{padding:1px 6px;border-radius:6px;border:1px solid var(--accent);color:var(--accent);font:700 13px/1.2 'Barlow Condensed',sans-serif}
 .inc{display:none;align-items:center;gap:4px}
 #hud.tilt .inc{display:flex}
@@ -107,7 +109,7 @@ body:not(.iso) #bRotL,body:not(.iso) #bRotR{display:none}
   <span id="gear">D</span>
   <div id="surf">Sable</div>
   <div id="fuel" title="Carburant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15M4 20h12M7 8h6M15 9l3 2v6a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg><span class="bar"><i id="fuelBar"></i></span><b id="fuelL">30</b></div>
-  <span id="mass" hidden>2,85 t</span>
+  <span id="mass" hidden>2,85 t</span><span id="cargo" hidden title="État de la cargaison">100 %</span>
   <div class="inc" id="iPitch">
     <svg viewBox="-32 -32 64 64" aria-hidden="true">
       <circle r="30" fill="rgba(0,0,0,.35)" stroke="rgba(233,214,160,.35)"/>
@@ -213,7 +215,7 @@ body.wopen #toast{top:44%}
 </div>
 <div id="endc" role="dialog" aria-modal="true" aria-labelledby="endT"><div class="card pn">
   <h2 id="endT">Contrat rempli</h2><p id="endP"></p>
-  <dl><dt>Temps</dt><dd id="eT">0:00</dd><dt>Distance</dt><dd id="eD">0 m</dd><dt>Carburant consommé</dt><dd id="eF">0 L</dd><dt>Jerricans</dt><dd id="eJ">0</dd></dl>
+  <dl><dt>Temps</dt><dd id="eT">0:00</dd><dt>Distance</dt><dd id="eD">0 m</dd><dt>Carburant consommé</dt><dd id="eF">0 L</dd><dt>Jerricans</dt><dd id="eJ">0</dd><dt>État de la cargaison</dt><dd id="eQ">—</dd></dl>
   <div class="btns"><button id="eNew">Nouvelle île</button><button class="go" id="eAgain">Rejouer</button></div>
 </div></div>
 <div id="toast" class="pn"></div>
@@ -238,7 +240,7 @@ body.wopen #toast{top:44%}
 </style>
 <div id="intro">
   <div class="card pn">
-    <div id="vline"><span id="ver">v0.9.1</span><span id="verMs">M3 · un contrat</span></div>
+    <div id="vline"><span id="ver">v0.10.0</span><span id="verMs">M3b · terrain et vie</span></div>
     <h1>Offroad <span>aventures</span></h1>
     <p>Contrat : charge le matériel au dépôt, livre-le au camp sur l'autre rive, deux fois. Choisis ta route : le pont ne porte pas tout, le gué a sa boue, le carburant est compté.</p>
     <ul>
