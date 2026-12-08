@@ -1,0 +1,173 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+
+// Chargement avec progression réelle (octets reçus).
+export async function loadAssets(onProgress) {
+  // Les 3 GLB sont livrés en base64 dans un seul JSON (types servis partout, progression réelle).
+  const res = await fetch('assets/apo-assets.json');
+  if (!res.ok) throw new Error('assets ' + res.status);
+  const total = +res.headers.get('content-length') || 1300000;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    chunks.push(value); got += value.length; onProgress(Math.min(1, got / total));
+  }
+  const text = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+  const data = JSON.parse(text);
+  const b64 = (s) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  const bufs = [b64(data.male), b64(data.female), b64(data.anims)];
+  const loader = new GLTFLoader();
+  const parse = (b) => new Promise((ok, ko) => loader.parse(b, './', ok, ko));
+  const [male, female, anims] = await Promise.all(bufs.map(parse));
+  const clips = {};
+  for (const c of anims.animations) clips[c.name] = c;
+  return { male, female, clips: buildClipSets(clips) };
+}
+
+// Découpe haut/bas du corps pour superposer visée (haut) et locomotion (bas).
+const UPPER = /spine|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb/;
+function split(clip, upper) {
+  const tracks = clip.tracks.filter((t) => UPPER.test(t.name.split('.')[0]) === upper);
+  return new THREE.AnimationClip(clip.name + (upper ? '_U' : '_L'), clip.duration, tracks);
+}
+function buildClipSets(c) {
+  const full = c, U = {}, L = {};
+  for (const k of Object.keys(c)) { U[k] = split(c[k], true); L[k] = split(c[k], false); }
+  return { full, U, L };
+}
+
+// ---- Vêtements par shader : régions calculées sur la pose de liaison (T-pose, Y-up, mètres)
+const OUTFITS = {
+  hero: { pants: 0x2a2f36, boots: 0x1b1916, shirt: 0x4b5435, vest: 0x22262a, sleeve: 0.8, skin: [1, 1, 1], mask: -1, zombie: 0, hat: 0x2b2b2e },
+  raider: { pants: 0x4a3a2b, boots: 0x231c16, shirt: 0x6e231c, vest: 0x3b2f25, sleeve: 0.5, skin: [1, 0.96, 0.92], mask: 0x1d1d1d, zombie: 0, hat: 0x5a1612 },
+};
+const ZSHIRTS = [0x6b6f5a, 0x7a5f4a, 0x4f5d6e, 0x8a8170, 0x5e4a52, 0x9a9488];
+const ZPANTS = [0x3b4656, 0x4b4033, 0x2f3237, 0x55524a];
+
+function clothingMaterial(base, o) {
+  const m = new THREE.MeshLambertMaterial({ map: base.map });
+  const u = {
+    uPants: { value: new THREE.Color(o.pants) }, uBoots: { value: new THREE.Color(o.boots) },
+    uShirt: { value: new THREE.Color(o.shirt) }, uVest: { value: new THREE.Color(o.vest) },
+    uSkin: { value: new THREE.Vector3(...o.skin) }, uSleeve: { value: o.sleeve },
+    uMask: { value: new THREE.Color(o.mask < 0 ? 0 : o.mask) }, uHasMask: { value: o.mask < 0 ? 0 : 1 },
+    uZombie: { value: o.zombie }, uHat: { value: new THREE.Color(o.hat || 0) }, uHasHat: { value: o.hat ? 1 : 0 }, uSeed: { value: Math.random() * 10 }, uFlash: { value: 0 },
+  };
+  m.userData.u = u;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vBind;
+uniform vec3 uPants,uBoots,uShirt,uVest,uMask,uHat; uniform float uHasHat; uniform vec3 uSkin; uniform float uSleeve,uHasMask,uZombie,uSeed,uFlash;
+float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  vec3 b=vBind; float ax=abs(b.x);
+  vec3 skin=diffuseColor.rgb*uSkin;
+  if(uZombie>0.5){ float g=dot(skin,vec3(.33)); skin=mix(skin,vec3(g*.78,g*.92,g*.74),.75); skin*=.85+.3*vn(b*14.+uSeed); }
+  vec3 col=skin; float cloth=0.;
+  float fold=.82+.3*vn(b*vec3(10.,26.,10.)+uSeed);
+  if(b.y<.12){col=uBoots;cloth=1.;}
+  else if(b.y<1.0 && ax<.32){col=uPants*fold;cloth=1.;}
+  else if(b.y<1.52 && (ax<.235 || (b.y>1.3 && ax<uSleeve))){
+    col=uShirt*fold; cloth=1.;
+    if(uZombie<.5 && ax<.2 && b.y>1.04 && b.y<1.44) col=uVest*(.9+.2*vn(b*30.));
+  }
+  if(uHasHat>.5 && b.y>1.69 + .03*sin(b.x*9.)) col=uHat*(.85+.25*vn(b*40.));
+  if(uHasMask>.5 && b.y>1.575 && b.y<1.66 && b.z>.0) col=uMask;
+  if(uZombie>.5){
+    float n=vn(b*7.+uSeed*3.);
+    if(cloth>.5 && n>.68) col=skin*.9;
+    float bl=vn(b*5.+uSeed*7.+11.);
+    col=mix(col,vec3(.22,.03,.02),smoothstep(.74,.84,bl)*.8);
+  }
+  diffuseColor.rgb=mix(col,vec3(1.,.35,.25),uFlash);
+}`);
+  };
+  m.customProgramCacheKey = () => 'apo-cloth';
+  return m;
+}
+
+const gunGeo = (() => {
+  const g = new THREE.BoxGeometry(0.045, 0.2, 0.06); g.translate(0, 0.05, 0);
+  return g;
+})();
+const gunMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1c });
+
+// Fabrique de personnage. kind: 'hero' | 'raider' | 'zombie'
+export function makeCharacter(assets, kind, female = false) {
+  const src = female ? assets.female : assets.male;
+  const root = skClone(src.scene);
+  let outfit = OUTFITS[kind];
+  if (kind === 'zombie') {
+    outfit = {
+      pants: ZPANTS[(Math.random() * ZPANTS.length) | 0], boots: 0x2a2520, shirt: ZSHIRTS[(Math.random() * ZSHIRTS.length) | 0],
+      vest: 0, sleeve: Math.random() < 0.5 ? 0.34 : 0.62, skin: [1, 1, 1], mask: -1, zombie: 1,
+    };
+  }
+  const mats = [];
+  const bones = {};
+  root.traverse((o) => {
+    if (o.isBone) bones[o.name] = o;
+    if (o.isSkinnedMesh) {
+      o.frustumCulled = false;
+      o.castShadow = true;
+      if (/Eye/i.test(o.material.name)) {
+        o.material = new THREE.MeshBasicMaterial({ color: kind === 'zombie' ? 0xd8d2a0 : 0x1c1410 });
+        o.castShadow = false;
+      } else {
+        o.material = clothingMaterial(o.material, outfit);
+        mats.push(o.material);
+      }
+    }
+  });
+  if (kind !== 'zombie' && bones.hand_r) {
+    const gun = new THREE.Mesh(gunGeo, gunMat);
+    gun.position.set(-0.02, 0.09, 0.05);
+    gun.rotation.set(-1.45, 0, 0);
+    gun.castShadow = true;
+    bones.hand_r.add(gun);
+  }
+  const mixer = new THREE.AnimationMixer(root);
+  return { root, mixer, bones, mats };
+}
+
+// Animateur à deux couches (bas du corps / haut du corps) ou corps entier.
+export class Animator {
+  constructor(char, clips, layered) {
+    this.mixer = char.mixer; this.clips = clips; this.layered = layered;
+    this.cur = { L: null, U: null, F: null };
+    this.actions = new Map();
+  }
+  _act(set, name) {
+    const key = set + name;
+    let a = this.actions.get(key);
+    if (!a) {
+      const clip = set === 'F' ? this.clips.full[name] : this.clips[set][name];
+      a = this.mixer.clipAction(clip); this.actions.set(key, a);
+    }
+    return a;
+  }
+  play(layer, name, { fade = 0.18, once = false, speed = 1, restart = false } = {}) {
+    const prev = this.cur[layer];
+    if (prev && prev._name === name && !restart) { prev.timeScale = speed; return prev; }
+    const a = this._act(layer, name);
+    a._name = name;
+    a.reset(); a.timeScale = speed; a.enabled = true;
+    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    a.clampWhenFinished = once;
+    a.setEffectiveWeight(1);
+    if (prev && prev !== a) a.crossFadeFrom(prev, fade, false);
+    a.play();
+    this.cur[layer] = a;
+    return a;
+  }
+  stopAll() { this.mixer.stopAllAction(); this.cur = { L: null, U: null, F: null }; }
+  update(dt) { this.mixer.update(dt); }
+}

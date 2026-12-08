@@ -1,0 +1,36 @@
+# APO — Feuille de route
+
+## M0 — Socle ✅ (v0.1.0)
+
+- [x] Three.js + Rapier, simulation à pas fixe 60 Hz, rendu interpolé
+- [x] Caméra haute plongeante derrière le héros (paysage et portrait)
+- [x] Twin-stick tactile, clavier/souris, manette
+- [x] Héros animé (locomotion + visée superposées), character controller Rapier
+- [x] HUD fps, temps physique, nombre de corps ; version semver visible
+- [x] Qualité auto (ombres, pixel ratio)
+- [ ] Stress test de 80 corps dynamiques mesuré sur le S23 (à faire sur l'appareil)
+
+## M1 — Proto mécanique (v0.1.x)
+
+- [x] Couverture contextuelle, déplacement latéral, tête sortie pour tirer
+- [x] Tir par raycast, assistance de visée, recharge
+- [x] Marcheurs (champ de flux) et pillards armés (cycle caché / tir)
+- [x] Couverts pré-fracturés qui éclatent en débris physiques
+- [x] Barils explosifs, réaction en chaîne, ragdoll limité aux morts par explosion
+- [x] Munitions et soins à ramasser, mort et relance, écran de fin
+- [ ] Réglage fin de la caméra sur S23 (pitch, distance, avance en visée)
+- [ ] Équilibrage : dégâts pillards, cadence, munitions disponibles
+- [ ] Retour haptique (vibration) au tir et aux dégâts
+
+## M2 — Vertical slice
+
+- [ ] Niveau linéaire complet de 5 à 10 min, décor dense (kit modulaire CC0)
+- [ ] Coureur, brute (détruit les couverts), cracheur, zombie explosif
+- [ ] Passage d'un couvert à l'autre (glissade)
+- [ ] Masquage des objets entre caméra et héros
+- [ ] Sons échantillonnés à la place du procédural
+
+## M3 — Campagne courte
+
+- [ ] 3 niveaux et un boss
+- [ ] Sauvegarde de progression

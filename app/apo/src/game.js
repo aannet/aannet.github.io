@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import { Physics, RAPIER } from './physics.js';
+import { Destruction } from './destruction.js';
+import { Ragdolls } from './ragdoll.js';
+import { FX } from './fx.js';
+import { buildLevel, LEVEL } from './level.js';
+import { Hero, Walker, Raider } from './actors.js';
+import { DT, MAX_SUBSTEPS, BARREL, G } from './config.js';
+
+const _v = new THREE.Vector3();
+
+// Orchestration d'une partie : monde, rencontres, résolution des tirs et explosions.
+export class Game {
+  constructor(renderer, assets, audio, input, hud) {
+    this.renderer = renderer; this.assets = assets; this.audio = audio; this.input = input; this.hud = hud;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x3a3236);
+    this.scene.fog = new THREE.Fog(0x3a3236, 16, 38);
+    this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80);
+    this._lights();
+    this.actorsRoot = new THREE.Group(); this.scene.add(this.actorsRoot);
+    this.fx = new FX(this.scene);
+    this.camTarget = new THREE.Vector3(); this.camPos = new THREE.Vector3();
+    this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); this.raycaster = new THREE.Raycaster();
+    this.acc = 0; this.time = 0; this.state = 'idle';
+  }
+
+  _lights() {
+    const hemi = new THREE.HemisphereLight(0xa7b4cc, 0x4a3a30, 1.9); this.scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffb57e, 2.8);
+    sun.position.set(-5, 18, -4); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    const s = sun.shadow.camera; s.left = -16; s.right = 16; s.top = 16; s.bottom = -16; s.near = 1; s.far = 50;
+    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+    this.scene.add(sun, sun.target); this.sun = sun;
+  }
+
+  start() {
+    this.cleanup();
+    this.phys = new Physics();
+    this.cc = this.phys.world.createCharacterController(0.02);
+    this.cc.setApplyImpulsesToDynamicBodies(true);
+    this.cc.setCharacterMass(75);
+    this.cc.setSlideEnabled(true);
+    this.dest = new Destruction(this.scene, this.phys);
+    this.dest.onExplode = (p) => this.explode(p);
+    this.dest.onCoverChanged = () => { this.navDirty = true; };
+    this.ragdolls = new Ragdolls(this.phys);
+    const lvl = buildLevel(this.scene, this.phys, this.dest);
+    this.level = lvl; this.pickups = lvl.pickups; this.grid = lvl.grid; this.fires = lvl.fires;
+    this.hero = new Hero(this, LEVEL.start.x, LEVEL.start.z);
+    this.hero.yaw = 0;
+    this.enemies = [];
+    this.encounters = LEVEL.encounters.map((e) => ({ def: e, started: false, members: [], wave2Done: !e.wave2, t: 0 }));
+    // ennemis présents dès le départ
+    for (const enc of this.encounters) {
+      for (const [, x, z, f] of enc.def.idle || []) this._addEnemy(new Walker(this, x, z, !!f, true), enc);
+      for (const [, x, z] of enc.def.raiders || []) this._addEnemy(new Raider(this, x, z), enc);
+    }
+    this.navDirty = true; this.navT = 0;
+    this.gateOpen = false; this.kills = 0; this.time = 0; this.acc = 0;
+    this.camTarget.set(this.hero.pos.x, 0, this.hero.pos.z + 2);
+    this.camPos.copy(this.camTarget).add(this._camOffset());
+    this.state = 'play';
+    if (typeof window !== 'undefined') { window.__apo = this; this.inputRef = this.input; }
+    this.hud.objective('Traverse la rue Marceau. Trouve la sortie.');
+  }
+
+  cleanup() {
+    if (!this.phys) return;
+    for (const e of this.enemies) e.dispose();
+    this.hero.dispose();
+    this.scene.remove(this.level.root, this.dest.box, this.dest.cyl);
+    this.level.root.traverse((o) => { o.geometry?.dispose(); });
+    this.fx.reset();
+    this.dest.dead = true;
+    this.phys.world.removeCharacterController(this.cc);
+    this.phys.free(); this.phys = null;
+  }
+
+  _addEnemy(e, enc) { e.encounter = enc; enc.members.push(e); this.enemies.push(e); return e; }
+  _spawnList(list, enc) {
+    for (const [kind, x, z, f] of list) {
+      const e = kind === 'raider' ? new Raider(this, x, z) : new Walker(this, x, z, !!f, false);
+      this._addEnemy(e, enc);
+    }
+  }
+
+  _camOffset() {
+    const portrait = innerHeight > innerWidth;
+    return portrait ? _v.set(0, 12.5, -8.8) : _v.set(0, 8.6, -7.0);
+  }
+
+  screenToGround(x, y) {
+    this.raycaster.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: -(y / innerHeight) * 2 + 1 }, this.camera);
+    const p = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.3), p) ? p : null;
+  }
+
+  // ---------- Boucle ----------
+  frame(dt) {
+    if (!this.phys) return;
+    this.input.poll();
+    if (this.state === 'play' || this.state === 'dead') {
+      this.acc += Math.min(dt, 0.1);
+      let n = 0;
+      while (this.acc >= DT && n < MAX_SUBSTEPS) {
+        this.tick(DT); this.phys.step(); this.acc -= DT; n++;
+        for (const e of this.enemies) e.syncPos();
+        this.hero.syncPos();
+        this.input.consume();
+      }
+      if (n === MAX_SUBSTEPS) this.acc = 0;
+      this.phys.interpolate(this.acc / DT);
+    }
+    // visuels à la fréquence d'affichage
+    this.hero.updateVisual(dt);
+    for (const e of this.enemies) if (!e.gone) e.updateVisual(dt);
+    this.ragdolls.pose();
+    this.fx.update(dt);
+    this.dest.update(dt);
+    for (const f of this.fires) { this.fx.fireSmoke(f.p); if (f.light) f.light.intensity = 2.4 + Math.random() * 1.2; }
+    for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = 0.14 + Math.sin(this.time * 3 + p.x) * 0.04; }
+    this._camera(dt);
+    this.hud.update(this);
+  }
+
+  tick(dt) {
+    this.time += dt;
+    const h = this.hero;
+    h.update(dt, this.input);
+    // champ de flux : recalcul périodique
+    this.navT -= dt;
+    if (this.navT <= 0) {
+      if (this.navDirty) { this.grid.setDynamic(this.dest.covers.map((c) => this.dest.coverBox(c)).filter(Boolean).map((b) => [b.x0 + 0.1, b.z0 + 0.1, b.x1 - 0.1, b.z1 - 0.1])); this.navDirty = false; }
+      this.grid.compute(h.pos.x, h.pos.z); this.navT = 0.3;
+    }
+    for (const e of this.enemies) if (!e.gone) e.update(dt);
+    this.ragdolls.update(dt);
+    this._encounters(dt);
+    if (this.state === 'play' && this.gateOpen && h.pos.z > LEVEL.exitZ) this.win();
+  }
+
+  _encounters(dt) {
+    const h = this.hero;
+    for (const enc of this.encounters) {
+      const d = enc.def;
+      if (!enc.started && h.pos.z > d.triggerZ) {
+        enc.started = true; enc.t = 0;
+        this._spawnList(d.spawn || [], enc);
+        for (const m of enc.members) m.wake?.();
+        this.hud.banner(d.label);
+      }
+      if (enc.started && !enc.wave2Done) {
+        enc.t += dt;
+        if (enc.t > d.wave2.delay) { enc.wave2Done = true; this._spawnList(d.wave2.list, enc); this.hud.toast('Des renforts arrivent par la ruelle'); }
+      }
+    }
+    const last = this.encounters[this.encounters.length - 1];
+    if (!this.gateOpen && last.started && last.wave2Done && last.members.every((m) => m.dead)) this.openGate();
+  }
+
+  openGate() {
+    this.gateOpen = true;
+    this.phys.removeCollider(this.level.gateCol);
+    this.grid.openGate();
+    this.level.gate.visible = false;
+    this.fx.explosion(new THREE.Vector3(LEVEL.gate[0], 0.5, LEVEL.gate[1]));
+    this.audio.explosion();
+    this.hud.banner('La sortie est ouverte');
+    this.hud.objective('Rejoins la fusée de détresse au bout de la rue.');
+  }
+
+  _camera(dt) {
+    const h = this.hero;
+    const lead = h.peeking || this.input.aim.active ? 2.2 : 1.2;
+    const fwd = this.input.aim.active ? h.aimDir : _v.set(Math.sin(h.yaw), 0, Math.cos(h.yaw));
+    const tx = h.char.root.position.x + fwd.x * lead, tz = h.char.root.position.z + fwd.z * lead + 0.6;
+    this.camTarget.x += (tx - this.camTarget.x) * Math.min(1, dt * 4);
+    this.camTarget.z += (tz - this.camTarget.z) * Math.min(1, dt * 4);
+    this.camTarget.y = 0.8;
+    const off = this._camOffset();
+    this.camPos.copy(this.camTarget).add(off);
+    const s = this.fx.shake;
+    this.camera.position.set(this.camPos.x + (Math.random() - 0.5) * s, this.camPos.y + (Math.random() - 0.5) * s, this.camPos.z + (Math.random() - 0.5) * s);
+    this.camera.lookAt(this.camTarget);
+    const fov = innerHeight > innerWidth ? 50 : 46;
+    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    this.sun.position.set(this.camTarget.x - 5, 18, this.camTarget.z - 4);
+    this.sun.target.position.copy(this.camTarget).setY(0);
+  }
+
+  // ---------- Combat ----------
+  resolveHit(hit, dir, dmg, shooter) {
+    const o = hit.owner;
+    if (o?.type === 'enemy') {
+      this.fx.impact(hit.point, hit.normal, 'flesh'); this.audio.flesh();
+      if (shooter === this.hero) this.hero.hits++;
+      o.actor.damage(dmg, dir);
+      this.hud.hitMarker(o.actor.dead);
+    } else if (o?.type === 'chunk') {
+      this.fx.impact(hit.point, hit.normal, o.chunk.cover.type === 'crate' ? 'wood' : 'dust'); this.audio.impact();
+      this.dest.damageChunk(o.chunk, dmg, dir);
+    } else if (o?.type === 'barrel') {
+      this.fx.impact(hit.point, hit.normal, 'metal'); this.audio.impact();
+      o.prop.body.applyImpulseAtPoint({ x: dir.x * 2, y: 0.5, z: dir.z * 2 }, hit.point, true);
+      this.dest.damageBarrel(o.prop, dmg);
+    } else {
+      this.fx.impact(hit.point, hit.normal, 'dust'); this.audio.impact();
+      const body = hit.col.parent();
+      if (body && body.isDynamic()) body.applyImpulseAtPoint({ x: dir.x * 1.5 * body.mass(), y: 0.4 * body.mass(), z: dir.z * 1.5 * body.mass() }, hit.point, true);
+    }
+  }
+
+  explode(p) {
+    this.fx.explosion(p); this.audio.explosion();
+    this.dest.blast(p, BARREL.radius, BARREL.impulse);
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
+      if (d > BARREL.radius) continue;
+      const k = 1 - d / BARREL.radius;
+      e.damage(BARREL.damage * (0.35 + 0.65 * k), _v.set(e.pos.x - p.x, 0, e.pos.z - p.z).normalize().clone(), true);
+      if (!e.dead) e.wake?.();
+    }
+    const h = this.hero;
+    const dh = Math.hypot(h.pos.x - p.x, h.pos.z - p.z);
+    if (dh < BARREL.radius) h.damage(BARREL.heroDamage * (1 - dh / BARREL.radius), p);
+    this.navDirty = true;
+  }
+
+  onEnemyKilled(e) { this.kills++; if (e.kind === 'zombie') this.audio.groan(0, 0.08); }
+  onHeroHurt(n, from) { this.hud.hurt(n); this.audio.hurt(); this.fx.shake = Math.max(this.fx.shake, 0.25); }
+  onHeroDead() { this.state = 'dead'; setTimeout(() => this.hud.showEnd(false, this), 1600); }
+  win() { this.state = 'won'; this.hud.showEnd(true, this); }
+
+  render() { this.renderer.render(this.scene, this.camera); }
+  resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+  stats() {
+    return {
+      bodies: this.phys ? this.dest.activeBodies() + this.ragdolls.count() * 8 : 0,
+      physMs: this.phys ? this.phys.stepMs : 0,
+      enemies: this.enemies ? this.enemies.filter((e) => !e.dead).length : 0,
+    };
+  }
+}
+export { RAPIER, G };

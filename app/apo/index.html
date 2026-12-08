@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>APO</title>
+<meta name="claude:search" content="APO est un jeu de tir à la troisième personne de survie zombie jouable sur téléphone. On traverse une rue en ruine au crépuscule, on se met à couvert derrière des sacs de sable, des caisses et des voitures qui se détruisent, et on affronte des zombies et des pillards armés au twin-stick. Vue haute plongeante en 3D, barils explosifs et physique des débris. Genre : shooter à couverture façon Gears of War, survival.">
+<meta name="theme-color" content="#121113">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brut, poussiéreux, tendu — une rue au crépuscule.
+   IDEA: le HUD est du ruban adhésif et de la peinture au pochoir sur un écran sale.
+   PICTURE: la scène 3D en plein écran ; le titre pochoir posé sur la rue.
+   COLOUR and TYPE: nuit chaude #121113, os #ece5d8, rouille #e0592a ; Saira Extra Condensed + Barlow.
+   LAYOUT: plein écran, coins réservés au HUD, sticks flottants sous les pouces. */
+:root{--bg:#121113;--ink:#ece5d8;--rust:#e0592a;--dim:rgba(236,229,216,.62);--panel:rgba(14,13,15,.62)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#view,#touch{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+body.menu #ui{visibility:hidden}
+#ui{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.cond{font-family:'Saira Extra Condensed',Impact,sans-serif;letter-spacing:.02em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="menu">
+<div id="view"></div>
+<div id="touch"></div>
+
+<style>
+#hudtl{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px}
+.hp{width:min(38vw,220px);height:14px;background:rgba(0,0,0,.55);border:1px solid rgba(236,229,216,.35);transform:skewX(-12deg);position:relative}
+#hpfill{height:100%;width:100%;background:linear-gradient(90deg,#b8321c,#e0592a);transition:width .15s}
+#hpfill.low{background:#d22a1a;animation:pulse .6s infinite alternate}
+@keyframes pulse{to{filter:brightness(1.6)}}
+#hptxt{position:absolute;right:6px;top:-2px;font-size:13px;transform:skewX(12deg)}
+.ammo{display:flex;align-items:baseline;gap:6px;font-size:34px;line-height:1;text-shadow:0 2px 0 #000}
+#ammo.empty{color:var(--rust)}
+#reserve{font-size:18px;color:var(--dim)}
+#count{font-size:14px;color:var(--rust);text-transform:none}
+#hudtr{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));text-align:right;font-size:12px;color:var(--dim)}
+#objective{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:46vw;text-align:center;font-size:14px;color:var(--dim);text-shadow:0 1px 2px #000}
+#banner{position:absolute;top:22%;left:0;right:0;text-align:center;font-size:clamp(34px,7vw,64px);color:var(--ink);opacity:0;text-shadow:0 3px 0 #000,0 0 24px rgba(224,89,42,.5)}
+#banner.show{animation:ban 2.6s ease-out forwards}
+@keyframes ban{0%{opacity:0;transform:scale(1.15)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#toast{position:absolute;bottom:34%;left:50%;transform:translateX(-50%);padding:6px 14px;background:var(--panel);border-left:3px solid var(--rust);font-size:15px;opacity:0;transition:opacity .2s;white-space:nowrap}
+#toast.show{opacity:1}
+#vignette{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(150,8,8,.9) 100%)}
+#hitmark{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-13px;opacity:0}
+#hitmark::before,#hitmark::after{content:'';position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg)}
+#hitmark::after{transform:rotate(-45deg)}
+#hitmark.on{animation:hm .25s}
+#hitmark.kill::before,#hitmark.kill::after{background:var(--rust)}
+@keyframes hm{0%{opacity:1;transform:scale(1.4)}100%{opacity:0;transform:scale(1)}}
+.btn{pointer-events:auto;position:absolute;border:0;color:var(--ink);background:var(--panel);font:700 19px 'Saira Extra Condensed',sans-serif;letter-spacing:.04em;border:2px solid rgba(236,229,216,.5);border-radius:50%;display:none;align-items:center;justify-content:center;touch-action:none}
+.btn.show{display:flex}
+#btnCover{right:calc(26px + env(safe-area-inset-right));bottom:calc(46% + env(safe-area-inset-bottom));width:82px;height:82px;border-color:var(--rust);box-shadow:0 0 0 4px rgba(224,89,42,.18)}
+#btnReload{right:calc(122px + env(safe-area-inset-right));bottom:calc(52% + env(safe-area-inset-bottom));width:58px;height:58px;font-size:14px}
+.stick{position:absolute;width:116px;height:116px;border-radius:50%;border:2px solid rgba(236,229,216,.35);background:rgba(10,10,12,.18);opacity:0;transition:opacity .12s}
+.stick.on{opacity:1}
+.knob{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:rgba(236,229,216,.55)}
+@media (orientation:portrait){#objective{top:calc(64px + env(safe-area-inset-top));max-width:88vw;font-size:13px}#btnCover{bottom:calc(220px + env(safe-area-inset-bottom))}#btnReload{right:calc(28px + env(safe-area-inset-right));bottom:calc(320px + env(safe-area-inset-bottom))}}
+.hint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12px;color:rgba(236,229,216,.4)}
+#hintL{left:20px}#hintR{right:20px}
+</style>
+<div id="ui">
+  <div id="vignette"></div>
+  <div id="hudtl">
+    <div class="hp"><div id="hpfill"></div><span id="hptxt" class="cond">100</span></div>
+    <div class="ammo cond"><span id="ammo">12</span><span id="reserve">36</span></div>
+    <div id="count" class="cond"></div>
+  </div>
+  <div id="objective"></div>
+  <div id="hudtr"><div id="ver" class="cond"></div><div id="debug"></div></div>
+  <div id="banner" class="cond"></div>
+  <div id="toast"></div>
+  <div id="hitmark"></div>
+  <div class="hint" id="hintL">Pouce gauche : se déplacer</div>
+  <div class="hint" id="hintR">Pouce droit : viser et tirer</div>
+  <button class="btn" id="btnCover">Couvert</button>
+  <button class="btn" id="btnReload">Recharger</button>
+</div>
+
+<style>
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(180deg,rgba(18,17,19,.35),rgba(18,17,19,.88) 70%);transition:opacity .35s}
+.screen.hide{opacity:0;pointer-events:none}
+#title h1{margin:0;font:800 clamp(96px,26vw,210px)/.82 'Saira Extra Condensed',Impact,sans-serif;color:var(--ink);letter-spacing:.06em;text-shadow:0 6px 0 #000;position:relative}
+#title h1::after{content:'';position:absolute;left:2%;right:2%;bottom:-6%;height:7%;background:var(--rust);transform:rotate(-1.5deg);z-index:-1}
+.tag{margin:0;font-size:17px;color:var(--dim);max-width:30em}
+.cta{pointer-events:auto;min-width:220px;min-height:52px;padding:10px 26px;border:0;background:var(--rust);color:#140c08;font:800 26px 'Saira Extra Condensed',sans-serif;letter-spacing:.06em;cursor:pointer;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
+.cta:disabled{opacity:.4}
+.cta:focus-visible,.ghost:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.ghost{pointer-events:auto;min-height:44px;padding:8px 16px;background:transparent;color:var(--dim);border:1px solid rgba(236,229,216,.3);font:600 15px Barlow,sans-serif;cursor:pointer}
+.load{width:min(60vw,280px);height:4px;background:rgba(236,229,216,.15)}
+#loadbar{height:100%;width:0;background:var(--rust);transition:width .2s}
+#loadtxt{font-size:13px;color:var(--dim);min-height:1.5em}
+.keys{font-size:13px;color:rgba(236,229,216,.45);max-width:34em}
+#end{opacity:0;pointer-events:none}
+#end.show{opacity:1;pointer-events:auto}
+#endTitle{margin:0;font:800 clamp(48px,11vw,96px)/.9 'Saira Extra Condensed',sans-serif}
+#endStats{font-size:17px;color:var(--dim)}
+@media (orientation:landscape){.portrait-only{display:none}}
+@media (max-height:420px){#title h1{font-size:clamp(72px,18vh,140px)}.tag{font-size:15px}.keys{display:none}}
+</style>
+<div id="title" class="screen">
+  <h1>APO</h1>
+  <p class="tag">Une rue. Des morts qui marchent. Des vivants qui tirent. Reste à couvert, garde tes balles.</p>
+  <div class="load"><div id="loadbar"></div></div>
+  <div id="loadtxt">Initialisation du moteur physique…</div>
+  <button class="cta" id="btnPlay" disabled>Jouer</button>
+  <button class="ghost" id="btnQuality">Qualité : haute</button>
+  <p class="keys portrait-only">Meilleur en mode paysage.</p>
+  <p class="keys">Au clavier : ZQSD ou WASD pour bouger, souris pour viser, clic pour tirer, Espace pour le couvert, R pour recharger. Une manette Bluetooth marche aussi.</p>
+</div>
+<div id="end" class="screen">
+  <h2 id="endTitle"></h2>
+  <div id="endStats"></div>
+  <button class="cta" id="btnRestart">Recommencer</button>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

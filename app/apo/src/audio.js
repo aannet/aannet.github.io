@@ -1,0 +1,50 @@
+// Sons procéduraux WebAudio : aucun fichier à charger.
+export class Audio {
+  constructor() { this.ctx = null; this.vol = 0.6; }
+  unlock() {
+    if (this.ctx) { this.ctx.resume?.(); return; }
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain(); this.master.gain.value = this.vol; this.master.connect(this.ctx.destination);
+      const len = this.ctx.sampleRate;
+      this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    } catch { this.ctx = null; }
+  }
+  _noise(dur, freq, q, gain, type = 'lowpass', pan = 0) {
+    const c = this.ctx; if (!c) return;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain(); const t = c.currentTime;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const p = c.createStereoPanner ? c.createStereoPanner() : null;
+    s.connect(f).connect(g); if (p) { p.pan.value = pan; g.connect(p).connect(this.master); } else g.connect(this.master);
+    s.start(t, Math.random() * 0.5, dur + 0.05);
+  }
+  _tone(f0, f1, dur, gain, type = 'sine') {
+    const c = this.ctx; if (!c) return;
+    const o = c.createOscillator(); o.type = type; const g = c.createGain(); const t = c.currentTime;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  shot() { this._noise(0.16, 2600, 0.7, 0.9); this._tone(180, 60, 0.12, 0.5, 'triangle'); }
+  enemyShot(pan) { this._noise(0.2, 1500, 0.8, 0.45, 'lowpass', pan); }
+  impact() { this._noise(0.06, 3500, 1, 0.25, 'bandpass'); }
+  flesh() { this._noise(0.09, 600, 1.2, 0.35); }
+  explosion() { this._noise(1.3, 380, 0.5, 1.2); this._tone(90, 28, 0.9, 0.9); }
+  click() { this._tone(1200, 900, 0.04, 0.15, 'square'); }
+  reload() { this._tone(700, 500, 0.06, 0.12, 'square'); setTimeout(() => this._tone(900, 1300, 0.05, 0.12, 'square'), 600); }
+  pickup() { this._tone(520, 1040, 0.15, 0.25, 'triangle'); }
+  hurt() { this._tone(160, 90, 0.18, 0.35, 'sawtooth'); }
+  groan(pan = 0, vol = 0.18) {
+    const c = this.ctx; if (!c) return;
+    const o = c.createOscillator(); o.type = 'sawtooth'; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 3;
+    const g = c.createGain(); const t = c.currentTime; const d = 0.7 + Math.random() * 0.6; const b = 75 + Math.random() * 40;
+    o.frequency.setValueAtTime(b, t); o.frequency.linearRampToValueAtTime(b * 0.7, t + d);
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    const p = c.createStereoPanner ? c.createStereoPanner() : null;
+    o.connect(f).connect(g); if (p) { p.pan.value = pan; g.connect(p).connect(this.master); } else g.connect(this.master);
+    o.start(t); o.stop(t + d + 0.05);
+  }
+}

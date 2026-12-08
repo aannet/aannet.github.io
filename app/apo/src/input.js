@@ -1,0 +1,130 @@
+// Entrées : twin-stick tactile flottant, clavier/souris (test desktop), manette.
+// Sortie normalisée en espace écran : move{x,y}, aim{x,y,active}; y écran vers le haut = +1.
+export class Input {
+  constructor(layer, ui) {
+    this.move = { x: 0, y: 0 };
+    this.aim = { x: 0, y: 0, active: false };
+    this.fireHeld = false;
+    this.coverTap = false;
+    this.reloadTap = false;
+    this.mouseAim = null; // {x,y} en pixels quand la souris vise
+    this.usingMouse = false;
+    this.sticks = { L: null, R: null };
+    this.ui = ui;
+    this.keys = new Set();
+    this._bindTouch(layer);
+    this._bindKeys();
+    this._bindMouse(layer);
+  }
+
+  _stickEl(side) {
+    const base = document.createElement('div');
+    base.className = 'stick';
+    const knob = document.createElement('div');
+    knob.className = 'knob';
+    base.appendChild(knob);
+    this.ui.appendChild(base);
+    return { base, knob };
+  }
+
+  _bindTouch(layer) {
+    const R = 58;
+    const els = { L: this._stickEl('L'), R: this._stickEl('R') };
+    const start = (e) => {
+      for (const t of e.changedTouches) {
+        const side = t.clientX < innerWidth * 0.5 ? 'L' : 'R';
+        if (this.sticks[side]) continue;
+        this.sticks[side] = { id: t.identifier, ox: t.clientX, oy: t.clientY };
+        const { base, knob } = els[side];
+        base.style.left = t.clientX - R + 'px'; base.style.top = t.clientY - R + 'px';
+        base.classList.add('on'); knob.style.transform = 'translate(0,0)';
+      }
+      this.usingMouse = false;
+      e.preventDefault();
+    };
+    const moveH = (e) => {
+      for (const t of e.changedTouches) {
+        for (const side of ['L', 'R']) {
+          const s = this.sticks[side];
+          if (!s || s.id !== t.identifier) continue;
+          let dx = t.clientX - s.ox, dy = t.clientY - s.oy;
+          const d = Math.hypot(dx, dy);
+          if (d > R) { // le stick suit le doigt au-delà du rayon
+            s.ox += dx * (1 - R / d); s.oy += dy * (1 - R / d);
+            dx = t.clientX - s.ox; dy = t.clientY - s.oy;
+            els[side].base.style.left = s.ox - R + 'px'; els[side].base.style.top = s.oy - R + 'px';
+          }
+          els[side].knob.style.transform = `translate(${dx}px,${dy}px)`;
+          const v = side === 'L' ? this.move : this.aim;
+          v.x = dx / R; v.y = -dy / R;
+        }
+      }
+      e.preventDefault();
+    };
+    const end = (e) => {
+      for (const t of e.changedTouches) {
+        for (const side of ['L', 'R']) {
+          const s = this.sticks[side];
+          if (!s || s.id !== t.identifier) continue;
+          this.sticks[side] = null;
+          els[side].base.classList.remove('on');
+          const v = side === 'L' ? this.move : this.aim;
+          v.x = 0; v.y = 0;
+        }
+      }
+    };
+    layer.addEventListener('touchstart', start, { passive: false });
+    layer.addEventListener('touchmove', moveH, { passive: false });
+    layer.addEventListener('touchend', end);
+    layer.addEventListener('touchcancel', end);
+  }
+
+  _bindKeys() {
+    addEventListener('keydown', (e) => {
+      if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && !document.body.classList.contains('menu')) { e.preventDefault(); e.target.blur(); }
+      this.keys.add(e.code);
+      if (e.code === 'Space') this.coverTap = true;
+      if (e.code === 'KeyR') this.reloadTap = true;
+    });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('blur', () => this.keys.clear());
+  }
+
+  _bindMouse(layer) {
+    layer.addEventListener('mousemove', (e) => { this.mouseAim = { x: e.clientX, y: e.clientY }; this.usingMouse = true; });
+    layer.addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouseDown = true; this.usingMouse = true; } });
+    addEventListener('mouseup', () => { this.mouseDown = false; });
+    layer.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // Appelé une fois par frame : fusionne clavier + manette.
+  poll() {
+    const k = this.keys;
+    if (k.size) {
+      const x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('KeyQ') || k.has('ArrowLeft') ? 1 : 0);
+      const y = (k.has('KeyW') || k.has('KeyZ') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+      if (!this.sticks.L) { const n = Math.hypot(x, y) || 1; this.move.x = x / n; this.move.y = y / n; }
+    } else if (!this.sticks.L && !this.pad) { this.move.x = 0; this.move.y = 0; }
+    this.pad = false;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) {
+      if (!p) continue;
+      const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
+      const lx = dz(p.axes[0]), ly = dz(p.axes[1]), rx = dz(p.axes[2]), ry = dz(p.axes[3]);
+      if (lx || ly) { this.move.x = lx; this.move.y = -ly; this.pad = true; }
+      if (rx || ry) { this.aim.x = rx; this.aim.y = -ry; this.padAim = true; }
+      else if (this.padAim) { this.aim.x = 0; this.aim.y = 0; this.padAim = false; }
+      const b = (i) => p.buttons[i] && p.buttons[i].pressed;
+      if (b(0) && !this._a) this.coverTap = true; this._a = b(0);
+      if (b(2) && !this._x) this.reloadTap = true; this._x = b(2);
+      this.padFire = b(7) || b(5);
+      this.usingMouse = false;
+      break;
+    }
+    const mag = Math.hypot(this.aim.x, this.aim.y);
+    this.aim.active = mag > 0.25 || (this.usingMouse && !!this.mouseDown) || (this.usingMouse && k.has('ShiftLeft'));
+    this.fireHeld = mag > 0.45 || !!this.padFire || (this.usingMouse && !!this.mouseDown);
+  }
+
+  consume() { this.coverTap = false; this.reloadTap = false; }
+}

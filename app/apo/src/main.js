@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+import { initPhysics } from './physics.js';
+import { loadAssets } from './assets.js';
+import { Game } from './game.js';
+import { Input } from './input.js';
+import { HUD } from './hud.js';
+import { Audio } from './audio.js';
+import { G, groups } from './config.js';
+
+{
+  const $ = (id) => document.getElementById(id);
+  const bar = $('loadbar'), loadTxt = $('loadtxt');
+  let quality = 'high';
+  try { quality = localStorage.getItem('apo.quality') || 'high'; } catch { /* stockage indisponible */ }
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  $('view').appendChild(renderer.domElement);
+
+  const applyQuality = () => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
+    renderer.shadowMap.enabled = quality === 'high';
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    if (game) { game.sun.castShadow = quality === 'high'; game.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+    $('btnQuality').textContent = quality === 'high' ? 'Qualité : haute' : 'Qualité : économie';
+  };
+
+  const audio = new Audio();
+  const hud = new HUD(document.body);
+  const input = new Input($('touch'), $('ui'));
+  let game = null;
+  applyQuality();
+
+  const boot = async () => {
+    try {
+      await initPhysics();
+      loadTxt.textContent = 'Chargement des survivants…';
+      const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
+      game = new Game(renderer, assets, audio, input, hud);
+      applyQuality();
+      // Ligne de visée
+      const aimGeo = new THREE.PlaneGeometry(0.035, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+      const aimLine = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: 0xff4a2a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+      game.scene.add(aimLine); game.aimLine = aimLine;
+      loadTxt.textContent = 'Prêt';
+      $('btnPlay').disabled = false;
+      // Une première partie en arrière-plan sert de décor au menu
+      game.start(); game.state = 'menu';
+      requestAnimationFrame(loop);
+    } catch (e) {
+      loadTxt.textContent = 'Erreur de chargement : ' + e.message;
+      console.error(e);
+    }
+  };
+
+  let last = performance.now(), slowT = 0;
+  const loop = (now) => {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    hud.tickFps(dt);
+    game.frame(dt);
+    // ligne de visée
+    const h = game.hero, al = game.aimLine;
+    al.visible = game.state === 'play' && input.aim.active && !h.dead && h.reloading <= 0 && (!h.cover || h.peeking);
+    if (al.visible) {
+      const o = { x: h.char.root.position.x, y: 1.32, z: h.char.root.position.z };
+      const hit = game.phys.raycast(o, h.aimDir, 16, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP));
+      al.position.set(o.x, 1.32, o.z); al.rotation.y = Math.atan2(h.aimDir.x, h.aimDir.z); al.scale.z = hit ? hit.toi : 16;
+    }
+    game.render();
+    // qualité auto : bascule en économie si le téléphone n'arrive pas à suivre
+    if (game.state === 'play' && quality === 'high') {
+      slowT = hud.fps < 42 ? slowT + dt : Math.max(0, slowT - dt);
+      if (slowT > 4) { quality = 'low'; applyQuality(); hud.toast('Qualité réduite pour garder la fluidité'); slowT = 0; }
+    }
+  };
+
+  const play = () => {
+    document.activeElement?.blur?.();
+    audio.unlock();
+    $('title').classList.add('hide'); hud.hideEnd(); document.body.classList.remove('menu');
+    game.start();
+    try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ }
+  };
+  $('btnPlay').addEventListener('click', play);
+  $('btnRestart').addEventListener('click', play);
+  $('btnQuality').addEventListener('click', () => {
+    quality = quality === 'high' ? 'low' : 'high';
+    try { localStorage.setItem('apo.quality', quality); } catch { /* stockage indisponible */ }
+    applyQuality();
+  });
+  const press = (el, fn) => {
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
+    el.addEventListener('mousedown', (e) => { e.stopPropagation(); fn(); });
+  };
+  press($('btnCover'), () => { input.coverTap = true; });
+  press($('btnReload'), () => { input.reloadTap = true; });
+  addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); game?.resize(); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  boot();
+}
