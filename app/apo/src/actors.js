@@ -170,26 +170,46 @@ export class Hero extends Actor {
     this.reloading = HERO.reloadTime; this.game.audio.reload();
   }
 
+  // Solution de tir partagée par le tir et la ligne de visée.
+  // Cibles assistées : ennemis vivants et barils intacts, la plus alignée avec la visée gagne.
+  aimSolution() {
+    const g = this.game;
+    const origin = new THREE.Vector3(this.pos.x + this.aimDir.x * 0.45, 1.38, this.pos.z + this.aimDir.z * 0.45);
+    const dir = this.aimDir.clone();
+    const cone = Math.cos(HERO.aimAssistDeg * Math.PI / 180);
+    let best = null, bestScore = -1;
+    const consider = (x, z, y, ref) => {
+      _d.set(x - this.pos.x, 0, z - this.pos.z); const dist = _d.length();
+      if (dist > HERO.range || dist < 0.3) return;
+      const dot = _d.divideScalar(dist).dot(this.aimDir);
+      if (dot < cone) return;
+      const score = dot - dist * 0.002; // l'alignement prime, la distance départage
+      if (score > bestScore) { bestScore = score; best = { x, y, z, ref }; }
+    };
+    for (const e of g.enemies) if (!e.dead) consider(e.pos.x, e.pos.z, e.aimHeight(), e);
+    for (const b of g.dest.barrels) {
+      if (b.dead) continue;
+      const t = b.body.translation(); consider(t.x, t.z, t.y, b);
+    }
+    if (best) dir.set(best.x, best.y, best.z).sub(origin).normalize();
+    else dir.y = -0.03;
+    return { origin, dir, target: best };
+  }
+
+  // On tire par-dessus son propre couvert : ses blocs sont ignorés par la balle du héros.
+  shotFilter() {
+    const own = this.cover?.cover;
+    if (!own) return null;
+    const owner = this.game.phys.owner;
+    return (col) => { const o = owner.get(col.handle); return !(o && o.type === 'chunk' && o.chunk.cover === own); };
+  }
+
   fire() {
     const g = this.game;
     this.fireCd = HERO.fireDelay; this.ammo--; this.shots++;
-    const origin = _v.set(this.pos.x + this.aimDir.x * 0.45, 1.38, this.pos.z + this.aimDir.z * 0.45).clone();
-    // Assistance de visée : la cible vivante la plus proche dans un cône
-    let dir = this.aimDir.clone(), best = null, bestScore = 1e9;
-    const cone = Math.cos(HERO.aimAssistDeg * Math.PI / 180);
-    for (const e of g.enemies) {
-      if (e.dead) continue;
-      _d.set(e.pos.x - this.pos.x, 0, e.pos.z - this.pos.z); const dist = _d.length();
-      if (dist > HERO.range) continue;
-      const dot = _d.divideScalar(dist).dot(this.aimDir);
-      if (dot < cone) continue;
-      const score = dist * (2 - dot);
-      if (score < bestScore) { bestScore = score; best = e; }
-    }
-    if (best) dir.set(best.pos.x, best.aimHeight(), best.pos.z).sub(origin).normalize();
-    else dir.y = -0.02;
-    dir.x += rnd(-0.012, 0.012); dir.z += rnd(-0.012, 0.012); dir.normalize();
-    const hit = g.phys.raycast(origin, dir, HERO.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS));
+    const { origin, dir } = this.aimSolution();
+    dir.x += rnd(-0.01, 0.01); dir.z += rnd(-0.01, 0.01); dir.normalize();
+    const hit = g.phys.raycast(origin, dir, HERO.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS), null, this.shotFilter());
     const end = hit ? hit.point : origin.clone().addScaledVector(dir, HERO.range);
     g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); g.audio.shot();
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2.2, once: true });

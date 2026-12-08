@@ -12,6 +12,8 @@
 
 ## M1 — Proto mécanique (v0.1.x)
 
+- [x] v0.1.1 : tir sur les barils (assistance de visée basse), tir depuis le couvert (son propre couvert ne bloque plus), ligne de visée = trajectoire réelle
+
 - [x] Couverture contextuelle, déplacement latéral, tête sortie pour tirer
 - [x] Tir par raycast, assistance de visée, recharge
 - [x] Marcheurs (champ de flux) et pillards armés (cycle caché / tir)

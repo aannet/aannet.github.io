@@ -55,6 +55,7 @@ import { G, groups } from './config.js';
     }
   };
 
+  const FWD = new THREE.Vector3(0, 0, 1);
   let last = performance.now(), slowT = 0;
   const loop = (now) => {
     requestAnimationFrame(loop);
@@ -65,9 +66,13 @@ import { G, groups } from './config.js';
     const h = game.hero, al = game.aimLine;
     al.visible = game.state === 'play' && input.aim.active && !h.dead && h.reloading <= 0 && (!h.cover || h.peeking);
     if (al.visible) {
-      const o = { x: h.char.root.position.x, y: 1.32, z: h.char.root.position.z };
-      const hit = game.phys.raycast(o, h.aimDir, 16, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP));
-      al.position.set(o.x, 1.32, o.z); al.rotation.y = Math.atan2(h.aimDir.x, h.aimDir.z); al.scale.z = hit ? hit.toi : 16;
+      const sol = h.aimSolution();
+      const hit = game.phys.raycast(sol.origin, sol.dir, 16, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP), null, h.shotFilter());
+      al.position.copy(sol.origin);
+      al.quaternion.setFromUnitVectors(FWD, sol.dir);
+      al.scale.z = hit ? hit.toi : 16;
+      al.material.color.setHex(sol.target ? 0xffb020 : 0xff4a2a);
+      al.material.opacity = sol.target ? 0.85 : 0.5;
     }
     game.render();
     // qualité auto : bascule en économie si le téléphone n'arrive pas à suivre
