@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.2.0** (M0 + M1, glissade de M2). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.2.1** (M0 + M1, glissade de M2). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
 
 ## Lancer
 
@@ -52,7 +52,7 @@ src/
 
 - **Contrôles** : twin-stick tactile flottant (gauche = déplacement, droit = visée, tir au-delà de 45 % de débattement). Bouton contextuel « Couvert / Sortir », bouton « Recharger ». Clavier/souris et manette Bluetooth (stick gauche, stick droit, RT/RB tir, A couvert, X recharge).
 - **Couverture** : bouton visible à moins de 1,15 m d'un couvert d'au moins 0,7 m de haut. En couvert : accroupi, déplacement latéral le long de la face. Viser fait se lever, relâcher fait se recacher. Pousser franchement vers l'arrière fait sortir.
-- **Glissade** : bouton « Glisser » (E au clavier, B à la manette) quand un autre couvert est visible entre 1,6 et 8 m dans la direction du stick gauche (ou devant soi, stick au repos), cône de 35°, chemin dégagé vérifié par raycast. Un anneau orange marque la cible. Course à 7,2 m/s puis entrée en couvert automatique. Les pillards visent 2,4 fois moins bien un héros qui glisse. « Couvert » lance aussi la glissade si aucun couvert n'est à portée immédiate.
+- **Glissade** : roulade libre de 4,2 m en 0,78 s, bouton « Glisser » toujours visible (E au clavier, B à la manette). Direction : stick gauche, sinon devant soi, ou le long du couvert si on est à couvert. Si la roulade se termine contre un couvert situé dans le sens du mouvement, le héros s'y colle ; sinon il reste debout. Appui mémorisé 0,35 s pour enchaîner. Les pillards visent 2,4 fois moins bien un héros en roulade.
 - **Vibration** : tir 12 ms, dégâts reçus 30 à 120 ms selon le coup, explosion proche en motif, arrivée en couvert, ramassage. Réglable sur l'écran titre (`haptics.js`, mémorisé en localStorage). Android uniquement.
 - **Tir** : pistolet, chargeur 12, réserve 36, assistance de visée dans un cône de 11° sur les ennemis et les barils (la cible la plus alignée gagne, la ligne de visée passe à l'orange quand elle est verrouillée). Raycast réel : un couvert bloque les balles ennemies. Le héros tire par-dessus son propre couvert (ses blocs sont ignorés par ses balles).
 - **Ennemis** : marcheur (horde, champ de flux BFS sur grille 1 m), pillard (cycle caché / tête sortie / rafale ; s'expose si son couvert tombe ou si le héros est à moins de 4,5 m). Les tirs des pillards passent par un raycast, la couverture du héros est donc réelle.

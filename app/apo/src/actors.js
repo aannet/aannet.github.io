@@ -60,7 +60,7 @@ export class Hero extends Actor {
     this.hp = HERO.hp; this.ammo = HERO.mag; this.reserve = HERO.reserve;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
     this.cover = null; this.coverTarget = null; this.peeking = false; this.coverCandidate = null;
-    this.slide = null; this.slideTarget = null;
+    this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
   }
@@ -85,39 +85,42 @@ export class Hero extends Actor {
       if (this.reloading <= 0) { const n = Math.min(HERO.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
     } else if ((input.reloadTap && this.ammo < HERO.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
 
-    // Couverture : entrée / sortie / glissade vers un autre couvert
+    // Couverture : entrée / sortie
     this.coverCandidate = this.cover || this.slide ? null : g.dest.findCover(this.pos);
-    if (!this.slide) {
-      const sdir = mag > 0.3 ? _w.set(mx / mag, 0, mz / mag) : this.cover ? _w.set(-this.cover.normal.x, 0, -this.cover.normal.z) : _w.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-      this.slideTarget = this.findSlideTarget(sdir);
-    } else this.slideTarget = null;
-    if (input.coverTap) {
+    if (input.coverTap && !this.slide) {
       if (this.cover) this.leaveCover();
       else if (this.coverCandidate) this.enterCover(this.coverCandidate);
-      else if (this.slideTarget) this.startSlide(this.slideTarget);
     }
-    if (input.slideTap && this.slideTarget && !this.slide) this.startSlide(this.slideTarget);
     if (this.cover && !g.dest.coverBox(this.cover.cover)) this.leaveCover();
 
-    if (this.slide) { // course vers le couvert visé
+    // Glissade : roulade libre dans la direction du stick (sinon devant soi, ou le long du couvert)
+    this.rollCd -= dt; this.rollBuf -= dt;
+    if (input.slideTap) this.rollBuf = 0.35; // appui mémorisé : pas de tap perdu pendant une roulade
+    if (this.rollBuf > 0 && !this.slide && this.rollCd <= 0) {
+      this.rollBuf = 0;
+      let dx, dz;
+      if (mag > 0.3) { dx = mx / mag; dz = mz / mag; }
+      else if (this.cover) { const c = this.cover; const t = c.axis === 'x' ? [this.lastAlong, 0] : [0, this.lastAlong]; dx = t[0]; dz = t[1]; }
+      else { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); }
+      this.startRoll(dx, dz);
+    }
+    if (this.slide) {
       const sl = this.slide; sl.t += dt;
-      const info = g.dest.coverInfoFrom(sl.cover, this.pos);
-      if (!info || sl.t > 2.2) { this.slide = null; return; }
-      _v.set(info.cx - this.pos.x, 0, info.cz - this.pos.z); const d = _v.length();
-      if (d < this.r + 0.45) {
-        this.slide = null; this.enterCover(info, true);
-        g.fx.impact(new THREE.Vector3(this.pos.x, 0.1, this.pos.z), new THREE.Vector3(0, 1, 0), 'dust');
-        g.fx.shake = Math.max(g.fx.shake, 0.18); vibrate(35);
+      const k = sl.t / HERO.rollTime;
+      if (k >= 1) {
+        this.slide = null; this.rollCd = 0.12;
+        // fin de roulade contre un couvert situé dans la direction du mouvement : on s'y colle
+        const info = g.dest.findCover(this.pos, 1.2);
+        if (info) {
+          const vx = info.cx - this.pos.x, vz = info.cz - this.pos.z, d = Math.hypot(vx, vz) || 1;
+          if ((vx * sl.dx + vz * sl.dz) / d > 0.5) { this.enterCover(info, true); vibrate(30); g.fx.shake = Math.max(g.fx.shake, 0.15); }
+        }
+      } else {
+        const v = HERO.rollDist / HERO.rollTime * (1.35 - 0.7 * k);
+        this.move(sl.dx * v * dt, sl.dz * v * dt);
+        this.faceTo(yawOf(sl.dx, sl.dz), dt, 30);
         return;
       }
-      _v.divideScalar(d);
-      const before = this.pos.x * 1e3 + this.pos.z;
-      this.move(_v.x * HERO.slideSpeed * dt, _v.z * HERO.slideSpeed * dt);
-      sl.stuck = Math.abs(before - sl.last) < 1e-3 ? sl.stuck + dt : 0; sl.last = before;
-      if (sl.stuck > 0.35) this.slide = null;
-      this.faceTo(yawOf(_v.x, _v.z), dt, 20);
-      this.anim.play('L', 'sprint', { fade: 0.1, speed: 1.2 }); this.anim.play('U', 'sprint', { fade: 0.1, speed: 1.2 });
-      return;
     }
 
     if (this.coverTarget) { // glissade vers le couvert
@@ -135,6 +138,7 @@ export class Hero extends Actor {
       if (mag > 0.6 && (mx * n.x + mz * n.z) / mag > 0.75) { this.leaveCover(); return; }
       this.peeking = aiming && this.reloading <= 0;
       const along = c.axis === 'x' ? mx : mz;
+      if (Math.abs(along) > 0.2) this.lastAlong = Math.sign(along);
       let step = this.peeking ? 0 : along * HERO.coverSpeed * dt;
       const cur = c.axis === 'x' ? this.pos.x : this.pos.z;
       const box = g.dest.coverBox(c.cover);
@@ -182,34 +186,13 @@ export class Hero extends Actor {
     }
   }
 
-  // Couvert le plus proche dans la direction donnée (cône de 35°, 1,6 à 8 m, chemin dégagé)
-  findSlideTarget(dir) {
-    const g = this.game; const cone = Math.cos(35 * Math.PI / 180);
-    let best = null, bestScore = 1e9;
-    for (const c of g.dest.covers) {
-      if (this.cover && c === this.cover.cover) continue;
-      const info = g.dest.coverInfoFrom(c, this.pos);
-      if (!info || info.d < 1.6 || info.d > 8) continue;
-      const vx = (info.cx - this.pos.x) / info.d, vz = (info.cz - this.pos.z) / info.d;
-      const dot = vx * dir.x + vz * dir.z;
-      if (dot < cone) continue;
-      const score = info.d * (2 - dot);
-      if (score >= bestScore) continue;
-      // chemin dégagé à hauteur de hanche (on ignore son couvert et la cible)
-      const own = this.cover?.cover, owner = g.phys.owner;
-      const hit = g.phys.raycast({ x: this.pos.x, y: 0.6, z: this.pos.z }, { x: vx, y: 0, z: vz }, info.d,
-        groups(0xffff, G.STATIC | G.COVER), null,
-        (col) => { const o = owner.get(col.handle); return !(o && o.type === 'chunk' && (o.chunk.cover === own || o.chunk.cover === c)); });
-      if (hit && hit.toi < info.d - 0.3) continue;
-      bestScore = score; best = info;
-    }
-    return best;
-  }
-
-  startSlide(info) {
+  startRoll(dx, dz) {
     this.leaveCover();
-    this.slide = { cover: info.cover, t: 0, stuck: 0, last: 0 };
-    this.game.audio.click(); vibrate(15);
+    this.slide = { dx, dz, t: 0 };
+    this.anim.play('L', 'roll', { once: true, restart: true, fade: 0.06, speed: 1.46 / HERO.rollTime });
+    this.anim.play('U', 'roll', { once: true, restart: true, fade: 0.06, speed: 1.46 / HERO.rollTime });
+    this.game.fx.impact(new THREE.Vector3(this.pos.x, 0.1, this.pos.z), new THREE.Vector3(0, 1, 0), 'dust');
+    this.game.audio.click(); vibrate(18);
   }
 
   enterCover(info, silent = false) {
@@ -222,7 +205,7 @@ export class Hero extends Actor {
     this.coverTarget = t;
     if (!silent) { this.game.audio.click(); vibrate(20); }
   }
-  leaveCover() { this.cover = null; this.coverTarget = null; this.peeking = false; this.slide = null; }
+  leaveCover() { this.cover = null; this.coverTarget = null; this.peeking = false; }
 
   startReload() {
     if (this.reloading > 0 || this.reserve <= 0 || this.ammo >= HERO.mag) { if (this.ammo === 0 && this.fireCd <= 0) { this.game.audio.click(); this.fireCd = 0.4; } return; }

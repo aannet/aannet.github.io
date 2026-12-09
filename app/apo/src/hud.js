@@ -32,7 +32,7 @@ export class HUD {
     const canCover = !!(h.cover || h.coverCandidate) && !h.dead;
     this.coverBtn.classList.toggle('show', canCover);
     this.coverBtn.textContent = h.cover ? 'Sortir' : 'Couvert';
-    this.slideBtn.classList.toggle('show', !!h.slideTarget && !h.dead && (!!h.cover || !h.coverCandidate));
+    this.slideBtn.classList.toggle('show', g.state === 'play' && !h.dead && !h.slide);
     this.reloadBtn.classList.toggle('show', h.ammo < 12 && h.reserve > 0 && h.reloading <= 0 && !h.dead);
     const alive = g.enemies.filter((e) => !e.dead && e.encounter?.started).length;
     this.count.textContent = alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : '';

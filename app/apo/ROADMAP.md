@@ -29,7 +29,7 @@
 
 - [ ] Niveau linéaire complet de 5 à 10 min, décor dense (kit modulaire CC0)
 - [ ] Coureur, brute (détruit les couverts), cracheur, zombie explosif
-- [x] Passage d'un couvert à l'autre (glissade) — livré en v0.2.0
+- [x] Passage d'un couvert à l'autre (glissade) — v0.2.0, devenue roulade libre en v0.2.1 (collage au couvert seulement si on finit contre lui)
 - [ ] Masquage des objets entre caméra et héros
 - [ ] Sons échantillonnés à la place du procédural
 
