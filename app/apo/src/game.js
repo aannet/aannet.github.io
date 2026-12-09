@@ -248,7 +248,7 @@ export class Game {
     if (fromHero) this.fx.shake = Math.max(this.fx.shake, 0.06 + power * 0.06);
     const wasAlive = !actor.dead;
     actor.damage(dmg, dir, false, power);
-    if (wasAlive && actor.dead) { this.fx.kill(point, dir); this.hitStop = 0.05 + power * 0.03; this.fx.shake = Math.max(this.fx.shake, 0.14 + power * 0.08); }
+    if (wasAlive && actor.dead) { this.fx.kill(point, dir); this.hitStop = power > 0 ? 0 : 0.05; /* pas d'arrêt sur image sur une salve : le corps part dans la même frame */ this.fx.shake = Math.max(this.fx.shake, 0.14 + power * 0.08); }
     this.hud.hitMarker(actor.dead);
   }
 

@@ -2,18 +2,24 @@ import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { G, groups, PHYS_BUDGET } from './config.js';
 
-// Ragdoll simplifié à 8 corps, réservé aux morts par explosion.
-// [os piloté, os de fin du segment, rayon, parent]
+// Ragdoll à 8 corps (morts par explosion ou par salve de fusil), articulé comme un squelette :
+// tous les corps partagent le repère du personnage au moment de la mort (la capsule est tournée dans le corps),
+// si bien qu'une charnière autour de l'axe droit du personnage (−X local) a pour angle zéro la pose de départ.
+// Sens vérifié dans Rapier : angle négatif = pied qui part en arrière (genou qui plie).
+// [os piloté, os de fin, rayon, parent, articulation]
 const SEGS = [
-  ['pelvis', 'spine_02', 0.14, -1],
-  ['spine_02', 'Head', 0.16, 0],
-  ['upperarm_l', 'hand_l', 0.06, 1],
-  ['upperarm_r', 'hand_r', 0.06, 1],
-  ['thigh_l', 'calf_l', 0.08, 0],
-  ['thigh_r', 'calf_r', 0.08, 0],
-  ['calf_l', 'foot_l', 0.065, 4],
-  ['calf_r', 'foot_r', 0.065, 5],
+  ['pelvis', 'spine_02', 0.14, -1, null],
+  ['spine_02', 'Head', 0.16, 0, 'spine'],
+  ['upperarm_l', 'hand_l', 0.06, 1, 'shoulder'],
+  ['upperarm_r', 'hand_r', 0.06, 1, 'shoulder'],
+  ['thigh_l', 'calf_l', 0.08, 0, 'hip'],
+  ['thigh_r', 'calf_r', 0.08, 0, 'hip'],
+  ['calf_l', 'foot_l', 0.065, 4, 'knee'],
+  ['calf_r', 'foot_r', 0.065, 5, 'knee'],
 ];
+// limites des charnières (radians, relatives à la pose de départ) : buste plié en avant, hanche qui fléchit, genou qui plie
+const LIMITS = { spine: [-1.0, 0.35], hip: [-0.45, 1.5], knee: [-2.2, 0.08] };
+const RIGHT = { x: -1, y: 0, z: 0 };
 const Y = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
 
@@ -27,37 +33,45 @@ export class Ragdolls {
     if (this.list.length >= PHYS_BUDGET.maxRagdolls) this.freeze(this.list[0]);
     const w = this.phys.world;
     char.root.updateMatrixWorld(true);
+    const qRoot = char.root.getWorldQuaternion(new THREE.Quaternion()), qInv = qRoot.clone().invert();
     const rd = { char, segs: [], joints: [], age: 0 };
-    for (const [bn, en, r, parent] of SEGS) {
+    const spread = 0.85 + Math.random() * 0.3; // une seule poussée pour tout le corps : il part d'un bloc au lieu d'être écartelé
+    for (const [bn, en, r, parent, kind] of SEGS) {
       const bone = char.bones[bn], end = char.bones[en];
       bone.getWorldPosition(_a); end.getWorldPosition(_b);
       const len = Math.max(0.12, _a.distanceTo(_b));
       const dir = _v.subVectors(_b, _a).normalize();
-      const q = new THREE.Quaternion().setFromUnitVectors(Y, dir);
+      const qCol = qInv.clone().multiply(new THREE.Quaternion().setFromUnitVectors(Y, dir)); // capsule orientée dans le repère du corps
       const c = new THREE.Vector3().addVectors(_a, _b).multiplyScalar(0.5);
-      const body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(c.x, c.y, c.z).setRotation(q)
-        .setLinearDamping(0.4).setAngularDamping(1.2).setCanSleep(true));
-      w.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.02, len / 2 - r), r).setDensity(1.0).setFriction(0.9)
+      const limb = kind === 'shoulder' || kind === 'knee';
+      const body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(c.x, c.y, c.z).setRotation(qRoot)
+        .setLinearDamping(0.4).setAngularDamping(limb ? 2.2 : 1.4).setCanSleep(true));
+      w.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.02, len / 2 - r), r).setRotation(qCol).setDensity(1.0).setFriction(0.9)
         .setCollisionGroups(groups(G.RAGDOLL, G.STATIC | G.COVER | G.DEBRIS | G.PROP | G.GROUND)), body);
       const bw = bone.getWorldQuaternion(new THREE.Quaternion());
       const seg = {
-        bone, body, parent, rotOff: q.clone().invert().multiply(bw),
-        posOff: _v.subVectors(bone.getWorldPosition(new THREE.Vector3()), c).applyQuaternion(q.clone().invert()).clone(),
-        p: c.clone(), q: q.clone(), start: _a.clone(),
+        bone, body, parent, kind, rotOff: qInv.clone().multiply(bw),
+        posOff: _v.subVectors(bone.getWorldPosition(new THREE.Vector3()), c).applyQuaternion(qInv).clone(),
+        p: c.clone(), q: qRoot.clone(), start: _a.clone(),
       };
       seg.apply = (p, qq) => { seg.p.copy(p); seg.q.copy(qq); };
       this.phys.track(seg);
       rd.segs.push(seg);
-      const m = body.mass();
-      const spread = 0.6 + Math.random() * 0.8;
-      body.applyImpulse({ x: impulse.x * m * spread, y: impulse.y * m * spread, z: impulse.z * m * spread }, true);
+      const m = body.mass(), k = spread * (kind === null || kind === 'spine' ? 1.1 : 0.9);
+      body.applyImpulse({ x: impulse.x * m * k, y: impulse.y * m * k, z: impulse.z * m * k }, true);
     }
     for (const seg of rd.segs) {
       if (seg.parent < 0) continue;
       const P = rd.segs[seg.parent];
-      const a1 = _a.copy(seg.start).sub(P.p).applyQuaternion(_q.copy(P.q).invert());
-      const a2 = _b.copy(seg.start).sub(seg.p).applyQuaternion(_q2.copy(seg.q).invert());
-      const j = w.createImpulseJoint(RAPIER.JointData.spherical({ x: a1.x, y: a1.y, z: a1.z }, { x: a2.x, y: a2.y, z: a2.z }), P.body, seg.body, true);
+      const a1 = _a.copy(seg.start).sub(P.p).applyQuaternion(qInv);
+      const a2 = _b.copy(seg.start).sub(seg.p).applyQuaternion(qInv);
+      const A1 = { x: a1.x, y: a1.y, z: a1.z }, A2 = { x: a2.x, y: a2.y, z: a2.z };
+      let j;
+      if (LIMITS[seg.kind]) { // charnière limitée
+        j = w.createImpulseJoint(RAPIER.JointData.revolute(A1, A2, RIGHT), P.body, seg.body, true);
+        j.setLimits(...LIMITS[seg.kind]);
+      } else j = w.createImpulseJoint(RAPIER.JointData.spherical(A1, A2), P.body, seg.body, true); // épaule : rotule
+      j.setContactsEnabled(false);
       rd.joints.push(j);
     }
     this.list.push(rd);
