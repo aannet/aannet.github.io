@@ -58,7 +58,7 @@ class ParticlePool {
 }
 
 const C = (h) => new THREE.Color(h);
-const COL = { spark: C(0xffc860), blood: C(0x7a0a0a), bloodHi: C(0xb3140f), dust: C(0x8d8478), fire: C(0xff7a20), smoke: C(0x2c2a28), wood: C(0x7a5a38), flash: C(0xfff0b0) };
+const COL = { spark: C(0xffc860), blood: C(0x7a0a0a), bloodHi: C(0xb3140f), dust: C(0x8d8478), fire: C(0xff7a20), smoke: C(0x2c2a28), flare: C(0xb3392c), flareDark: C(0x8a3a30), flareHot: C(0xff5a3a), wood: C(0x7a5a38), flash: C(0xfff0b0) };
 const v = new THREE.Vector3(), rnd = (a, b) => a + Math.random() * (b - a);
 
 export class FX {
@@ -122,6 +122,10 @@ export class FX {
   fireSmoke(p) { // brasero
     if (Math.random() < 0.5) this.add.emit(p, v.set(rnd(-0.2, 0.2), rnd(1, 2), rnd(-0.2, 0.2)), COL.fire, rnd(0.2, 0.35), rnd(0.3, 0.6), { grav: 0.5, grow: -0.5 });
     if (Math.random() < 0.12) this.norm.emit(p, v.set(rnd(-0.2, 0.2), rnd(0.8, 1.4), rnd(-0.2, 0.2)), COL.smoke, 0.4, 2.2, { grav: 0.2, grow: 3, alpha: 0.4 });
+  }
+  flareSmoke(p) { // fumigène rouge du point d'extraction, visible de loin
+    this.norm.emit(new THREE.Vector3(p.x + rnd(-0.15, 0.15), p.y, p.z + rnd(-0.15, 0.15)), v.set(rnd(-0.45, 0.45) + 0.3, rnd(1.4, 2.4), rnd(-0.45, 0.45) - 0.4), Math.random() < 0.3 ? COL.flareDark : COL.flare, rnd(0.6, 0.9), rnd(4, 5.5), { grav: 0.05, grow: 2.8, alpha: 0.42 });
+    if (Math.random() < 0.6) this.add.emit(p, v.set(rnd(-0.2, 0.2), rnd(0.3, 0.8), rnd(-0.2, 0.2)), COL.flareHot, rnd(0.18, 0.3), rnd(0.15, 0.3), { grav: 0, grow: -0.4 });
   }
   decal(x, z, s, color) {
     const i = this.dIdx++ % this.maxD;

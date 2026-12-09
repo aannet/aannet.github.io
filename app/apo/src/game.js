@@ -3,7 +3,7 @@ import { Physics, RAPIER } from './physics.js';
 import { Destruction } from './destruction.js';
 import { Ragdolls } from './ragdoll.js';
 import { FX } from './fx.js';
-import { buildLevel, LEVEL } from './level.js';
+import { buildLevel, LEVEL, FINALE } from './level.js';
 import { Terrain } from './terrain.js';
 import { PSXKit } from './psxkit.js';
 import { Hero, Walker, Raider } from './actors.js';
@@ -74,7 +74,7 @@ export class Game {
       for (const [, x, z] of enc.def.raiders || []) this._addEnemy(new Raider(this, x, z), enc);
     }
     this.navDirty = true; this.navT = 0;
-    this.gateOpen = false; this.kills = 0; this.time = 0; this.acc = 0;
+    this.gateOpen = false; this.gateT = 0; this.finale = { members: [], waves: 0, started: true }; this.flareAcc = 0; this.kills = 0; this.time = 0; this.acc = 0;
     this.camTarget.set(this.hero.pos.x, this.hero.pos.y + 0.8, this.hero.pos.z + 2);
     this.camPos.copy(this.camTarget).add(this._camOffset());
     this.state = 'play';
@@ -142,6 +142,7 @@ export class Game {
     this.ragdolls.pose();
     this.fx.update(dt);
     this.dest.update(dt);
+    if (this.level.flare) { this.flareAcc += dt * 22; while (this.flareAcc >= 1) { this.flareAcc--; this.fx.flareSmoke(this.level.flare); } }
     for (const f of this.fires) { this.fx.fireSmoke(f.p); if (f.light) f.light.intensity = 2.4 + Math.random() * 1.2; }
     for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = p.y0 + Math.sin(this.time * 3 + p.x) * 0.04; }
     this._camera(dt);
@@ -180,7 +181,24 @@ export class Game {
       }
     }
     const last = this.encounters[this.encounters.length - 1];
-    if (!this.gateOpen && last.started && last.wave2Done && last.members.every((m) => m.dead)) this.openGate();
+    // fin : quand le quai est nettoyé, le portail met FINALE.gateTime secondes à s'ouvrir pendant la vague finale
+    if (!this.gateOpen && !this.gateT && last.started && last.wave2Done && last.members.every((m) => m.dead)) {
+      this.gateT = FINALE.gateTime; this.gateSec = -1;
+      this.hud.banner('Le portail s\'ouvre : tiens bon');
+      this.audio.groan?.();
+    }
+    if (this.gateT > 0) {
+      this.gateT = Math.max(0, this.gateT - dt);
+      const k = 1 - this.gateT / FINALE.gateTime, el = FINALE.gateTime - this.gateT;
+      this.level.gate.position.x = -k * 6.2; // le vantail coulisse dans le mur
+      for (const w of LEVEL.finaleWaves) if (this.finale.waves < LEVEL.finaleWaves.length && w === LEVEL.finaleWaves[this.finale.waves] && el >= w.at) {
+        this._spawnList(w.list, this.finale); this.finale.waves++;
+        this.hud.toast(this.finale.waves === 1 ? 'Ils descendent la rampe' : 'Encore eux, par la rampe et le quai');
+      }
+      const sec = Math.ceil(this.gateT);
+      if (sec !== this.gateSec) { this.gateSec = sec; this.hud.objective(`Ouverture du portail : ${sec} s`); }
+      if (this.gateT <= 0) this.openGate();
+    }
   }
 
   openGate() {
@@ -188,10 +206,8 @@ export class Game {
     this.phys.removeCollider(this.level.gateCol);
     this.grid.openGate();
     this.level.gate.visible = false;
-    this.fx.explosion(new THREE.Vector3(LEVEL.gate[0], this.terrain.heightAt(LEVEL.gate[0], LEVEL.gate[1]) + 0.5, LEVEL.gate[1]));
-    this.audio.explosion();
     this.hud.banner('La sortie est ouverte');
-    this.hud.objective('Rejoins la fusée de détresse au fond du passage.');
+    this.hud.objective('Monte la rampe et rejoins le fourgon au fumigène rouge.');
   }
 
   _camera(dt) {

@@ -10,10 +10,15 @@ const TOP = 5, PIT = 0.5;
 const streetBase = (z) => TOP * smooth((z - 16) / 24);
 const inRect = (x, z, r) => x >= r[0] && x < r[1] && z >= r[2] && z < r[3];
 const DOCK = [-12.5, -4, 93, 100]; // quai de chargement surélevé dans le parking
+const STAIRS = [-4, -2.2, 97, 99.4]; // escalier côté est du quai (flanc des pillards)
+export const FINALE = { gateTime: 25, van: [1.4, 119.8], flare: [-0.6, 117.6] };
 function pitHeight(x, z) {
   if (z >= 58 && z < 67 && Math.abs(x) < 5.5) return TOP - (TOP - PIT) * smooth((z - 58) / 9);
-  if (z >= 67 && z < 100 && Math.abs(x) < 12.5) return inRect(x, z, DOCK) ? PIT + 1.1 : PIT;
-  if (z >= 100 && z < 114 && Math.abs(x) < 3.5) return PIT;
+  if (z >= 67 && z < 100 && Math.abs(x) < 12.5) {
+    if (inRect(x, z, STAIRS)) return PIT + 1.1 * (STAIRS[1] - x) / (STAIRS[1] - STAIRS[0]); // escalier de flanc du quai
+    return inRect(x, z, DOCK) ? PIT + 1.1 : PIT;
+  }
+  if (z >= 100 && z < 114 && Math.abs(x) < 3.5) return z < 103 ? PIT : PIT + (TOP - PIT) * smooth((z - 103) / 11); // rampe de sortie vers la rue
   return null;
 }
 function ground(x, z) {
@@ -44,8 +49,8 @@ const sidewalkAt = (x, z) => SIDEWALKS.some((r) => x >= r.x0 && x < r.x1 && z >=
 
 export const LEVEL = {
   name: 'La côte Marceau',
-  start: { x: 0, z: 2 },
-  exitZ: 106,
+  start: { x: 0.8, z: -4.5 },
+  exitZ: 117,
   ambiance: {
     // jour gris contrasté : ambiance faible et légèrement froide, soleil voilé chaud et plus bas (ombres longues et denses)
     bg: 0xaab0b2, fog: [0xaab0b2, 26, 70], hemi: [0xd6dee6, 0x4a463c, 0.85],
@@ -62,7 +67,8 @@ export const LEVEL = {
       }
       rect(-5, 5, -16, 58, '#ff0000');                    // chaussée
       rect(-18, 18, 44.5, 55.5, '#ff0000');               // rue transversale
-      rect(-5.5, 5.5, 58, 67, '#ff0000'); rect(-12.5, 12.5, 67, 100, '#ff0000'); rect(-3.5, 3.5, 100, 114, '#ff0000');
+      rect(-5.5, 5.5, 58, 67, '#ff0000'); rect(-12.5, 12.5, 67, 100, '#ff0000'); rect(-3.5, 3.5, 100, 114, '#ff0000'); rect(-7, 7, 114, 124, '#ff0000');
+      rect(STAIRS[0], STAIRS[1], STAIRS[2], STAIRS[3], '#00ff00');
       rect(DOCK[0], DOCK[1], DOCK[2], DOCK[3], '#00ff00');
       for (const r of SIDEWALKS) rect(r.x0, r.x1, r.z0, r.z1, '#00ff00');
     },
@@ -79,6 +85,8 @@ export const LEVEL = {
       for (const s of [-1, 1]) line(s * 7, 68, s * 7, 92, 0.12, paint);
       for (let z = 70; z < 98; z += 7) { line(0, z, 0, z + 2.2, 0.3, paint); line(-0.5, z + 1.6, 0, z + 2.3, 0.3, paint); line(0.5, z + 1.6, 0, z + 2.3, 0.3, paint); }
       for (let xx = -2.8; xx <= 2.8; xx += 0.7) line(xx, 103, xx + 0.35, 103.6, 0.25, yellow);
+      for (let z = 105; z < 113; z += 1.6) for (const s of [-1, 1]) line(s * 0.8, z, s * 1.8, z + 0.8, 0.16, yellow); // chevrons de la rampe de sortie
+      for (let z = 115; z < 124; z += 4) line(0, z, 0, z + 2, 0.14, paint);
       // taches, plaques d'égout, papiers, feuilles, sang séché
       for (let i = 0; i < 70; i++) { const xx = (hash2(i, 1) - 0.5) * 10, zz = -14 + hash2(1, i) * 112; x.fillStyle = 'rgba(25,24,22,.22)'; x.beginPath(); x.ellipse(P.x(xx), P.z(zz), P.s(0.3 + hash2(i, 2)), P.s(0.2 + hash2(2, i) * 0.6), hash2(i, 3) * 3, 0, 7); x.fill(); }
       for (const [xx, zz] of [[1.8, 8], [-2, 30], [2.2, 51], [-6, 80], [6, 72]]) { x.fillStyle = 'rgba(35,35,36,.85)'; x.beginPath(); x.arc(P.x(xx), P.z(zz), P.s(0.4), 0, 7); x.fill(); x.strokeStyle = 'rgba(90,90,90,.6)'; x.lineWidth = 1; x.stroke(); }
@@ -180,6 +188,10 @@ export const LEVEL = {
     },
   ],
   gate: [0, 102, 3.1, 0.3, 2.6],
+  finaleWaves: [
+    { at: 0, list: [['walker', -2, 55], ['walker', 2, 55.5, 1], ['walker', 0, 57], ['walker', -3, 57.5, 1], ['walker', 3, 57], ['walker', 1, 54.5], ['walker', -1, 56, 1], ['walker', 2.5, 58]] },
+    { at: 11, list: [['walker', -2.5, 56], ['walker', 1.5, 55, 1], ['walker', -0.5, 58], ['walker', 3, 56.5, 1], ['walker', -10.5, 97.5], ['walker', -8, 98.2, 1]] },
+  ],
 };
 
 export function buildLevel(scene, phys, dest, terrain, psx) {
@@ -203,11 +215,17 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
     wall(s > 0 ? 3.0 : -12.6, s > 0 ? 12.6 : -3.0, 99.5, 100.1);
     wall(s > 0 ? 3.0 : -3.6, s > 0 ? 3.6 : -3.0, 100, 114);
   }
-  wall(-3.6, 3.6, 113.5, 114.1);
   // quai de chargement : faces en béton, bande jaune et noire
   const dTop = PIT + 1.1;
   b.box((DOCK[0] + DOCK[1]) / 2, (PIT - 0.3 + dTop) / 2, 92.8, DOCK[1] - DOCK[0], dTop - PIT + 0.3, 0.6, 0x77736b, { collide: true });
-  b.box(-3.8, (PIT - 0.3 + dTop) / 2, 96.5, 0.6, dTop - PIT + 0.3, 7.4, 0x77736b, { collide: true });
+  b.box(-3.8, (PIT - 0.3 + dTop) / 2, 94.9, 0.6, dTop - PIT + 0.3, 4.2, 0x77736b, { collide: true });
+  b.box(-3.8, (PIT - 0.3 + dTop) / 2, 99.8, 0.6, dTop - PIT + 0.3, 0.8, 0x77736b, { collide: true });
+  // escalier de 3 marches vers le quai, nez de marche jaune
+  for (let i = 0; i < 3; i++) {
+    const x0 = STAIRS[0] + i * 0.6, top = PIT + 1.1 * (STAIRS[1] - (x0 + 0.3)) / 1.8 + 0.04;
+    b.box(x0 + 0.3, (PIT - 0.1 + top) / 2, 98.2, 0.6, top - PIT + 0.1, 2.4, 0x86827a);
+    b.box(x0 + 0.57, top + 0.005, 98.2, 0.06, 0.02, 2.4, 0xc9a22a);
+  }
   for (let xx = DOCK[0] + 0.3; xx < DOCK[1]; xx += 0.6) b.box(xx, dTop - 0.06, 92.49, 0.3, 0.12, 0.02, 0xc9a22a);
   for (const xx of [-11, -8.5, -6]) b.box(xx, dTop - 0.45, 92.45, 0.5, 0.3, 0.1, 0x1c1c1c);
   // garde-corps au-dessus des murs du parking
@@ -304,7 +322,29 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   const gate = gateB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
   gate.castShadow = true; root.add(gate);
   const gateCol = phys.addStaticBox(gx, PIT + gh / 2, gz, ghx, gh / 2, ghz);
-  b.cyl(0, PIT + 0.2, 108, 0.05, 0.4, 0xff3020);
+  // ---- fin de niveau : entrepôt derrière le quai, conteneurs, rue de sortie, fourgon d'extraction
+  const W0 = TOP + 0.95, wh = [-12.6, -3.6, 99.5, 112], WH = 5.2;
+  b.box((wh[0] + wh[1]) / 2, W0 + WH / 2, (wh[2] + wh[3]) / 2, wh[1] - wh[0], WH, wh[3] - wh[2], 0x6c7774);
+  b.box((wh[0] + wh[1]) / 2, W0 + WH + 0.15, (wh[2] + wh[3]) / 2, wh[1] - wh[0] + 0.4, 0.3, wh[3] - wh[2] + 0.4, 0x4a4f4e);
+  for (let xx = wh[0] + 0.25; xx < wh[1]; xx += 0.5) b.box(xx, W0 + WH / 2, wh[2] - 0.04, 0.12, WH, 0.08, 0x5c6663); // tôle ondulée
+  for (let zz = wh[2] + 0.5; zz < wh[3]; zz += 0.5) b.box(wh[1] + 0.04, W0 + WH / 2, zz, 0.08, WH, 0.12, 0x5c6663);
+  for (const dx of [-10.4, -6.4]) { // portes roulantes sur le mur du quai
+    b.box(dx, dTop + 1.45, 99.47, 3.2, 2.9, 0.06, 0x2c2f2e);
+    for (let yy = dTop + 0.1; yy < dTop + 2.85; yy += 0.16) b.box(dx, yy, 99.43, 3.0, 0.07, 0.03, 0x7b827e);
+    b.box(dx, dTop + 3.05, 99.42, 3.4, 0.3, 0.12, 0x3a3d3c);
+    b.box(dx, dTop + 3.35, 99.38, 0.4, 0.12, 0.16, 0xfff3c0, { lit: true });
+  }
+  b.colliders.push([(wh[0] + wh[1]) / 2, W0 + WH / 2, (wh[2] + wh[3]) / 2, (wh[1] - wh[0]) / 2, WH / 2 + 1, (wh[3] - wh[2]) / 2, 0]);
+  for (const [cx, cz, ry, col] of [[8.6, 104.2, 0.12, 0x7a3b2a], [7.9, 108.6, -0.05, 0x2f4f6a], [9.4, 104.4, 0.12, 0x3d5a40]]) {
+    const cy = TOP + (col === 0x3d5a40 ? 2.6 + 1.3 : 1.3), c = Math.cos(ry), sn = Math.sin(ry);
+    b.box(cx, cy, cz, 6.0, 2.5, 2.4, col, { rotY: ry, collide: true });
+    for (let t = -2.8; t <= 2.8; t += 0.35) for (const side of [-1, 1]) b.box(cx + t * c + side * 1.22 * sn, cy, cz - t * sn + side * 1.22 * c, 0.1, 2.3, 0.06, col === 0x2f4f6a ? 0x26425a : col === 0x7a3b2a ? 0x66301f : 0x324b35, { rotY: ry });
+  }
+  b.colliders.push(psx.carStatic(root, 'car4', FINALE.van[0], 0, FINALE.van[1], { rotY: 0.28, tint: 0.85, ground: gAt }));
+  b.colliders.push(psx.carStatic(root, 'police', -3.3, 0, 122.3, { rotY: -0.45, tint: 0.85, ground: gAt }));
+  for (const [x0, z0] of [[-6, 114.5], [5.4, 114.5]]) b.box(x0, TOP + 0.5, z0 + 4.5, 0.3, 1.0, 9, 0x8b877e, { collide: true }); // murets qui bordent la rue
+  b.cyl(FINALE.flare[0], TOP + 0.12, FINALE.flare[1], 0.05, 0.25, 0xff3020);
+  b.box(FINALE.flare[0], TOP + 0.3, FINALE.flare[1], 0.12, 0.12, 0.12, 0xff5030, { lit: true });
 
   // ---- couverts, barils, accessoires
   for (const c of L.covers) {
@@ -354,11 +394,10 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
     const hx = hx0 * c + hz0 * sn, hz = hx0 * sn + hz0 * c; // boîte englobante de la boîte tournée
     grid.blockRect(x - hx, z - hz, x + hx, z + hz);
   }
-  grid.blockRect(DOCK[0], DOCK[2] - 0.5, DOCK[1] + 0.3, DOCK[3]);
   grid.blockRect(-5.6, 58, -5, 67); grid.blockRect(5, 58, 5.6, 67);
   grid.blockRect(gx - ghx, gz - ghz, gx + ghx, gz + ghz, 'gate');
 
-  return { root, pickups, fires, gate, gateCol, grid };
+  return { root, pickups, fires, gate, gateCol, grid, flare: new THREE.Vector3(FINALE.flare[0], TOP + 0.35, FINALE.flare[1]) };
 }
 
 // Grille + BFS depuis le héros : direction de descente pour chaque cellule.
