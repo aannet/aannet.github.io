@@ -7,7 +7,7 @@ import { buildLevel, LEVEL, FINALE } from './level.js';
 import { Terrain } from './terrain.js';
 import { PSXKit } from './psxkit.js';
 import { Hero, Walker, Raider } from './actors.js';
-import { DT, MAX_SUBSTEPS, BARREL, G } from './config.js';
+import { DT, MAX_SUBSTEPS, BARREL, G, groups } from './config.js';
 import { vibrate } from './haptics.js';
 
 const _v = new THREE.Vector3();
@@ -58,6 +58,7 @@ export class Game {
     this.fx.ground = hAt;
     this.psx = this.psx || new PSXKit(this.assets.psx);
     this.dest = new Destruction(this.scene, this.phys, hAt, this.psx);
+    this.dest.decals = this.fx.decals;
     this.dest.onExplode = (p) => this.explode(p);
     this.dest.onCoverChanged = () => { this.navDirty = true; };
     this.ragdolls = new Ragdolls(this.phys);
@@ -234,14 +235,19 @@ export class Game {
   resolveHit(hit, dir, dmg, shooter) {
     const o = hit.owner;
     if (o?.type === 'enemy') {
-      this.fx.impact(hit.point, hit.normal, 'flesh'); this.audio.flesh();
+      this.fx.impact(hit.point, hit.normal, 'flesh', dir); this.audio.flesh();
+      // éclaboussure sur le mur ou le couvert juste derrière la cible
+      const back = this.phys.raycast(hit.point.clone().addScaledVector(dir, 0.45), dir, 2.4, groups(0xffff, G.STATIC | G.COVER));
+      if (back && Math.abs(back.normal.y) < 0.6) { const hb = this.fx.wallBlood(back.point, back.normal, dir); if (back.owner?.type === 'chunk') (back.owner.chunk.holes ||= []).push(hb); }
       if (shooter === this.hero) { this.hero.hits++; this.fx.shake = Math.max(this.fx.shake, 0.06); }
       const wasAlive = !o.actor.dead;
       o.actor.damage(dmg, dir);
-      if (wasAlive && o.actor.dead) { this.fx.kill(hit.point); this.hitStop = 0.05; this.fx.shake = Math.max(this.fx.shake, 0.14); }
+      if (wasAlive && o.actor.dead) { this.fx.kill(hit.point, dir); this.hitStop = 0.05; this.fx.shake = Math.max(this.fx.shake, 0.14); }
       this.hud.hitMarker(o.actor.dead);
     } else if (o?.type === 'chunk') {
-      this.fx.impact(hit.point, hit.normal, o.chunk.cover.type === 'crate' ? 'wood' : 'dust'); this.audio.impact();
+      const kind = o.chunk.cover.type === 'crate' ? 'wood' : o.chunk.cover.type === 'car' ? 'metal' : 'dust';
+      this.fx.impact(hit.point, hit.normal, kind); this.audio.impact();
+      (o.chunk.holes ||= []).push(this.fx.hole(hit.point, hit.normal, kind));
       this.dest.damageChunk(o.chunk, dmg, dir);
     } else if (o?.type === 'barrel') {
       this.fx.impact(hit.point, hit.normal, 'metal'); this.audio.impact();
@@ -251,6 +257,7 @@ export class Game {
       this.fx.impact(hit.point, hit.normal, 'dust'); this.audio.impact();
       const body = hit.col.parent();
       if (body && body.isDynamic()) body.applyImpulseAtPoint({ x: dir.x * 1.5 * body.mass(), y: 0.4 * body.mass(), z: dir.z * 1.5 * body.mass() }, hit.point, true);
+      else this.fx.hole(hit.point, hit.normal, 'dust'); // décor statique et sol : l'impact reste
     }
   }
 

@@ -17,24 +17,29 @@ export function paint(g, color, shade = true) {
 
 export class Builder {
   constructor() { this.geos = []; this.lit = []; this.colliders = []; }
-  push(g, color, { lit = false, shade = true } = {}) { if (g.index) g = g.toNonIndexed(); paint(g, color, shade); (lit ? this.lit : this.geos).push(g); return g; }
-  box(x, y, z, sx, sy, sz, color, { rotY = 0, rotX = 0, rotZ = 0, lit = false, collide = false } = {}) {
+  // mat : texture du décor (voir MAT dans proctex.js), stockée par sommet
+  push(g, color, { lit = false, shade = true, mat = 0 } = {}) {
+    if (g.index) g = g.toNonIndexed(); paint(g, color, shade);
+    g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(mat), 1));
+    (lit ? this.lit : this.geos).push(g); return g;
+  }
+  box(x, y, z, sx, sy, sz, color, { rotY = 0, rotX = 0, rotZ = 0, lit = false, collide = false, mat = 0 } = {}) {
     const g = new THREE.BoxGeometry(sx, sy, sz);
     if (rotX) g.rotateX(rotX); if (rotZ) g.rotateZ(rotZ); if (rotY) g.rotateY(rotY);
-    g.translate(x, y, z); this.push(g, color, { lit });
+    g.translate(x, y, z); this.push(g, color, { lit, mat });
     if (collide) this.colliders.push([x, y, z, sx / 2, sy / 2, sz / 2, rotY]);
     return g;
   }
-  cyl(x, y, z, r, h, color, { r2 = r, seg = 8, collide = false, rotZ = 0, rotX = 0 } = {}) {
+  cyl(x, y, z, r, h, color, { r2 = r, seg = 8, collide = false, rotZ = 0, rotX = 0, mat = 0 } = {}) {
     const g = new THREE.CylinderGeometry(r2, r, h, seg);
     if (rotZ) g.rotateZ(rotZ); if (rotX) g.rotateX(rotX);
-    g.translate(x, y, z); this.push(g, color);
+    g.translate(x, y, z); this.push(g, color, { mat });
     if (collide) this.colliders.push([x, y, z, r, h / 2, r, 0]);
   }
-  blob(x, y, z, r, color, detail = 0) { const g = new THREE.IcosahedronGeometry(r, detail); g.translate(x, y, z); this.push(g, color, { shade: false }); }
+  blob(x, y, z, r, color, detail = 0) { const g = new THREE.IcosahedronGeometry(r, detail); g.translate(x, y, z); this.push(g, color, { shade: false, mat: 5 }); }
   mesh(material, list = this.geos) {
     if (!list.length) return null;
-    for (const g of list) { if (!g.attributes.uv) addUV(g); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); }
+    for (const g of list) { if (!g.attributes.uv) addUV(g); if (!g.attributes.aMat) g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aMat'].includes(a)) g.deleteAttribute(a); }
     return new THREE.Mesh(mergeGeometries(list), material);
   }
 }
@@ -186,11 +191,13 @@ const SIGNS = [0x6d3a2c, 0x2f4b5a, 0x54603c, 0x7a6a3a, 0x4a3f55];
 export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true, escape = false }) {
   const col = FACADES[seed % FACADES.length], W = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const fx = side > 0 ? x0 : x1, o = -side; // o : direction vers la rue
-  b.box(cx, y0 + h / 2, cz, x1 - x0, h, W - 0.1, col, { collide: true });
+  const wm = hash2(seed, 77) > 0.45 ? 2 : 3; // brique ou enduit
+  b.box(cx, y0 + h / 2, cz, x1 - x0, h, W - 0.1, col, { collide: true, mat: wm });
+  b.box(cx, y0 + 0.45, cz, x1 - x0 + 0.06, 0.9, W - 0.04, new THREE.Color(col).multiplyScalar(0.62).getHex(), { mat: 1 }); // soubassement sombre
   // toit : gravier, acrotère, équipements
   const top = y0 + h;
-  b.box(cx, top + 0.02, cz, x1 - x0 - 0.5, 0.04, W - 0.6, 0x6c6a64);
-  for (const s of [-1, 1]) { b.box(cx, top + 0.35, cz + s * (W / 2 - 0.2), x1 - x0, 0.7, 0.25, col); b.box(cx + s * ((x1 - x0) / 2 - 0.12), top + 0.35, cz, 0.25, 0.7, W - 0.2, col); }
+  b.box(cx, top + 0.02, cz, x1 - x0 - 0.5, 0.04, W - 0.6, 0x6c6a64, { mat: 6 });
+  for (const s of [-1, 1]) { b.box(cx, top + 0.35, cz + s * (W / 2 - 0.2), x1 - x0, 0.7, 0.25, col, { mat: wm }); b.box(cx + s * ((x1 - x0) / 2 - 0.12), top + 0.35, cz, 0.25, 0.7, W - 0.2, col, { mat: wm }); }
   for (let i = 0; i < 2 + (seed % 3); i++) {
     const ax = cx + (hash2(seed, i) - 0.5) * (x1 - x0 - 2), az = cz + (hash2(i, seed) - 0.5) * (W - 2);
     b.box(ax, top + 0.4, az, 1.0, 0.8, 1.3, 0x9a9c9a);
@@ -202,7 +209,7 @@ export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true
     const nShop = Math.max(1, Math.floor(W / 4));
     for (let i = 0; i < nShop; i++) {
       const sz = z0 + (i + 0.5) * (W / nShop), r = hash2(seed + 5, i);
-      b.box(fx + o * 0.14, y0 + 1.25, sz, 0.05, 2.1, W / nShop - 0.8, r < 0.3 ? 0x9a8460 : r < 0.6 ? 0x5b5f63 : 0x2b3136);
+      b.box(fx + o * 0.14, y0 + 1.25, sz, 0.05, 2.1, W / nShop - 0.8, r < 0.3 ? 0x9a8460 : r < 0.6 ? 0x5b5f63 : 0x2b3136, { mat: r < 0.3 ? 4 : 5 }); // vitrine ou rideau métallique
       b.box(fx + o * 0.15, y0 + 2.75, sz, 0.08, 0.6, W / nShop - 0.5, SIGNS[(seed + i) % SIGNS.length]);
       if (r > 0.55) b.box(fx + o * 0.7, y0 + 3.05, sz, 1.2, 0.08, W / nShop - 0.6, SIGNS[(seed + i + 2) % SIGNS.length], { rotZ: o * 0.25 });
     }
@@ -212,7 +219,7 @@ export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true
     for (let wz = z0 + 1.2; wz < z1 - 0.9; wz += 2.1) {
       const r = hash2(seed + fy, wz);
       b.box(fx + o * 0.04, fy, wz, 0.08, 1.55, 1.15, 0xc8c3b8);
-      b.box(fx + o * 0.07, fy, wz, 0.06, 1.4, 1.0, r < 0.12 ? 0x111214 : r < 0.22 ? 0x9a8460 : 0x3a434b);
+      b.box(fx + o * 0.07, fy, wz, 0.06, 1.4, 1.0, r < 0.12 ? 0x111214 : r < 0.22 ? 0x9a8460 : 0x3a434b, { mat: r < 0.22 && r >= 0.12 ? 0 : 5 });
     }
     if (escape) { b.box(fx + o * 0.6, fy - 0.85, cz, 1.1, 0.06, Math.min(5, W - 1), 0x2a2c2e); b.box(fx + o * 1.12, fy - 0.45, cz, 0.04, 0.8, Math.min(5, W - 1), 0x2a2c2e); }
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Decals, DTILE } from './decals.js';
 
 // Particules en THREE.Points, deux pools (additif / normal). Aucun objet créé en jeu.
 class ParticlePool {
@@ -58,7 +59,7 @@ class ParticlePool {
 }
 
 const C = (h) => new THREE.Color(h);
-const COL = { spark: C(0xffc860), blood: C(0x7a0a0a), bloodHi: C(0xb3140f), dust: C(0x8d8478), fire: C(0xff7a20), smoke: C(0x2c2a28), flare: C(0xb3392c), flareDark: C(0x8a3a30), flareHot: C(0xff5a3a), wood: C(0x7a5a38), flash: C(0xfff0b0) };
+const COL = { spark: C(0xffc860), blood: C(0x7a0a0a), bloodHi: C(0xb3140f), dust: C(0x8d8478), fire: C(0xff7a20), smoke: C(0x2c2a28), flare: C(0xb3392c), flareDark: C(0x8a3a30), flareHot: C(0xff5a3a), wood: C(0x7a5a38), flash: C(0xfff0b0), mist: C(0x5a0606), gore: C(0x4a0505) };
 const v = new THREE.Vector3(), rnd = (a, b) => a + Math.random() * (b - a);
 
 export class FX {
@@ -76,11 +77,8 @@ export class FX {
     this.flash = new THREE.PointLight(0xffb060, 0, 9, 2); scene.add(this.flash); this.flashT = 0;
     this.boom = new THREE.PointLight(0xff8030, 0, 22, 1.6); scene.add(this.boom); this.boomT = 0;
     this.hit = new THREE.PointLight(0xffd090, 0, 4, 2); scene.add(this.hit); this.hitT = 0;
-    // Décalques au sol (sang, brûlures)
-    this.maxD = 70;
-    const dg = new THREE.CircleGeometry(0.5, 10); dg.rotateX(-Math.PI / 2);
-    this.decals = new THREE.InstancedMesh(dg, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), this.maxD);
-    this.decals.count = 0; this.decals.receiveShadow = true; scene.add(this.decals); this.dIdx = 0;
+    // Décalques persistants : sang au sol et sur les murs, impacts de balles, brûlures
+    this.decals = new Decals(scene);
     this.shake = 0;
   }
   tracer(a, b) {
@@ -91,32 +89,51 @@ export class FX {
     this.flash.position.copy(p); this.flash.intensity = 6; this.flashT = 0.06;
     for (let i = 0; i < 4; i++) this.add.emit(p, v.copy(dir).multiplyScalar(rnd(2, 5)).add(new THREE.Vector3(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1))), COL.flash, 0.12, 0.06, { grav: 0 });
   }
-  impact(p, n, kind) {
+  impact(p, n, kind, dir = null) {
     const flesh = kind === 'flesh';
     // éclair d'impact + petite lumière sur le décor
     this.add.emit(p, v.set(0, 0, 0), flesh ? COL.bloodHi : COL.flash, flesh ? 0.5 : 0.6, 0.08, { grav: 0, alpha: flesh ? 0.7 : 1 });
     if (!flesh) { this.hit.position.copy(p).addScaledVector(n, 0.3); this.hit.intensity = 4; this.hitT = 0.05; }
-    if (flesh) {
-      for (let i = 0; i < 26; i++) this.norm.emit(p, v.set(n.x * rnd(0.8, 4.5) + rnd(-1.5, 1.5), rnd(0.4, 3.2), n.z * rnd(0.8, 4.5) + rnd(-1.5, 1.5)), i % 3 ? COL.blood : COL.bloodHi, rnd(0.06, 0.14), rnd(0.35, 0.9));
-      for (let i = 0; i < 5; i++) this.norm.emit(p, v.set(n.x * rnd(0.4, 1.2) + rnd(-0.4, 0.4), rnd(0, 0.6), n.z * rnd(0.4, 1.2) + rnd(-0.4, 0.4)), COL.blood, rnd(0.3, 0.5), rnd(0.3, 0.55), { grav: -0.5, grow: 2.2, alpha: 0.6 });
-      this.decal(p.x + n.x * rnd(0.5, 1.6) + rnd(-0.3, 0.3), p.z + n.z * rnd(0.5, 1.6) + rnd(-0.3, 0.3), rnd(0.35, 0.8), 0x520707);
-    } else {
+    if (flesh) this.splash(p, dir || _w.copy(n).negate().setY(0).normalize(), 1);
+    else {
       const c = kind === 'wood' ? COL.wood : COL.dust;
       for (let i = 0; i < 16; i++) this.add.emit(p, v.set(n.x * rnd(2, 6) + rnd(-2, 2), n.y * rnd(1, 3) + rnd(0.5, 4), n.z * rnd(2, 6) + rnd(-2, 2)), COL.spark, rnd(0.05, 0.09), rnd(0.15, 0.35));
       for (let i = 0; i < 8; i++) this.norm.emit(p, v.set(n.x * rnd(0.4, 1.5) + rnd(-0.5, 0.5), rnd(0.3, 1.3), n.z * rnd(0.4, 1.5) + rnd(-0.5, 0.5)), c, rnd(0.25, 0.45), rnd(0.6, 1.2), { grav: -0.8, grow: 2.5, alpha: 0.8 });
       for (let i = 0; i < 6; i++) this.norm.emit(p, v.set(n.x * rnd(1, 4) + rnd(-1.5, 1.5), rnd(1, 4), n.z * rnd(1, 4) + rnd(-1.5, 1.5)), c, rnd(0.06, 0.1), rnd(0.5, 1.0));
     }
   }
-  kill(p) { // gerbe supplémentaire quand un ennemi tombe
-    for (let i = 0; i < 30; i++) this.norm.emit(p, v.set(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), i % 2 ? COL.blood : COL.bloodHi, rnd(0.07, 0.15), rnd(0.5, 1.0));
-    this.decal(p.x + rnd(-0.4, 0.4), p.z + rnd(-0.4, 0.4), rnd(0.8, 1.3), 0x450606);
+  // Gerbe de sang dans le sens du tir + taches au sol, différentes à chaque impact
+  splash(p, d, k = 1) {
+    const B = Math.random() < 0.5 ? COL.blood : COL.bloodHi;
+    for (let i = 0; i < 36 * k; i++) this.norm.emit(p, v.set(d.x * rnd(2, 7.5) + rnd(-1.8, 1.8), rnd(0.2, 3.4), d.z * rnd(2, 7.5) + rnd(-1.8, 1.8)), i % 3 ? COL.blood : COL.bloodHi, rnd(0.05, 0.16), rnd(0.35, 0.95));
+    for (let i = 0; i < 9 * k; i++) this.norm.emit(p, v.set(-d.x * rnd(0.8, 3) + rnd(-1.2, 1.2), rnd(0.5, 2.6), -d.z * rnd(0.8, 3) + rnd(-1.2, 1.2)), B, rnd(0.05, 0.11), rnd(0.3, 0.7));
+    for (let i = 0; i < 7 * k; i++) this.norm.emit(p, v.set(d.x * rnd(0.5, 2.2) + rnd(-0.5, 0.5), rnd(-0.2, 0.8), d.z * rnd(0.5, 2.2) + rnd(-0.5, 0.5)), COL.mist, rnd(0.3, 0.6), rnd(0.35, 0.75), { grav: -0.4, grow: 2.8, alpha: 0.5 });
+    for (let i = 0; i < 4 * k; i++) this.norm.emit(p, v.set(d.x * rnd(2, 5) + rnd(-1, 1), rnd(1.5, 3.5), d.z * rnd(2, 5) + rnd(-1, 1)), COL.gore, rnd(0.09, 0.15), rnd(0.6, 1.0), { grav: -14 });
+    if (!this.ground) return;
+    const tile = () => DTILE.blood[Math.random() * 5 | 0], dd = _w.copy(d).setY(0).normalize();
+    const at = (dist, lat) => [p.x + dd.x * dist - dd.z * lat, p.z + dd.z * dist + dd.x * lat];
+    let [x, z] = at(rnd(0.3, 1.3), rnd(-0.4, 0.4));
+    this.decals.ground(this.ground, x, z, rnd(0.45, 1.0) * k, tile(), { stretch: rnd(1, 1.7), dir: dd, color: this._bloodTint() });
+    if (Math.random() < 0.7) { [x, z] = at(rnd(0.9, 2.0), rnd(-0.3, 0.3)); this.decals.ground(this.ground, x, z, rnd(0.8, 1.7) * k, DTILE.spray, { stretch: rnd(1.3, 2), dir: dd, color: this._bloodTint() }); }
+    for (let i = 0, n = 2 + (Math.random() * 4 | 0); i < n; i++) { [x, z] = at(rnd(0.2, 2.8), rnd(-0.8, 0.8)); this.decals.ground(this.ground, x, z, rnd(0.12, 0.32), tile(), { color: this._bloodTint() }); }
   }
+  _bloodTint() { return _c.setRGB(rnd(0.75, 1), rnd(0.85, 1), rnd(0.85, 1)).getHex(); }
+  kill(p, dir = null) { // gerbe plus forte et flaque quand un ennemi tombe
+    this.splash(p, dir || _w.set(rnd(-1, 1), 0, rnd(-1, 1)).normalize(), 1.4);
+    if (this.ground) this.decals.ground(this.ground, p.x + rnd(-0.3, 0.3), p.z + rnd(-0.3, 0.3), rnd(1.3, 2.1), DTILE.blood[Math.random() * 5 | 0], { color: _c.setRGB(0.6, 0.75, 0.75).getHex() });
+  }
+  // Impact de balle persistant sur le décor ; renvoie la poignée (pour l'effacer avec un couvert détruit)
+  hole(p, n, kind) {
+    const color = kind === 'wood' ? 0xd8b890 : kind === 'metal' ? 0xb8bcc0 : 0xffffff;
+    return this.decals.add(p, n, rnd(0.34, 0.48), DTILE.hole, { color, lift: 0.008 });
+  }
+  wallBlood(p, n, d) { return this.decals.add(p, n, rnd(0.5, 1.1), Math.random() < 0.5 ? DTILE.spray : DTILE.blood[Math.random() * 5 | 0], { dir: d, stretch: rnd(1, 1.6), color: this._bloodTint(), lift: 0.01 }); }
   explosion(p) {
     this.boom.position.set(p.x, p.y + 1, p.z); this.boom.intensity = 40; this.boomT = 0.35;
     for (let i = 0; i < 40; i++) this.add.emit(p, v.set(rnd(-6, 6), rnd(1, 8), rnd(-6, 6)), COL.fire, rnd(0.25, 0.6), rnd(0.25, 0.6), { grav: -2, grow: 1 });
     for (let i = 0; i < 26; i++) this.norm.emit(new THREE.Vector3(p.x + rnd(-1, 1), p.y + rnd(0, 1), p.z + rnd(-1, 1)), v.set(rnd(-1.5, 1.5), rnd(1, 3.5), rnd(-1.5, 1.5)), COL.smoke, rnd(0.6, 1.1), rnd(1.2, 2.4), { grav: 0.4, grow: 2.5, alpha: 0.75 });
     for (let i = 0; i < 24; i++) this.add.emit(p, v.set(rnd(-10, 10), rnd(2, 10), rnd(-10, 10)), COL.spark, 0.05, rnd(0.4, 1.0));
-    this.decal(p.x, p.z, 2.2, 0x141210);
+    this.decal(p.x, p.z, rnd(2.6, 3.4));
     this.shake = Math.max(this.shake, 0.6);
   }
   fireSmoke(p) { // brasero
@@ -127,13 +144,7 @@ export class FX {
     this.norm.emit(new THREE.Vector3(p.x + rnd(-0.15, 0.15), p.y, p.z + rnd(-0.15, 0.15)), v.set(rnd(-0.45, 0.45) + 0.3, rnd(1.4, 2.4), rnd(-0.45, 0.45) - 0.4), Math.random() < 0.3 ? COL.flareDark : COL.flare, rnd(0.6, 0.9), rnd(4, 5.5), { grav: 0.05, grow: 2.8, alpha: 0.42 });
     if (Math.random() < 0.6) this.add.emit(p, v.set(rnd(-0.2, 0.2), rnd(0.3, 0.8), rnd(-0.2, 0.2)), COL.flareHot, rnd(0.18, 0.3), rnd(0.15, 0.3), { grav: 0, grow: -0.4 });
   }
-  decal(x, z, s, color) {
-    const i = this.dIdx++ % this.maxD;
-    _m.compose(_v.set(x, (this.ground ? this.ground(x, z) : 0) + 0.02 + (i % 7) * 0.001, z), _q.setFromAxisAngle(_up, Math.random() * 6.28), _s.set(s, 1, s * rnd(0.7, 1.1)));
-    this.decals.setMatrixAt(i, _m); this.decals.setColorAt(i, _c.set(color));
-    this.decals.count = Math.min(this.maxD, Math.max(this.decals.count, i + 1));
-    this.decals.instanceMatrix.needsUpdate = true; this.decals.instanceColor.needsUpdate = true;
-  }
+  decal(x, z, s) { if (this.ground) this.decals.ground(this.ground, x, z, s, DTILE.scorch); } // brûlure d'explosion
   update(dt) {
     this.add.update(dt, this.ground); this.norm.update(dt, this.ground);
     for (let i = 0; i < this.maxT; i++) {
@@ -146,6 +157,6 @@ export class FX {
     this.boomT -= dt; this.boom.intensity = Math.max(0, this.boomT / 0.35) * 40;
     this.shake = Math.max(0, this.shake - dt * 1.8);
   }
-  reset() { this.add.clear(); this.norm.clear(); this.decals.count = 0; this.dIdx = 0; this.tPos.fill(0); }
+  reset() { this.add.clear(); this.norm.clear(); this.decals.reset(); this.tPos.fill(0); }
 }
-const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _w = new THREE.Vector3();

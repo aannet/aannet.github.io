@@ -38,7 +38,8 @@
 - [x] v0.5.2 : corrections de la revue level design (épaves sur la pente, mobilier posé, façades et jardinets, clôtures, filtrage PSX, ombres de contact peintes, portée des pillards)
 - [x] v0.6.0 : couverts texturés (atlas procédural sacs / caisses / béton / carton, blocs chanfreinés), éclairage contrasté (ombres plus denses et plus longues), voiture des années 30 retirée
 - [x] v0.7.0 : escalier de flanc sur le quai, fin de niveau (portail en 25 s sous deux vagues, rampe vers la rue, entrepôt, conteneurs, fourgon et fumigène rouge), départ qui cadre le cul-de-sac
-- [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, textures sur murs de soutènement et façades, bâtiments plus profonds (îlots), camp des pillards sur le quai
+- [x] v0.8.0 : décor texturé (béton, brique, enduit, tôle, toits), gerbes de sang dans le sens du tir, sang et impacts de balles persistants
+- [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade
 - [ ] Autres ambiances : nuit éclairée (lampadaires, lampe torche), crépuscule

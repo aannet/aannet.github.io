@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { decorMaterial } from './proctex.js';
 import { G } from './config.js';
 import { Terrain, vnoise, smooth, hash2 } from './terrain.js';
 import { Builder, tree, deadTree, bush, lamp, trafficLight, hydrant, bench, dumpster, trashBags, barricade, tires, building } from './kit.js';
@@ -205,8 +206,8 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   // ---- murs de soutènement du parking (avec parapet côté rue)
   const wall = (x0, x1, z0, z1) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y0 = PIT - 0.6, y1 = TOP + 0.95;
-    b.box(cx, (y0 + y1) / 2, cz, x1 - x0, y1 - y0, z1 - z0, 0x8b877e, { collide: true });
-    b.box(cx, y1 + 0.04, cz, x1 - x0 + 0.06, 0.08, z1 - z0 + 0.06, 0xa8a49a);
+    b.box(cx, (y0 + y1) / 2, cz, x1 - x0, y1 - y0, z1 - z0, 0x8b877e, { collide: true, mat: 1 });
+    b.box(cx, y1 + 0.04, cz, x1 - x0 + 0.06, 0.08, z1 - z0 + 0.06, 0xa8a49a, { mat: 1 });
   };
   for (const s of [-1, 1]) {
     wall(s > 0 ? 5.0 : -5.6, s > 0 ? 5.6 : -5.0, 58, 67);
@@ -217,13 +218,13 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   }
   // quai de chargement : faces en béton, bande jaune et noire
   const dTop = PIT + 1.1;
-  b.box((DOCK[0] + DOCK[1]) / 2, (PIT - 0.3 + dTop) / 2, 92.8, DOCK[1] - DOCK[0], dTop - PIT + 0.3, 0.6, 0x77736b, { collide: true });
-  b.box(-3.8, (PIT - 0.3 + dTop) / 2, 94.9, 0.6, dTop - PIT + 0.3, 4.2, 0x77736b, { collide: true });
-  b.box(-3.8, (PIT - 0.3 + dTop) / 2, 99.8, 0.6, dTop - PIT + 0.3, 0.8, 0x77736b, { collide: true });
+  b.box((DOCK[0] + DOCK[1]) / 2, (PIT - 0.3 + dTop) / 2, 92.8, DOCK[1] - DOCK[0], dTop - PIT + 0.3, 0.6, 0x77736b, { collide: true, mat: 1 });
+  b.box(-3.8, (PIT - 0.3 + dTop) / 2, 94.9, 0.6, dTop - PIT + 0.3, 4.2, 0x77736b, { collide: true, mat: 1 });
+  b.box(-3.8, (PIT - 0.3 + dTop) / 2, 99.8, 0.6, dTop - PIT + 0.3, 0.8, 0x77736b, { collide: true, mat: 1 });
   // escalier de 3 marches vers le quai, nez de marche jaune
   for (let i = 0; i < 3; i++) {
     const x0 = STAIRS[0] + i * 0.6, top = PIT + 1.1 * (STAIRS[1] - (x0 + 0.3)) / 1.8 + 0.04;
-    b.box(x0 + 0.3, (PIT - 0.1 + top) / 2, 98.2, 0.6, top - PIT + 0.1, 2.4, 0x86827a);
+    b.box(x0 + 0.3, (PIT - 0.1 + top) / 2, 98.2, 0.6, top - PIT + 0.1, 2.4, 0x86827a, { mat: 1 });
     b.box(x0 + 0.57, top + 0.005, 98.2, 0.06, 0.02, 2.4, 0xc9a22a);
   }
   for (let xx = DOCK[0] + 0.3; xx < DOCK[1]; xx += 0.6) b.box(xx, dTop - 0.06, 92.49, 0.3, 0.12, 0.02, 0xc9a22a);
@@ -312,37 +313,37 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   for (const [xx, zz] of [[-6.5, 75], [6.5, 86], [2.7, 109]]) lamp(b, xx, hAt(xx, zz), zz, xx < 0 ? 1 : -1);
   for (const s of [-1, 1]) for (let z = 61; z < 116; z += 9) tree(b, s * 13.5, TOP, z + (s > 0 ? 4 : 0), 0.7, z + s * 3);
   // butées de parking
-  for (const s of [-1, 1]) for (let z = 69.4; z <= 91; z += 2.75) b.box(s * 11.7, PIT + 0.06, z, 0.2, 0.12, 1.4, 0x8a8780);
+  for (const s of [-1, 1]) for (let z = 69.4; z <= 91; z += 2.75) b.box(s * 11.7, PIT + 0.06, z, 0.2, 0.12, 1.4, 0x8a8780, { mat: 1 });
 
   // ---- portail de sortie (retiré quand E2 est nettoyé)
   const [gx, gz, ghx, ghz, gh] = L.gate;
   const gateB = new Builder();
-  gateB.box(gx, PIT + gh / 2, gz, ghx * 2, gh, ghz * 2, 0x5d6a5f);
+  gateB.box(gx, PIT + gh / 2, gz, ghx * 2, gh, ghz * 2, 0x5d6a5f, { mat: 4 });
   for (let i = -ghx + 0.2; i <= ghx; i += 0.35) gateB.box(gx + i, PIT + gh / 2, gz - ghz - 0.03, 0.05, gh - 0.1, 0.05, 0x2f3632);
-  const gate = gateB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const gate = gateB.mesh(decorMaterial());
   gate.castShadow = true; root.add(gate);
   const gateCol = phys.addStaticBox(gx, PIT + gh / 2, gz, ghx, gh / 2, ghz);
   // ---- fin de niveau : entrepôt derrière le quai, conteneurs, rue de sortie, fourgon d'extraction
   const W0 = TOP + 0.95, wh = [-12.6, -3.6, 99.5, 112], WH = 5.2;
-  b.box((wh[0] + wh[1]) / 2, W0 + WH / 2, (wh[2] + wh[3]) / 2, wh[1] - wh[0], WH, wh[3] - wh[2], 0x6c7774);
+  b.box((wh[0] + wh[1]) / 2, W0 + WH / 2, (wh[2] + wh[3]) / 2, wh[1] - wh[0], WH, wh[3] - wh[2], 0x6c7774, { mat: 4 });
   b.box((wh[0] + wh[1]) / 2, W0 + WH + 0.15, (wh[2] + wh[3]) / 2, wh[1] - wh[0] + 0.4, 0.3, wh[3] - wh[2] + 0.4, 0x4a4f4e);
-  for (let xx = wh[0] + 0.25; xx < wh[1]; xx += 0.5) b.box(xx, W0 + WH / 2, wh[2] - 0.04, 0.12, WH, 0.08, 0x5c6663); // tôle ondulée
-  for (let zz = wh[2] + 0.5; zz < wh[3]; zz += 0.5) b.box(wh[1] + 0.04, W0 + WH / 2, zz, 0.08, WH, 0.12, 0x5c6663);
+  for (let xx = wh[0] + 0.25; xx < wh[1]; xx += 0.5) b.box(xx, W0 + WH / 2, wh[2] - 0.04, 0.12, WH, 0.08, 0x5c6663, { mat: 4 }); // tôle ondulée
+  for (let zz = wh[2] + 0.5; zz < wh[3]; zz += 0.5) b.box(wh[1] + 0.04, W0 + WH / 2, zz, 0.08, WH, 0.12, 0x5c6663, { mat: 4 });
   for (const dx of [-10.4, -6.4]) { // portes roulantes sur le mur du quai
-    b.box(dx, dTop + 1.45, 99.47, 3.2, 2.9, 0.06, 0x2c2f2e);
-    for (let yy = dTop + 0.1; yy < dTop + 2.85; yy += 0.16) b.box(dx, yy, 99.43, 3.0, 0.07, 0.03, 0x7b827e);
+    b.box(dx, dTop + 1.45, 99.47, 3.2, 2.9, 0.06, 0x2c2f2e, { mat: 4 });
+    for (let yy = dTop + 0.1; yy < dTop + 2.85; yy += 0.16) b.box(dx, yy, 99.43, 3.0, 0.07, 0.03, 0x7b827e, { mat: 4 });
     b.box(dx, dTop + 3.05, 99.42, 3.4, 0.3, 0.12, 0x3a3d3c);
     b.box(dx, dTop + 3.35, 99.38, 0.4, 0.12, 0.16, 0xfff3c0, { lit: true });
   }
   b.colliders.push([(wh[0] + wh[1]) / 2, W0 + WH / 2, (wh[2] + wh[3]) / 2, (wh[1] - wh[0]) / 2, WH / 2 + 1, (wh[3] - wh[2]) / 2, 0]);
   for (const [cx, cz, ry, col] of [[8.6, 104.2, 0.12, 0x7a3b2a], [7.9, 108.6, -0.05, 0x2f4f6a], [9.4, 104.4, 0.12, 0x3d5a40]]) {
     const cy = TOP + (col === 0x3d5a40 ? 2.6 + 1.3 : 1.3), c = Math.cos(ry), sn = Math.sin(ry);
-    b.box(cx, cy, cz, 6.0, 2.5, 2.4, col, { rotY: ry, collide: true });
-    for (let t = -2.8; t <= 2.8; t += 0.35) for (const side of [-1, 1]) b.box(cx + t * c + side * 1.22 * sn, cy, cz - t * sn + side * 1.22 * c, 0.1, 2.3, 0.06, col === 0x2f4f6a ? 0x26425a : col === 0x7a3b2a ? 0x66301f : 0x324b35, { rotY: ry });
+    b.box(cx, cy, cz, 6.0, 2.5, 2.4, col, { rotY: ry, collide: true, mat: 4 });
+    for (let t = -2.8; t <= 2.8; t += 0.35) for (const side of [-1, 1]) b.box(cx + t * c + side * 1.22 * sn, cy, cz - t * sn + side * 1.22 * c, 0.1, 2.3, 0.06, col === 0x2f4f6a ? 0x26425a : col === 0x7a3b2a ? 0x66301f : 0x324b35, { rotY: ry, mat: 4 });
   }
   b.colliders.push(psx.carStatic(root, 'car4', FINALE.van[0], 0, FINALE.van[1], { rotY: 0.28, tint: 0.85, ground: gAt }));
   b.colliders.push(psx.carStatic(root, 'police', -3.3, 0, 122.3, { rotY: -0.45, tint: 0.85, ground: gAt }));
-  for (const [x0, z0] of [[-6, 114.5], [5.4, 114.5]]) b.box(x0, TOP + 0.5, z0 + 4.5, 0.3, 1.0, 9, 0x8b877e, { collide: true }); // murets qui bordent la rue
+  for (const [x0, z0] of [[-6, 114.5], [5.4, 114.5]]) b.box(x0, TOP + 0.5, z0 + 4.5, 0.3, 1.0, 9, 0x8b877e, { collide: true, mat: 1 }); // murets qui bordent la rue
   b.cyl(FINALE.flare[0], TOP + 0.12, FINALE.flare[1], 0.05, 0.25, 0xff3020);
   b.box(FINALE.flare[0], TOP + 0.3, FINALE.flare[1], 0.12, 0.12, 0.12, 0xff5030, { lit: true });
 
@@ -365,7 +366,7 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   psx.build(root);
 
   // ---- fusion du décor statique
-  const merged = b.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const merged = b.mesh(decorMaterial());
   merged.castShadow = true; merged.receiveShadow = true; root.add(merged);
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
 

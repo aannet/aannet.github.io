@@ -152,6 +152,7 @@ export class Destruction {
   release(ch, dir, power) {
     if (ch.state !== 'fixed') return;
     ch.state = 'debris';
+    if (ch.holes) { for (const h of ch.holes) this.decals?.hide(h); ch.holes = null; } // impacts et sang collés au bloc
     this.phys.removeCollider(ch.col);
     ch.cover.alive--;
     // ce qui reposait dessus tombe aussi
