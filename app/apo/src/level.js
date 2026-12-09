@@ -196,6 +196,7 @@ export const LEVEL = {
 };
 
 export function buildLevel(scene, phys, dest, terrain, psx) {
+  psx.wrecks = []; // la bibliothèque PSX survit aux redémarrages, pas la liste des épaves
   const L = LEVEL, b = new Builder(), hAt = (x, z) => terrain.heightAt(x, z), gAt = (x, z) => terrain.groundAt(x, z);
   const root = new THREE.Group(); scene.add(root);
   // point bas du sol sous un objet de rayon r (aucun coin ne flotte), et registre d'occupation pour la végétation

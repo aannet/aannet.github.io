@@ -8,7 +8,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 
 export class PSXKit {
   constructor(libScene) {
-    this.lib = {}; this.mats = new Map(); this.place_ = new Map();
+    this.lib = {}; this.mats = new Map(); this.place_ = new Map(); this.wrecks = [];
     libScene.updateMatrixWorld(true);
     for (const holder of libScene.children) {
       const parts = [];
@@ -115,11 +115,12 @@ export class PSXKit {
   // Voiture entière statique (épave de décor). Avec ground(x, z), elle épouse le sol :
   // hauteur moyenne sous les 4 roues, tangage le long de sa longueur, roulis sur sa largeur.
   carStatic(root, name, x, y, z, { rotY = 0, pitch = 0, roll = 0, tint = 0.78, sink = 0, ground = null } = {}) {
-    const P = this.lib[name]; const grp = new THREE.Group();
+    const P = this.lib[name]; const grp = new THREE.Group(), mats = [];
     for (const p of P.parts) {
-      const m = p.mat.clone(); m.color.setScalar(tint);
+      const m = p.mat.clone(); m.color.setScalar(tint); mats.push(m);
       const mesh = new THREE.Mesh(p.geo, m); mesh.applyMatrix4(p.local); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh);
     }
+    grp.userData.mats = mats; grp.userData.tint = tint;
     const s = P.bb.getSize(new THREE.Vector3()).multiplyScalar(CAR_SCALE);
     if (ground) {
       const fx = Math.cos(rotY), fz = -Math.sin(rotY), lx = -Math.sin(rotY), lz = -Math.cos(rotY); // longueur, largeur (monde)
@@ -133,7 +134,7 @@ export class PSXKit {
     // modèle le long de Z : ordre YXZ, X = tangage (axe latéral), Z = roulis (axe de la longueur), puis rotY + π/2
     grp.rotation.set(pitch, rotY + Math.PI / 2, roll, 'YXZ');
     grp.position.set(x, y - sink, z);
-    root.add(grp);
+    root.add(grp); this.wrecks.push(grp); // l'explosion peut les froisser (Destruction.crumpleCars)
     return [x, y + s.y * 0.4, z, s.z / 2, s.y * 0.4, s.x / 2, rotY]; // longueur (Z modèle) sur l'axe X local du collider
   }
 }

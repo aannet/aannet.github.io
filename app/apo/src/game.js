@@ -59,6 +59,7 @@ export class Game {
     this.psx = this.psx || new PSXKit(this.assets.psx);
     this.dest = new Destruction(this.scene, this.phys, hAt, this.psx);
     this.dest.decals = this.fx.decals;
+    this.burning = []; this.dest.onBurn = (p, t) => this.burning.push({ p: p.clone(), t }); // voitures en feu après une explosion
     this.dest.onExplode = (p) => this.explode(p);
     this.dest.onCoverChanged = () => { this.navDirty = true; };
     this.ragdolls = new Ragdolls(this.phys);
@@ -144,6 +145,12 @@ export class Game {
     this.fx.update(dt);
     this.dest.update(dt);
     if (this.level.flare) { this.flareAcc += dt * 22; while (this.flareAcc >= 1) { this.flareAcc--; this.fx.flareSmoke(this.level.flare); } }
+    for (let i = this.burning.length - 1; i >= 0; i--) {
+      const b = this.burning[i]; b.t -= dt;
+      if (b.t <= 0) { this.burning.splice(i, 1); continue; }
+      const k = Math.min(1, b.t / 3);
+      for (let j = 0; j < 2; j++) this.fx.carFire(b.p, k);
+    }
     for (const f of this.fires) { this.fx.fireSmoke(f.p); if (f.light) f.light.intensity = 2.4 + Math.random() * 1.2; }
     for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = p.y0 + Math.sin(this.time * 3 + p.x) * 0.04; }
     this._camera(dt);

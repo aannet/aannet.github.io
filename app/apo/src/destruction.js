@@ -8,6 +8,8 @@ import { coverAtlas, atlasMaterial, TILE } from './coverTex.js';
 // débris dynamiques, accessoires poussables et barils explosifs.
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const _e = new THREE.Euler();
+const hash3 = (x, y, z) => { const s = Math.sin(Math.round(x * 40) * 12.9898 + Math.round(y * 40) * 78.233 + Math.round(z * 40) * 37.719) * 43758.5453; return s - Math.floor(s); };
 
 export class Destruction {
   constructor(scene, phys, heightAt = () => 0, psx = null) {
@@ -27,7 +29,8 @@ export class Destruction {
     this.box.userData.own = this.cyl.userData.own = true;
     this.root.add(this.box, this.cyl);
     this.covers = []; this.chunks = []; this.debris = []; this.barrels = []; this.props = [];
-    this.onExplode = null; this.onCoverChanged = null;
+    this.onExplode = null; this.onCoverChanged = null; this.onBurn = null;
+    this.hops = []; // voitures soulevées par un souffle (visuel)
   }
 
   _boxInstance(color, sx, sy, sz, pos, quat, tile = TILE.plain) {
@@ -144,7 +147,7 @@ export class Destruction {
     if (ch.state !== 'fixed') return;
     ch.hp -= dmg;
     const k = Math.max(0.35, ch.hp / ch.hp0);
-    if (ch.mesh) for (const m of ch.mesh.userData.mats) m.color.setScalar(ch.mesh.userData.tint * (0.5 + 0.5 * k));
+    if (ch.mesh) { const u = ch.mesh.userData; for (const m of u.mats) m.color.setScalar(u.tint * (0.5 + 0.5 * k) * (1 - 0.7 * (u.burn || 0))); }
     else { this.box.setColorAt(ch.idx, _c.set(ch.color).multiplyScalar(0.55 + 0.45 * k)); this.box.instanceColor.needsUpdate = true; }
     if (ch.hp <= 0) this.release(ch, dir, 1);
   }
@@ -255,6 +258,7 @@ export class Destruction {
       it.body.applyImpulse({ x: dx / (d + 0.01) * k, y: k * 0.9, z: dz / (d + 0.01) * k }, true);
       it.body.applyTorqueImpulse({ x: (Math.random() - 0.5) * k * 0.3, y: (Math.random() - 0.5) * k * 0.3, z: (Math.random() - 0.5) * k * 0.3 }, true);
     }
+    this.crumpleCars(center, radius);
     for (const b of this.barrels) {
       if (b.dead) continue;
       const t = b.body.translation(); const d = Math.hypot(t.x - center.x, t.z - center.z);
@@ -263,7 +267,84 @@ export class Destruction {
     }
   }
 
+  // ---------- Voitures froissées par le souffle ----------
+  // Pièces de couvert encore en place et épaves de décor : tôle enfoncée côté souffle, toit écrasé,
+  // carrosserie noircie, voiture soulevée puis retombée de travers, incendie, panneaux arrachés.
+  crumpleCars(center, radius) {
+    const R = radius * 1.15;
+    const groupsHit = [];
+    for (const cover of this.covers) {
+      if (cover.type !== 'car') continue;
+      const live = cover.chunks.filter((ch) => ch.state === 'fixed' && ch.mesh);
+      if (!live.length) continue;
+      const d = Math.min(...live.map((ch) => ch.pos.distanceTo(center)));
+      if (d > R) continue;
+      const k = 1 - d / R;
+      const hop = { h: 0.25 + 0.55 * k, rx: (Math.random() - 0.5) * 0.12 * k, rz: (Math.random() - 0.5) * 0.12 * k };
+      for (const ch of live) { this._dent(ch.mesh, center, R, k); this._burn(ch.mesh, k); this._hop(ch.mesh, hop, ch); }
+      if (!cover.burnt && k > 0.25) { cover.burnt = true; const c = live[(live.length / 2) | 0].pos; this.onBurn?.(c, 6 + 6 * k); }
+      if (k > 0.35) for (let i = 0; i < 1 + (k > 0.7 ? 1 : 0); i++) this._panel(live[(Math.random() * live.length) | 0], center, k);
+      groupsHit.push(cover);
+    }
+    for (const g of this.psx?.wrecks || []) {
+      const d = g.position.distanceTo(center);
+      if (d > R + 1.5) continue;
+      const k = Math.max(0, 1 - Math.max(0, d - 1.5) / R);
+      this._dent(g, center, R + 1.5, k); this._burn(g, k);
+      this._hop(g, { h: 0.2 + 0.4 * k, rx: (Math.random() - 0.5) * 0.1 * k, rz: (Math.random() - 0.5) * 0.1 * k });
+      if (!g.userData.burnt && k > 0.3) { g.userData.burnt = true; this.onBurn?.(g.position.clone().setY(g.position.y + 0.6), 5 + 5 * k); }
+    }
+    return groupsHit;
+  }
+  _dent(grp, center, R, k) {
+    grp.updateMatrixWorld(true);
+    const w = new THREE.Vector3(), n = new THREE.Vector3(), away = new THREE.Vector3(), inv = new THREE.Matrix4(), nm = new THREE.Matrix3();
+    for (const mesh of grp.children) {
+      if (!mesh.isMesh) continue;
+      if (!mesh.userData.ownGeo) { mesh.geometry = mesh.geometry.clone(); mesh.userData.ownGeo = true; } // les épaves partagent la géométrie de la bibliothèque
+      const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
+      inv.copy(mesh.matrixWorld).invert(); nm.getNormalMatrix(mesh.matrixWorld);
+      for (let i = 0; i < pos.count; i++) {
+        w.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        const dist = w.distanceTo(center); if (dist > R) continue;
+        away.subVectors(w, center).normalize();
+        const face = nor ? Math.max(0, -n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().dot(away)) : 0.5; // face tournée vers le souffle
+        const h = hash3(w.x, w.y, w.z); // même valeur pour les sommets confondus : pas de déchirure
+        const a = Math.min(0.6, 1.05 * (0.4 + 0.6 * k) * (1 - dist / R) * (0.3 + 0.7 * face) * (0.55 + 0.9 * h));
+        w.addScaledVector(away, a); w.y -= a * 0.6 * (0.4 + h) * (w.y > grp.position.y + 0.9 ? 1.4 : 0.6); // le toit s'affaisse davantage
+        pos.setXYZ(i, ...w.applyMatrix4(inv).toArray());
+      }
+      pos.needsUpdate = true; mesh.geometry.computeVertexNormals(); mesh.geometry.computeBoundingSphere();
+    }
+  }
+  _burn(grp, k) {
+    const u = grp.userData; if (!u.mats) return;
+    u.burn = Math.min(1, (u.burn || 0) + 0.25 + 0.5 * k);
+    for (const m of u.mats) m.color.setRGB(1, 0.96, 0.92).multiplyScalar(u.tint * (1 - 0.7 * u.burn));
+  }
+  _hop(grp, { h, rx, rz }, ch = null) {
+    if (!grp.userData.base) grp.userData.base = { y: grp.position.y, q: grp.quaternion.clone() };
+    this.hops.push({ grp, ch, t: 0, h, rx, rz, q0: grp.quaternion.clone() });
+  }
+  _panel(ch, center, k) { // tôle arrachée (portière, capot) : débris plat aux couleurs sombres de la voiture
+    const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3));
+    const pos = ch.pos.clone().add(new THREE.Vector3(0, 0.5, 0));
+    const lsize = new THREE.Vector3(0.9 + Math.random() * 0.4, 0.05, 0.55 + Math.random() * 0.3);
+    const col = new THREE.Color().setRGB(0.25, 0.25, 0.26);
+    const idx = this._boxInstance(col.getHex(), lsize.x, lsize.y, lsize.z, pos, quat, TILE.plain);
+    const fake = { cover: ch.cover, idx, pos, quat, lsize, half: lsize.clone().multiplyScalar(0.5), state: 'debris', mesh: null };
+    this._spawnDebris(fake, _v.subVectors(pos, center).setY(0).normalize().clone(), 0.8 + k);
+  }
+
   update(dt) {
+    for (let i = this.hops.length - 1; i >= 0; i--) {
+      const o = this.hops[i], T = 0.55;
+      if (o.ch && o.ch.state !== 'fixed') { this.hops.splice(i, 1); continue; } // devenue débris : la physique la pilote
+      o.t += dt; const t = Math.min(o.t, T), b = o.grp.userData.base;
+      o.grp.position.y = b.y + o.h * 4 * t * (T - t) / (T * T) - (o.t >= T ? 0.03 : 0);
+      o.grp.quaternion.copy(o.q0).multiply(_q.setFromEuler(_e.set(o.rx * t / T, 0, o.rz * t / T)));
+      if (o.t >= T) { b.y -= 0.03; this.hops.splice(i, 1); }
+    }
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const it = this.debris[i];
       it.age += dt;
