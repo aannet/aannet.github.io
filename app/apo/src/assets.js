@@ -8,7 +8,7 @@ export async function loadAssets(onProgress) {
   // Les 3 GLB sont livrés en base64 dans un seul JSON (types servis partout, progression réelle).
   const res = await fetch('assets/apo-assets.json');
   if (!res.ok) throw new Error('assets ' + res.status);
-  const total = +res.headers.get('content-length') || 2300000;
+  const total = +res.headers.get('content-length') || 2620000;
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) {
     const { done, value } = await reader.read(); if (done) break;

@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 
 export const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
