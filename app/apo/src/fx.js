@@ -141,6 +141,7 @@ export class FX {
     this.shake = Math.max(this.shake, 0.6);
   }
   carFire(p, k = 1) { // voiture en feu : flammes larges, fumée noire épaisse
+    if (this.add.n > this.add.max * 0.55) return; // les feux d'ambiance laissent la place aux tirs et aux explosions
     if (Math.random() < 0.9 * k) this.add.emit(new THREE.Vector3(p.x + rnd(-0.8, 0.8), p.y + rnd(0, 0.4), p.z + rnd(-0.8, 0.8)), v.set(rnd(-0.3, 0.3), rnd(1.2, 2.4), rnd(-0.3, 0.3)), Math.random() < 0.5 ? COL.fire : COL.spark, rnd(0.35, 0.7), rnd(0.35, 0.7), { grav: 0.6, grow: -0.6 });
     if (Math.random() < 0.35 * k) this.norm.emit(new THREE.Vector3(p.x + rnd(-0.5, 0.5), p.y + 0.8, p.z + rnd(-0.5, 0.5)), v.set(rnd(-0.3, 0.3) + 0.25, rnd(1.2, 2), rnd(-0.3, 0.3) - 0.3), COL.smoke, rnd(0.5, 0.8), rnd(2.5, 3.5), { grav: 0.15, grow: 2.6, alpha: 0.55 });
   }
@@ -153,6 +154,7 @@ export class FX {
     if (Math.random() < 0.6) this.add.emit(p, v.set(rnd(-0.2, 0.2), rnd(0.3, 0.8), rnd(-0.2, 0.2)), COL.flareHot, rnd(0.18, 0.3), rnd(0.15, 0.3), { grav: 0, grow: -0.4 });
   }
   decal(x, z, s) { if (this.ground) this.decals.ground(this.ground, x, z, s, DTILE.scorch); } // brûlure d'explosion
+  setPixelRatio(pr) { for (const pool of [this.add, this.norm]) pool.mat.uniforms.uScale.value = 200 * pr; } // 300 à 1,5 comme avant
   update(dt) {
     this.add.update(dt, this.ground); this.norm.update(dt, this.ground);
     for (let i = 0; i < this.maxT; i++) {

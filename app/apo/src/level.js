@@ -184,7 +184,7 @@ export const LEVEL = {
     },
     {
       id: 'E2', triggerZ: 70, label: 'Pillards sur le quai',
-      raiders: [['raider', -10, 95.2], ['raider', -6, 95.4], ['raider', 6.8, 95.7]],
+      raiders: [['raider', -10, 95.0], ['raider', -6, 95.0], ['raider', 10.2, 93.6]], // n°3 au flanc est du van, pas derrière (il tirait dedans)
       spawn: [['walker', 10.5, 97.5], ['walker', 8.6, 98.6, 1], ['walker', 11.2, 95.5], ['walker', 9.5, 99.2], ['walker', 1.5, 99], ['walker', -1.5, 99.4, 1]],
       wave2: { delay: 15, list: [['walker', -2, 55], ['walker', 2, 55.5, 1], ['walker', 0, 57], ['walker', -3, 57.5], ['walker', 3, 57, 1], ['walker', 1, 54.5]] },
     },
@@ -370,6 +370,7 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   // ---- fusion du décor statique
   const merged = b.mesh(decorMaterial());
   merged.castShadow = true; merged.receiveShadow = true; root.add(merged);
+  const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
 
   // ---- ramassables

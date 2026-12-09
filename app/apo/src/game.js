@@ -62,7 +62,7 @@ export class Game {
     this.burning = []; this.dest.onBurn = (p, t) => this.burning.push({ p: p.clone(), t }); // voitures en feu après une explosion
     this.dest.onExplode = (p) => this.explode(p);
     this.dest.onCoverChanged = () => { this.navDirty = true; };
-    this.ragdolls = new Ragdolls(this.phys);
+    this.ragdolls = new Ragdolls(this.phys); this.ragdolls.heightAt = hAt;
     const lvl = buildLevel(this.scene, this.phys, this.dest, this.terrain, this.psx);
     this.applyAmbiance(LEVEL.ambiance);
     this.level = lvl; this.pickups = lvl.pickups; this.grid = lvl.grid; this.fires = lvl.fires;
@@ -80,6 +80,7 @@ export class Game {
     this.camTarget.set(this.hero.pos.x, this.hero.pos.y + 0.8, this.hero.pos.z + 2);
     this.camPos.copy(this.camTarget).add(this._camOffset());
     this.state = 'play';
+    this.input.consume(); this.input.fireHeld = false; this.hitStop = 0; this.fx.shake = 0; clearTimeout(this.endTimer); // rien de la partie précédente
     if (typeof window !== 'undefined') window.__apo = this;
     this.hud.objective('Monte la côte, traverse le parking, trouve la sortie.');
   }
@@ -126,6 +127,7 @@ export class Game {
     if (!this.phys) return;
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.08; } // arrêt sur image bref à chaque élimination
     this.input.poll();
+    if (this.state !== 'play' && this.state !== 'dead') this.input.consume(); // un appui sur un écran ne se reporte pas sur la partie suivante
     if (this.state === 'play' || this.state === 'dead') {
       this.acc += Math.min(dt, 0.1);
       let n = 0;
@@ -149,9 +151,9 @@ export class Game {
       const b = this.burning[i]; b.t -= dt;
       if (b.t <= 0) { this.burning.splice(i, 1); continue; }
       const k = Math.min(1, b.t / 3);
-      for (let j = 0; j < 2; j++) this.fx.carFire(b.p, k);
+      b.acc = (b.acc || 0) + dt * 80; while (b.acc >= 1) { b.acc--; this.fx.carFire(b.p, k); } // cadence par seconde, pas par frame
     }
-    for (const f of this.fires) { this.fx.fireSmoke(f.p); if (f.light) f.light.intensity = 2.4 + Math.random() * 1.2; }
+    for (const f of this.fires) { f.acc = (f.acc || 0) + dt * 60; while (f.acc >= 1) { f.acc--; this.fx.fireSmoke(f.p); } if (f.light) f.light.intensity = 2.4 + Math.random() * 1.2; }
     for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = p.y0 + Math.sin(this.time * 3 + p.x) * 0.04; }
     this._camera(dt);
     this.hud.update(this);
@@ -198,7 +200,8 @@ export class Game {
     if (this.gateT > 0) {
       this.gateT = Math.max(0, this.gateT - dt);
       const k = 1 - this.gateT / FINALE.gateTime, el = FINALE.gateTime - this.gateT;
-      this.level.gate.position.x = -k * 6.2; // le vantail coulisse dans le mur
+      this.level.gate.position.x = -k * 6.2; // le vantail coulisse dans le mur, son collider avec lui
+      const gc = this.level.gateCol, gt = gc.translation(); gc.setTranslationWrtParent({ x: LEVEL.gate[0] - k * 6.2, y: gt.y, z: gt.z });
       for (const w of LEVEL.finaleWaves) if (this.finale.waves < LEVEL.finaleWaves.length && w === LEVEL.finaleWaves[this.finale.waves] && el >= w.at) {
         this._spawnList(w.list, this.finale); this.finale.waves++;
         this.hud.toast(this.finale.waves === 1 ? 'Ils descendent la rampe' : 'Encore eux, par la rampe et le quai');
@@ -260,7 +263,12 @@ export class Game {
     } else if (o?.type === 'chunk') {
       const kind = o.chunk.cover.type === 'crate' ? 'wood' : o.chunk.cover.type === 'car' ? 'metal' : 'dust';
       this.fx.impact(hit.point, hit.normal, kind); if (!quiet) this.audio.impact();
-      (o.chunk.holes ||= []).push(this.fx.hole(hit.point, hit.normal, kind));
+      if (o.chunk.car) { // impact projeté sur la carrosserie (le collider de section déborde de la tôle)
+        this._ray ||= new THREE.Raycaster();
+        this._ray.set(hit.point.clone().addScaledVector(dir, -0.6), dir); this._ray.far = 1.8;
+        const it = this._ray.intersectObject(o.chunk.car, true)[0];
+        if (it) { const n = it.face.normal.clone().transformDirection(it.object.matrixWorld); if (n.dot(dir) > 0) n.negate(); (o.chunk.holes ||= []).push(this.fx.hole(it.point, n, kind)); }
+      } else (o.chunk.holes ||= []).push(this.fx.hole(hit.point, hit.normal, kind));
       this.dest.damageChunk(o.chunk, dmg, dir);
     } else if (o?.type === 'barrel') {
       this.fx.impact(hit.point, hit.normal, 'metal'); this.audio.impact();
@@ -298,8 +306,8 @@ export class Game {
 
   onEnemyKilled(e) { this.kills++; if (e.kind === 'zombie') this.audio.groan(0, 0.08); }
   onHeroHurt(n, from) { this.hud.hurt(n); this.audio.hurt(); this.fx.shake = Math.max(this.fx.shake, 0.25); }
-  onHeroDead() { this.state = 'dead'; setTimeout(() => this.hud.showEnd(false, this), 1600); }
-  win() { this.state = 'won'; this.hud.showEnd(true, this); }
+  onHeroDead() { if (this.state !== 'play') return; this.state = 'dead'; this.endTimer = setTimeout(() => { if (this.state === 'dead') this.hud.showEnd(false, this); }, 1600); }
+  win() { if (this.state !== 'play') return; this.state = 'won'; this.hero.lean = this.hero.leanTarget = 0; this.hud.showEnd(true, this); }
   toast(t) { this.hud.toast(t); }
 
   render() { this.renderer.render(this.scene, this.camera); }

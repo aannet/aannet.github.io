@@ -31,6 +31,8 @@ export class Input {
     const R = 58;
     const els = { L: this._stickEl('L'), R: this._stickEl('R') };
     const start = (e) => {
+      // un toucher perdu (geste système) ne doit pas verrouiller un stick
+      for (const sd of ['L', 'R']) if (this.sticks[sd] && ![...e.touches].some((t) => t.identifier === this.sticks[sd].id)) { this.sticks[sd] = null; els[sd].base.classList.remove('on'); }
       for (const t of e.changedTouches) {
         const side = t.clientX < innerWidth * 0.5 ? 'L' : 'R';
         if (this.sticks[side]) continue;
@@ -80,16 +82,21 @@ export class Input {
   }
 
   _bindKeys() {
+    // écran titre ou de fin affiché : Tab, Espace et Entrée gardent leur rôle de navigation
+    const inMenu = () => document.body.classList.contains('menu') || document.getElementById('end')?.classList.contains('show');
     addEventListener('keydown', (e) => {
-      if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && !document.body.classList.contains('menu')) { e.preventDefault(); e.target.blur(); }
+      if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && !inMenu()) { e.preventDefault(); e.target.blur(); }
       this.keys.add(e.code);
       if (e.code === 'Space') this.slideTap = true;
       if (e.code === 'KeyR') this.reloadTap = true;
-      if (e.code === 'Tab' || e.code === 'Digit1' || e.code === 'Digit2') { this.switchTap = true; if (e.code === 'Tab') e.preventDefault(); }
+      if (e.code === 'Digit1') { this.switchTap = true; this.switchTo = 'pistol'; }
+      else if (e.code === 'Digit2') { this.switchTap = true; this.switchTo = 'shotgun'; }
+      else if (e.code === 'Tab' && !inMenu()) { this.switchTap = true; this.switchTo = null; e.preventDefault(); }
       if (e.code === 'KeyE') this.slideTap = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    const reset = () => { this.keys.clear(); this.mouseDown = false; this.padFire = false; this.move.x = this.move.y = this.aim.x = this.aim.y = 0; };
+    addEventListener('blur', reset); document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   }
 
   _bindMouse(layer) {
@@ -109,6 +116,7 @@ export class Input {
     } else if (!this.sticks.L && !this.pad) { this.move.x = 0; this.move.y = 0; }
     this.pad = false;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    if (!pads || ![...pads].some(Boolean)) { this.padFire = false; if (this.padAim) { this.aim.x = this.aim.y = 0; this.padAim = false; } } // manette débranchée
     for (const p of pads) {
       if (!p) continue;
       const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
@@ -117,7 +125,7 @@ export class Input {
       if (rx || ry) { this.aim.x = rx; this.aim.y = -ry; this.padAim = true; }
       else if (this.padAim) { this.aim.x = 0; this.aim.y = 0; this.padAim = false; }
       const b = (i) => p.buttons[i] && p.buttons[i].pressed;
-      if (b(0) && !this._a) this.slideTap = true; this._a = b(0);
+      if (b(0) && !this._a) { this.slideTap = true; this.onMenuConfirm?.(); } this._a = b(0); // A : roulade, ou valider l'écran affiché
       if (b(2) && !this._x) this.reloadTap = true; this._x = b(2);
       if (b(3) && !this._y) this.switchTap = true; this._y = b(3);
       if (b(1) && !this._b) this.slideTap = true; this._b = b(1);
@@ -130,5 +138,5 @@ export class Input {
     this.fireHeld = mag > 0.45 || !!this.padFire || (this.usingMouse && !!this.mouseDown);
   }
 
-  consume() { this.coverTap = false; this.reloadTap = false; this.slideTap = false; this.switchTap = false; }
+  consume() { this.coverTap = false; this.reloadTap = false; this.slideTap = false; this.switchTap = false; this.switchTo = null; }
 }

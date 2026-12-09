@@ -24,7 +24,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
     renderer.shadowMap.enabled = quality === 'high';
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    if (game) { game.sun.castShadow = quality === 'high'; game.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+    if (game) { game.fx.setPixelRatio(renderer.getPixelRatio()); game.sun.castShadow = quality === 'high'; game.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
     $('btnQuality').textContent = quality === 'high' ? 'Qualité : haute' : 'Qualité : économie';
   };
 
@@ -40,6 +40,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);
+      game.fx.setPixelRatio(renderer.getPixelRatio());
       applyQuality();
       // Ligne de visée
       const aimGeo = new THREE.PlaneGeometry(0.035, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
@@ -91,6 +92,10 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ }
   };
   $('btnPlay').addEventListener('click', play);
+  input.onMenuConfirm = () => { // manette : A lance ou relance la partie depuis l'écran affiché
+    if (!$('title').classList.contains('hide') && !$('btnPlay').disabled) play();
+    else if ($('end').classList.contains('show')) play();
+  };
   $('btnRestart').addEventListener('click', play);
   $('btnQuality').addEventListener('click', () => {
     quality = quality === 'high' ? 'low' : 'high';
@@ -108,6 +113,8 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   vibeLabel();
   $('btnVibe').addEventListener('click', () => { setVibration(!vibrationOn()); vibeLabel(); vibrate(40); });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); game?.resize(); });
-  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); if (!document.hidden) audio.ctx?.resume?.(); }); // son repris après une interruption
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud.toast('Affichage perdu, rechargement…'); });
+  renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
   boot();
 }

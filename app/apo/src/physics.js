@@ -11,7 +11,6 @@ export class Physics {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.world.numSolverIterations = 6; // articulations des ragdolls plus tenues (4 par défaut)
     this.world.timestep = 1 / 60;
-    this.world.numSolverIterations = 4;
     this.owner = new Map(); // collider.handle -> entité
     this.tracked = new Set(); // corps dynamiques interpolés
     this.staticBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());

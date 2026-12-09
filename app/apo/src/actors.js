@@ -57,7 +57,12 @@ class Actor {
     phys.removeCollider(this.col); phys.removeBody(this.body);
     this.col = null; this.body = null;
   }
-  dispose() { this.game.actorsRoot.remove(this.char.root); }
+  dispose() {
+    if (this.disposed) return; this.disposed = true;
+    this.game.actorsRoot.remove(this.char.root);
+    this.char.root.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); // texture d'os par personnage
+    this.char.mixer.stopAllAction(); this.char.mixer.uncacheRoot(this.char.root);
+  }
 }
 
 // ------------------------------------------------------------------ Héros
@@ -108,7 +113,7 @@ export class Hero extends Actor {
       this.reloading -= dt;
       if (this.reloading <= 0) { const n = Math.min(this.W.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
     } else if ((input.reloadTap && this.ammo < this.W.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
-    if (input.switchTap) this.switchWeapon();
+    if (input.switchTap) this.switchWeapon(input.switchTo || null);
 
     // Glissade : roulade libre dans la direction du stick (sinon devant soi)
     this.rollCd -= dt; this.rollBuf -= dt;
@@ -117,6 +122,8 @@ export class Hero extends Actor {
       this.rollBuf = 0;
       if (mag > 0.3) this.startRoll(mx / mag, mz / mag); else this.startRoll(Math.sin(this.yaw), Math.cos(this.yaw));
     }
+    if (this.upperBackT > 0 && (this.upperBackT -= dt) <= 0 && !this.slide && !this.hidden && this.reloading <= 0 && !this.dead)
+      this.anim.play('U', this.peeking || input.aim.active ? 'aim' : 'pistolIdle', { fade: 0.12 });
     if (this.slide) {
       const sl = this.slide; sl.t += dt;
       const k = sl.t / HERO.rollTime;
@@ -126,6 +133,7 @@ export class Hero extends Actor {
         this.move(sl.dx * v * dt, sl.dz * v * dt);
         this.faceTo(yawOf(sl.dx, sl.dz), dt, 30);
         this.leanTarget = 0; this.hidden = false;
+        this._pickups();
         return;
       }
     }
@@ -173,7 +181,12 @@ export class Hero extends Actor {
     const leanReady = Math.abs(this.lean - this.leanTarget) < 0.3; // on attend d'être penché pour tirer
     if (aiming && leanReady && input.fireHeld && this.fireCd <= 0 && this.reloading <= 0 && this.ammo > 0) this.fire();
 
-    // Ramassables
+    this._pickups();
+  }
+
+  // Ramassables (aussi pendant une roulade)
+  _pickups() {
+    const g = this.game;
     for (const p of g.pickups) {
       if (p.taken || Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > 0.9) continue;
       if (p.kind === 'med' && this.hp >= HERO.hp) continue;
@@ -224,7 +237,7 @@ export class Hero extends Actor {
     this.lean += (this.leanTarget - this.lean) * Math.min(1, dt * 12);
     if (Math.abs(this.lean) < 0.01) return;
     const r = this.right(_w);
-    this.char.root.position.addScaledVector(r, this.lean * 0.22);
+    const st = this.game.state; if (st === 'play' || st === 'dead') this.char.root.position.addScaledVector(r, this.lean * 0.22); // hors jeu, la position n'est plus réécrite : le décalage s'accumulerait
     const spine = this.char.bones.spine_02; if (!spine) return;
     spine.parent.getWorldQuaternion(_q1);
     const axis = _d.set(this.aimDir.x, 0, this.aimDir.z).applyQuaternion(_q1.invert());
@@ -258,7 +271,7 @@ export class Hero extends Actor {
     let best = null, bestScore = -1;
     const consider = (x, z, y, ref) => {
       _d.set(x - this.pos.x, 0, z - this.pos.z); const dist = _d.length();
-      if (dist > HERO.range || dist < 0.3) return;
+      if (dist > this.W.range || dist < 0.3) return;
       const dot = _d.divideScalar(dist).dot(this.aimDir);
       if (dot < cone) return;
       const score = dot - dist * 0.002; // l'alignement prime, la distance départage
@@ -285,16 +298,16 @@ export class Hero extends Actor {
   fire() {
     if (this.weapon === 'shotgun') return this.fireShotgun();
     const g = this.game;
-    this.fireCd = HERO.fireDelay; this.ammo--; this.shots++;
+    this.fireCd = this.W.fireDelay; this.ammo--; this.shots++;
     const { origin, dir } = this.aimSolution();
     dir.x += rnd(-0.01, 0.01); dir.z += rnd(-0.01, 0.01); dir.normalize();
-    const hit = g.phys.raycast(origin, dir, HERO.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS | G.GROUND), null, this.shotFilter());
-    const end = hit ? hit.point : origin.clone().addScaledVector(dir, HERO.range);
+    const hit = g.phys.raycast(origin, dir, this.W.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS | G.GROUND), null, this.shotFilter());
+    const end = hit ? hit.point : origin.clone().addScaledVector(dir, this.W.range);
     g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); g.audio.shot(); vibrate(12);
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2.2, once: true });
-    setTimeout(() => { if (!this.dead && this.reloading <= 0) this.anim.play('U', this.peeking || this.game.input.aim.active ? 'aim' : 'pistolIdle', { fade: 0.12 }); }, 140);
+    this.upperBackT = 0.14;
     g.fx.shake = Math.max(g.fx.shake, 0.08);
-    if (hit) g.resolveHit(hit, dir, HERO.damage, this);
+    if (hit) g.resolveHit(hit, dir, this.W.damage, this);
   }
 
   // Salve de plombs : chaque plomb est un raycast ; les plombs qui touchent un même ennemi sont cumulés
@@ -319,20 +332,20 @@ export class Hero extends Actor {
     }
     for (const [a, acc] of onEnemy) {
       const power = acc.n >= 4 && acc.dist < 8 ? Math.min(2, 0.8 + acc.n * 0.14) * (acc.dist < 4 ? 1.25 : 1) : acc.n >= 2 ? 0.45 : 0;
-      this.hits++;
       g.hitEnemy(a, acc.p, acc.nrm, dir, acc.dmg, { splash: 0.6 + acc.n * 0.16, power });
     }
+    if (onEnemy.size) this.hits++; // une touche par salve (précision ≤ 100 %)
     g.fx.muzzle(origin, dir, true); g.audio.shotgun(); vibrate(48);
     g.fx.shake = Math.max(g.fx.shake, 0.32);
     this.move(-dir.x * 0.14, -dir.z * 0.14); // recul
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 1.4, once: true });
-    setTimeout(() => { if (!this.dead && this.reloading <= 0) this.anim.play('U', this.peeking || this.game.input.aim.active ? 'aim' : 'pistolIdle', { fade: 0.12 }); }, 220);
+    this.upperBackT = 0.22;
   }
 
   damage(n, from) {
     if (this.dead) return;
     this.hp -= n; this.hitFlash(); this.hurtT = 0.4; vibrate(Math.min(120, 30 + n * 3));
-    if (!this.slide && this.reloading <= 0 && n >= 8) { this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.04, speed: 1.4 }); setTimeout(() => { if (!this.dead) this.anim.play('U', 'aim', { fade: 0.1 }); }, 220); }
+    if (!this.slide && this.reloading <= 0 && n >= 8) { this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.04, speed: 1.4 }); this.upperBackT = 0.22; }
     this.game.onHeroHurt(n, from);
     if (this.hp <= 0) { this.hp = 0; this.die(); }
   }
@@ -448,6 +461,7 @@ export class Raider extends Enemy {
   constructor(game, x, z) {
     super(game, 'raider', x, z, { layered: true });
     this.hp = RAIDER.hp; this.state = 'dormant'; this.t = rnd(0.5, 1.5); this.shotsLeft = 0; this.shotCd = 0;
+    this.home = { x, z }; // poste : il y revient après un recul
     this.yaw = Math.PI; this.char.root.rotation.y = this.yaw;
     this.anim.play('L', 'crouch'); this.anim.play('U', 'crouch');
   }
@@ -457,13 +471,17 @@ export class Raider extends Enemy {
     this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.05, speed: 1.1 });
     if (this.state === 'peek' && Math.random() < 0.5) { this.state = 'hide'; this.t = rnd(...RAIDER.hide); }
   }
+  damage(n, dir, ex = false, pw = 0) { super.damage(n, dir, ex, pw); if (this.knock && !ex && pw < 0.7) this.knock.v *= 0.25; } // recul atténué : il garde son couvert
   myCover() { const c = this.game.dest.findCover(this.pos, 1.4); return c && c.top > 0.8 ? c : null; }
   aimHeight() { return this.state === 'hide' || this.state === 'dormant' ? 0.85 : 1.3; }
   update(dt) {
     if (this.dead) return this.updateDead(dt);
     const g = this.game, h = g.hero;
     const dx = h.pos.x - this.pos.x, dz = h.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
-    if (!this.applyKnock(dt)) this.move(0, 0);
+    if (!this.applyKnock(dt)) { // retour au poste
+      const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z, hd = Math.hypot(hx, hz);
+      this.move(hd > 0.05 ? hx / hd * Math.min(hd, 1.2 * dt) : 0, hd > 0.05 ? hz / hd * Math.min(hd, 1.2 * dt) : 0);
+    }
     if (this.flinch > 0) { this.flinch -= dt; if (this.flinch > 0) return; this.anim.play('U', this.state === 'hide' ? 'crouch' : 'aim', { fade: 0.12 }); }
     if (this.state === 'dormant') { if (dist < 15) this.wake(); return; }
     if (h.dead) { this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle'); return; }
@@ -471,6 +489,7 @@ export class Raider extends Enemy {
     this.t -= dt; this.shotCd -= dt;
     const exposed = !this.myCover() || dist < 4.5;
     if (exposed && this.state !== 'exposed') { this.state = 'exposed'; this.shotsLeft = 99; }
+    else if (!exposed && this.state === 'exposed') { this.state = 'hide'; this.t = rnd(...RAIDER.hide); } // de nouveau à couvert
     if (this.state === 'hide') {
       this.faceTo(yawOf(dx, dz), dt, 4);
       this.anim.play('L', 'crouch'); this.anim.play('U', 'crouch');
@@ -490,6 +509,18 @@ export class Raider extends Enemy {
     const dir = target.clone().sub(origin); const td = dir.length(); dir.divideScalar(td);
     const spread = RAIDER.spread * (h.slide ? 2.4 : h.sprinting ? 1.9 : h.hidden || Math.abs(h.lean) > 0.3 ? 1 : 1.4) * (1 + dist / 25);
     dir.x += rnd(-spread, spread); dir.y += rnd(-spread, spread) * 0.4; dir.z += rnd(-spread, spread); dir.normalize();
+    // obstacle haut juste devant (van, mur) : se décaler sur le côté dégagé, comme le héros
+    const flt0 = groups(0xffff, G.STATIC | G.COVER);
+    if (g.phys.raycast(origin, dir, 1.6, flt0)) {
+      const side = new THREE.Vector3(-f.z, 0, f.x);
+      for (const s of [1, -1]) {
+        const o2 = origin.clone().addScaledVector(side, 0.7 * s);
+        if (!g.phys.raycast(origin, side.clone().multiplyScalar(s), 0.75, flt0) && !g.phys.raycast(o2, dir, 1.6, flt0)) { origin.copy(o2); break; }
+      }
+    }
+    // son propre couvert barre encore la ligne : il ne tire pas dedans, il se recache
+    const own = this.myCover(), blk = own && g.phys.raycast(origin, dir, 3, groups(0xffff, G.COVER));
+    if (blk && blk.owner?.type === 'chunk' && blk.owner.chunk.cover === own.cover) { this.state = 'hide'; this.t = rnd(0.6, 1.2); return; }
     const hit = g.phys.raycast(origin, dir, td + 6, groups(0xffff, G.STATIC | G.COVER | G.PROP | G.DEBRIS | G.GROUND));
     // le héros est touché si rien ne bloque avant lui et si la balle passe près de son axe
     const closest = _w.copy(target).sub(origin).dot(dir);

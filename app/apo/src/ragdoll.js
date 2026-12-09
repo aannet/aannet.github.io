@@ -20,6 +20,13 @@ const SEGS = [
 // limites des charnières (radians, relatives à la pose de départ) : buste plié en avant, hanche qui fléchit, genou qui plie
 const LIMITS = { spine: [-1.0, 0.35], hip: [-0.45, 1.5], knee: [-2.2, 0.08] };
 const RIGHT = { x: -1, y: 0, z: 0 };
+// un ragdoll ne peut être figé (pour libérer sa place) qu'une fois retombé, sinon il resterait suspendu en l'air
+// (bassin près du sol et presque immobile, ou plus de 1,6 s)
+function landed(rd) {
+  if (rd.age > 1.6) return true;
+  const b = rd.segs[0].body, v = b.linvel(), t = b.translation(), g = this.heightAt ? this.heightAt(t.x, t.z) : t.y - 0.3;
+  return rd.age > 0.6 && t.y - g < 0.45 && Math.abs(v.y) < 0.3 && Math.hypot(v.x, v.z) < 0.6;
+}
 const Y = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
 
@@ -27,11 +34,11 @@ export class Ragdolls {
   constructor(phys) { this.phys = phys; this.list = []; }
 
   // Budget : un nouveau ragdoll ne chasse un ancien que si celui-ci a eu le temps de tomber
-  canSpawn() { return this.list.length < PHYS_BUDGET.maxRagdolls || this.list[0].age > 0.6; }
+  canSpawn() { return this.list.length < PHYS_BUDGET.maxRagdolls || this.list.some(landed, this); }
 
   // opts : noise (m/s, écart propre à chaque membre), spin (rotation du buste), buckle (genoux qui lâchent)
   spawn(char, impulse, { noise = 0, spin = 0, buckle = 0 } = {}) {
-    if (this.list.length >= PHYS_BUDGET.maxRagdolls) this.freeze(this.list[0]);
+    if (this.list.length >= PHYS_BUDGET.maxRagdolls) this.freeze(this.list.find(landed, this) || this.list[0]);
     const w = this.phys.world;
     char.root.updateMatrixWorld(true);
     const qRoot = char.root.getWorldQuaternion(new THREE.Quaternion()), qInv = qRoot.clone().invert();

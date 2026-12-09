@@ -31,13 +31,15 @@ export class Destruction {
     this.covers = []; this.chunks = []; this.debris = []; this.barrels = []; this.props = [];
     this.onExplode = null; this.onCoverChanged = null; this.onBurn = null;
     this.hops = []; // voitures soulevées par un souffle (visuel)
+    this.freeBox = []; // instances de blocs libérées (tôles disparues)
   }
 
   _boxInstance(color, sx, sy, sz, pos, quat, tile = TILE.plain) {
-    const i = this.box.count++;
+    const i = this.freeBox.length ? this.freeBox.pop() : this.box.count < 900 ? this.box.count++ : -1; // indices des tôles recyclés
+    if (i < 0) return -1;
     this.tiles.setX(i, tile); this.tiles.needsUpdate = true;
     _m.compose(pos, quat || _q.identity(), _s.set(sx, sy, sz));
-    this.box.setMatrixAt(i, _m); this.box.setColorAt(i, _c.set(color));
+    this.box.setMatrixAt(i, _m); this.box.setColorAt(i, _c.set(color)); this.box.instanceColor.needsUpdate = true; // sinon couleur initiale blanche
     return i;
   }
 
@@ -200,6 +202,7 @@ export class Destruction {
   _killDebris(it) {
     this.phys.untrack(it); this.phys.removeBody(it.body);
     if (it.ch.mesh) it.ch.mesh.visible = false; else this.box.setMatrixAt(it.ch.idx, ZERO);
+    if (it.ch.panel) this.freeBox.push(it.ch.idx);
     it.ch.state = 'gone';
     this.debris.splice(this.debris.indexOf(it), 1);
   }
@@ -322,6 +325,7 @@ export class Destruction {
       const k = 1 - d / R;
       const hop = { h: 0.25 + 0.55 * k, rx: (Math.random() - 0.5) * 0.12 * k, rz: (Math.random() - 0.5) * 0.12 * k };
       this._dent(cover.car, center, R, k); this._burn(cover.car, k); this._hop(cover.car, hop);
+      for (const ch of cover.chunks) if (ch.holes) { ch.holes.forEach((h) => this.decals?.hide(h)); ch.holes = null; }
       if (!cover.burnt && k > 0.25) { cover.burnt = true; const c = live[(live.length / 2) | 0].pos; this.onBurn?.(c, 6 + 6 * k); }
       if (k > 0.35) for (let i = 0; i < 1 + (k > 0.7 ? 1 : 0); i++) this._panel(live[(Math.random() * live.length) | 0], center, k);
       groupsHit.push(cover);
@@ -372,7 +376,8 @@ export class Destruction {
     const lsize = new THREE.Vector3(0.9 + Math.random() * 0.4, 0.05, 0.55 + Math.random() * 0.3);
     const col = new THREE.Color().setRGB(0.05, 0.05, 0.055); // linéaire : tôle sombre
     const idx = this._boxInstance(col.getHex(), lsize.x, lsize.y, lsize.z, pos, quat, TILE.plain);
-    const fake = { cover: ch.cover, idx, pos, quat, lsize, half: lsize.clone().multiplyScalar(0.5), state: 'debris', mesh: null };
+    if (idx < 0) return;
+    const fake = { cover: ch.cover, idx, pos, quat, lsize, half: lsize.clone().multiplyScalar(0.5), state: 'debris', mesh: null, panel: true };
     this._spawnDebris(fake, _v.subVectors(pos, center).setY(0).normalize().clone(), 0.8 + k);
   }
 
