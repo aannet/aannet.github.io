@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { decorMaterial } from './proctex.js';
+import { shotgunParts } from './assets.js';
 import { G } from './config.js';
 import { Terrain, vnoise, smooth, hash2 } from './terrain.js';
 import { Builder, tree, deadTree, bush, lamp, trafficLight, hydrant, bench, dumpster, trashBags, barricade, tires, building } from './kit.js';
@@ -169,7 +170,7 @@ export const LEVEL = {
     ['box', -1, 62], ['cone', 2.5, 64], ['box', 6, 71], ['bin', -11.6, 76], ['tire', 0.5, 76.5], ['box', -6, 86],
     ['cone', 1, 92], ['box', 11.4, 96], ['bin', -1.2, 98], ['box', 1.5, 106],
   ],
-  pickups: [['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96]],
+  pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96]],
   fires: [[-14.5, 50], [11.2, 98.5]],
   encounters: [
     {
@@ -373,15 +374,19 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
 
   // ---- ramassables
   const pickups = [];
-  const ammoGeo = new THREE.BoxGeometry(0.42, 0.24, 0.28), medGeo = new THREE.BoxGeometry(0.4, 0.26, 0.4);
+  const ammoGeo = new THREE.BoxGeometry(0.42, 0.24, 0.28), medGeo = new THREE.BoxGeometry(0.4, 0.26, 0.4), shellGeo = new THREE.BoxGeometry(0.3, 0.18, 0.22);
+  const shellMat = new THREE.MeshLambertMaterial({ color: 0x8e2a1c, emissive: 0x2a0806 });
   const ammoMat = new THREE.MeshLambertMaterial({ color: 0x55603a, emissive: 0x1c2410 }), medMat = new THREE.MeshLambertMaterial({ color: 0xe8e4dc, emissive: 0x401010 });
   const crossMat = new THREE.MeshBasicMaterial({ color: 0xc81e1e });
   for (const [kind, x, z] of L.pickups) {
     const y0 = hAt(x, z) + 0.14;
     const g = new THREE.Group(); g.position.set(x, y0, z);
-    const m = new THREE.Mesh(kind === 'ammo' ? ammoGeo : medGeo, kind === 'ammo' ? ammoMat : medMat); m.castShadow = true; g.add(m);
+    if (kind === 'shotgun') { // l'arme posée au sol, à plat
+      const sg = new THREE.Group(); sg.add(new THREE.Mesh(shotgunParts.steel, new THREE.MeshLambertMaterial({ color: 0x26262a, emissive: 0x101010 })), new THREE.Mesh(shotgunParts.wood, new THREE.MeshLambertMaterial({ color: 0x6a4428, emissive: 0x1a0e06 })));
+      sg.scale.setScalar(1.6); sg.rotation.set(-Math.PI / 2, 0, 0.6); sg.position.y = -0.06; g.add(sg);
+    } else { const m = new THREE.Mesh(kind === 'ammo' ? ammoGeo : kind === 'shells' ? shellGeo : medGeo, kind === 'ammo' ? ammoMat : kind === 'shells' ? shellMat : medMat); m.castShadow = true; g.add(m); }
     if (kind === 'med') { const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.07), crossMat); c1.position.y = 0.135; g.add(c1, c1.clone().rotateY(Math.PI / 2)); }
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'ammo' ? 0xe0c060 : 0xff5050, transparent: true, opacity: 0.8 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'ammo' ? 0xe0c060 : kind === 'med' ? 0xff5050 : 0xff9a40, transparent: true, opacity: 0.8 }));
     ring.position.y = -0.12; g.add(ring);
     root.add(g); pickups.push({ kind, x, z, y0, obj: g, taken: false });
   }

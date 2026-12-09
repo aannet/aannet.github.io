@@ -102,9 +102,20 @@ const gunGeo = (() => {
   return mergeGeometries([slide, grip]);
 })();
 const gunMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1c });
+// fusil à canon scié : deux canons le long de +Y local, crosse en bois vers -Z (même tenue que le pistolet)
+export const shotgunParts = (() => {
+  const steel = [], wood = [];
+  for (const x of [-0.021, 0.021]) { const b = new THREE.CylinderGeometry(0.02, 0.02, 0.4, 8); b.translate(x, 0.2, 0.012); steel.push(b); }
+  const rec = new THREE.BoxGeometry(0.075, 0.1, 0.06); rec.translate(0, -0.02, 0.004); steel.push(rec);
+  const fore = new THREE.BoxGeometry(0.07, 0.16, 0.035); fore.translate(0, 0.13, -0.02); wood.push(fore);
+  const grip = new THREE.BoxGeometry(0.045, 0.06, 0.15); grip.rotateX(-0.35); grip.translate(0, -0.05, -0.07); wood.push(grip);
+  return { steel: mergeGeometries(steel), wood: mergeGeometries(wood) };
+})();
+const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a3a22 });
 
 // Fabrique de personnage. kind: 'hero' | 'raider' | 'zombie'
 export function makeCharacter(assets, kind, female = false) {
+  let guns = null;
   const src = female ? assets.female : assets.male;
   const root = skClone(src.scene);
   let outfit = OUTFITS[kind];
@@ -136,9 +147,15 @@ export function makeCharacter(assets, kind, female = false) {
     gun.rotation.set(-0.22, -0.025, -0.031); // calculé pour la pose de visée : canon vers l'avant, crosse vers le bas
     gun.castShadow = true;
     bones.hand_r.add(gun);
+    if (kind === 'hero') { // second arme, masquée tant qu'elle n'est pas en main
+      const sg = new THREE.Group(); sg.add(new THREE.Mesh(shotgunParts.steel, gunMat), new THREE.Mesh(shotgunParts.wood, woodMat));
+      sg.position.copy(gun.position); sg.rotation.copy(gun.rotation); sg.visible = false; sg.traverse((o) => { o.castShadow = true; });
+      bones.hand_r.add(sg);
+      guns = { pistol: gun, shotgun: sg };
+    }
   }
   const mixer = new THREE.AnimationMixer(root);
-  return { root, mixer, bones, mats };
+  return { root, mixer, bones, mats, guns };
 }
 
 // Animateur à deux couches (bas du corps / haut du corps) ou corps entier.

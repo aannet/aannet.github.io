@@ -239,21 +239,27 @@ export class Game {
   }
 
   // ---------- Combat ----------
-  resolveHit(hit, dir, dmg, shooter) {
+  // Impact sur un ennemi : gerbe (splash > 1 pour une salve), sang au mur derrière, dégâts, recul (power)
+  hitEnemy(actor, point, normal, dir, dmg, { splash = 1, power = 0, fromHero = true } = {}) {
+    this.fx.impact(point, normal, 'flesh', dir); this.audio.flesh();
+    if (splash > 1) this.fx.splash(point, dir, splash - 1);
+    const back = this.phys.raycast(point.clone().addScaledVector(dir, 0.45), dir, 2.4 + power, groups(0xffff, G.STATIC | G.COVER));
+    if (back && Math.abs(back.normal.y) < 0.6) { const hb = this.fx.wallBlood(back.point, back.normal, dir); if (back.owner?.type === 'chunk') (back.owner.chunk.holes ||= []).push(hb); }
+    if (fromHero) this.fx.shake = Math.max(this.fx.shake, 0.06 + power * 0.06);
+    const wasAlive = !actor.dead;
+    actor.damage(dmg, dir, false, power);
+    if (wasAlive && actor.dead) { this.fx.kill(point, dir); this.hitStop = 0.05 + power * 0.03; this.fx.shake = Math.max(this.fx.shake, 0.14 + power * 0.08); }
+    this.hud.hitMarker(actor.dead);
+  }
+
+  resolveHit(hit, dir, dmg, shooter, { quiet = false } = {}) {
     const o = hit.owner;
     if (o?.type === 'enemy') {
-      this.fx.impact(hit.point, hit.normal, 'flesh', dir); this.audio.flesh();
-      // éclaboussure sur le mur ou le couvert juste derrière la cible
-      const back = this.phys.raycast(hit.point.clone().addScaledVector(dir, 0.45), dir, 2.4, groups(0xffff, G.STATIC | G.COVER));
-      if (back && Math.abs(back.normal.y) < 0.6) { const hb = this.fx.wallBlood(back.point, back.normal, dir); if (back.owner?.type === 'chunk') (back.owner.chunk.holes ||= []).push(hb); }
-      if (shooter === this.hero) { this.hero.hits++; this.fx.shake = Math.max(this.fx.shake, 0.06); }
-      const wasAlive = !o.actor.dead;
-      o.actor.damage(dmg, dir);
-      if (wasAlive && o.actor.dead) { this.fx.kill(hit.point, dir); this.hitStop = 0.05; this.fx.shake = Math.max(this.fx.shake, 0.14); }
-      this.hud.hitMarker(o.actor.dead);
+      if (shooter === this.hero) this.hero.hits++;
+      this.hitEnemy(o.actor, hit.point, hit.normal, dir, dmg, { fromHero: shooter === this.hero });
     } else if (o?.type === 'chunk') {
       const kind = o.chunk.cover.type === 'crate' ? 'wood' : o.chunk.cover.type === 'car' ? 'metal' : 'dust';
-      this.fx.impact(hit.point, hit.normal, kind); this.audio.impact();
+      this.fx.impact(hit.point, hit.normal, kind); if (!quiet) this.audio.impact();
       (o.chunk.holes ||= []).push(this.fx.hole(hit.point, hit.normal, kind));
       this.dest.damageChunk(o.chunk, dmg, dir);
     } else if (o?.type === 'barrel') {
@@ -261,7 +267,7 @@ export class Game {
       o.prop.body.applyImpulseAtPoint({ x: dir.x * 2, y: 0.5, z: dir.z * 2 }, hit.point, true);
       this.dest.damageBarrel(o.prop, dmg);
     } else {
-      this.fx.impact(hit.point, hit.normal, 'dust'); this.audio.impact();
+      this.fx.impact(hit.point, hit.normal, 'dust'); if (!quiet) this.audio.impact();
       const body = hit.col.parent();
       if (body && body.isDynamic()) body.applyImpulseAtPoint({ x: dir.x * 1.5 * body.mass(), y: 0.4 * body.mass(), z: dir.z * 1.5 * body.mass() }, hit.point, true);
       else this.fx.hole(hit.point, hit.normal, 'dust'); // décor statique et sol : l'impact reste
@@ -294,6 +300,7 @@ export class Game {
   onHeroHurt(n, from) { this.hud.hurt(n); this.audio.hurt(); this.fx.shake = Math.max(this.fx.shake, 0.25); }
   onHeroDead() { this.state = 'dead'; setTimeout(() => this.hud.showEnd(false, this), 1600); }
   win() { this.state = 'won'; this.hud.showEnd(true, this); }
+  toast(t) { this.hud.toast(t); }
 
   render() { this.renderer.render(this.scene, this.camera); }
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }

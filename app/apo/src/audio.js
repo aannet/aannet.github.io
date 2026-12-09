@@ -29,6 +29,7 @@ export class Audio {
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
   shot() { this._noise(0.16, 2600, 0.7, 0.9); this._tone(180, 60, 0.12, 0.5, 'triangle'); }
+  shotgun() { this._noise(0.42, 1100, 0.55, 1.25); this._tone(120, 38, 0.22, 0.85, 'triangle'); setTimeout(() => this._noise(0.08, 3000, 0.9, 0.18, 'bandpass'), 260); }
   enemyShot(pan) { this._noise(0.2, 1500, 0.8, 0.45, 'lowpass', pan); }
   impact() { this._noise(0.07, 3200, 0.9, 0.4, 'bandpass'); }
   flesh() { this._noise(0.12, 520, 1.1, 0.55); this._tone(120, 60, 0.08, 0.3, 'sine'); }

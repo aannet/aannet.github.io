@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { makeCharacter, Animator } from './assets.js';
-import { G, groups, HERO, WALKER, RAIDER } from './config.js';
+import { G, groups, HERO, WALKER, RAIDER, WEAPONS } from './config.js';
 import { vibrate } from './haptics.js';
+const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
@@ -63,13 +64,29 @@ class Actor {
 export class Hero extends Actor {
   constructor(game, x, z) {
     super(game, 'hero', x, z, { member: G.HERO, filter: G.STATIC | G.COVER | G.ENEMY | G.PROP, layered: true });
-    this.hp = HERO.hp; this.ammo = HERO.mag; this.reserve = HERO.reserve;
+    this.weapon = 'pistol';
+    this.inv = { pistol: { owned: true, ammo: HERO.mag, reserve: HERO.reserve }, shotgun: { owned: false, ammo: 0, reserve: 0 } };
+    this.hp = HERO.hp;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
     this.cover = null; this.peeking = false; this.hidden = false; this.nearCover = null;
     this.lean = 0; this.leanTarget = 0; this.leanSide = 1; this._leanInv = new THREE.Quaternion(); this._leanApplied = false;
     this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
+  }
+
+  // munitions de l'arme en main (le reste du code lit h.ammo / h.reserve)
+  get ammo() { return this.inv[this.weapon].ammo; }
+  set ammo(v) { this.inv[this.weapon].ammo = v; }
+  get reserve() { return this.inv[this.weapon].reserve; }
+  set reserve(v) { this.inv[this.weapon].reserve = v; }
+  get W() { return WEAPONS[this.weapon]; }
+  switchWeapon(name = null) {
+    const next = name || (this.weapon === 'pistol' ? 'shotgun' : 'pistol');
+    if (next === this.weapon || !this.inv[next].owned || this.dead) return;
+    this.weapon = next; this.reloading = 0; this.fireCd = 0.3;
+    if (this.char.guns) for (const [k, m] of Object.entries(this.char.guns)) m.visible = k === next;
+    this.game.audio.reload(); this.game.toast(WEAPONS[next].name);
   }
 
   update(dt, input) {
@@ -89,8 +106,9 @@ export class Hero extends Actor {
     // Recharge
     if (this.reloading > 0) {
       this.reloading -= dt;
-      if (this.reloading <= 0) { const n = Math.min(HERO.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
-    } else if ((input.reloadTap && this.ammo < HERO.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
+      if (this.reloading <= 0) { const n = Math.min(this.W.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
+    } else if ((input.reloadTap && this.ammo < this.W.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
+    if (input.switchTap) this.switchWeapon();
 
     // Glissade : roulade libre dans la direction du stick (sinon devant soi)
     this.rollCd -= dt; this.rollBuf -= dt;
@@ -160,7 +178,10 @@ export class Hero extends Actor {
       if (p.taken || Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > 0.9) continue;
       if (p.kind === 'med' && this.hp >= HERO.hp) continue;
       p.taken = true; p.obj.visible = false;
-      if (p.kind === 'ammo') { this.reserve += 12; g.toast('+12 munitions'); } else { this.hp = Math.min(HERO.hp, this.hp + 45); g.toast('+45 santé'); }
+      if (p.kind === 'ammo') { this.inv.pistol.reserve += WEAPONS.pistol.pickup; g.toast(`+${WEAPONS.pistol.pickup} balles`); }
+      else if (p.kind === 'shells') { this.inv.shotgun.reserve += WEAPONS.shotgun.pickup; g.toast(`+${WEAPONS.shotgun.pickup} cartouches`); }
+      else if (p.kind === 'shotgun') { const s = this.inv.shotgun; s.owned = true; s.ammo = WEAPONS.shotgun.mag; s.reserve += 4; this.switchWeapon('shotgun'); g.toast('Canon scié ramassé'); }
+      else { this.hp = Math.min(HERO.hp, this.hp + 45); g.toast('+45 santé'); }
       g.audio.pickup(); vibrate(15);
     }
   }
@@ -222,8 +243,8 @@ export class Hero extends Actor {
   }
 
   startReload() {
-    if (this.reloading > 0 || this.reserve <= 0 || this.ammo >= HERO.mag) { if (this.ammo === 0 && this.fireCd <= 0) { this.game.audio.click(); this.fireCd = 0.4; } return; }
-    this.reloading = HERO.reloadTime; this.game.audio.reload();
+    if (this.reloading > 0 || this.reserve <= 0 || this.ammo >= this.W.mag) { if (this.ammo === 0 && this.fireCd <= 0) { this.game.audio.click(); this.fireCd = 0.4; } return; }
+    this.reloading = this.W.reloadTime; this.game.audio.reload();
   }
 
   // Solution de tir partagée par le tir et la ligne de visée.
@@ -262,6 +283,7 @@ export class Hero extends Actor {
   }
 
   fire() {
+    if (this.weapon === 'shotgun') return this.fireShotgun();
     const g = this.game;
     this.fireCd = HERO.fireDelay; this.ammo--; this.shots++;
     const { origin, dir } = this.aimSolution();
@@ -273,6 +295,38 @@ export class Hero extends Actor {
     setTimeout(() => { if (!this.dead && this.reloading <= 0) this.anim.play('U', this.peeking || this.game.input.aim.active ? 'aim' : 'pistolIdle', { fade: 0.12 }); }, 140);
     g.fx.shake = Math.max(g.fx.shake, 0.08);
     if (hit) g.resolveHit(hit, dir, HERO.damage, this);
+  }
+
+  // Salve de plombs : chaque plomb est un raycast ; les plombs qui touchent un même ennemi sont cumulés
+  // (dégâts, gerbe de sang, puissance de projection). Décor et couverts prennent chaque plomb (impacts, usure).
+  fireShotgun() {
+    const g = this.game, W = WEAPONS.shotgun;
+    this.fireCd = W.fireDelay; this.ammo--; this.shots++;
+    const { origin, dir } = this.aimSolution();
+    const flt = groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS | G.GROUND), pred = this.shotFilter();
+    const onEnemy = new Map();
+    for (let i = 0; i < W.pellets; i++) {
+      const d = dir.clone(); d.x += gauss() * W.spread; d.y += gauss() * W.spread * 0.3; d.z += gauss() * W.spread; d.normalize();
+      const hit = g.phys.raycast(origin, d, W.range, flt, null, pred);
+      if (i % 2 === 0) g.fx.tracer(origin, hit ? hit.point : origin.clone().addScaledVector(d, W.range));
+      if (!hit) continue;
+      if (hit.owner?.type === 'enemy') {
+        const a = hit.owner.actor, dist = hit.toi, [f0, f1] = W.falloff;
+        const fall = dist <= f0 ? 1 : Math.max(0.3, 1 - (dist - f0) / (f1 - f0));
+        const acc = onEnemy.get(a) || { n: 0, dmg: 0, p: hit.point, nrm: hit.normal, dist };
+        acc.n++; acc.dmg += W.damage * fall; onEnemy.set(a, acc);
+      } else g.resolveHit(hit, d, W.damage, this, { quiet: i > 1 });
+    }
+    for (const [a, acc] of onEnemy) {
+      const power = acc.n >= 4 && acc.dist < 8 ? Math.min(2, 0.8 + acc.n * 0.14) * (acc.dist < 4 ? 1.25 : 1) : acc.n >= 2 ? 0.45 : 0;
+      this.hits++;
+      g.hitEnemy(a, acc.p, acc.nrm, dir, acc.dmg, { splash: 0.6 + acc.n * 0.16, power });
+    }
+    g.fx.muzzle(origin, dir, true); g.audio.shotgun(); vibrate(48);
+    g.fx.shake = Math.max(g.fx.shake, 0.32);
+    this.move(-dir.x * 0.14, -dir.z * 0.14); // recul
+    this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 1.4, once: true });
+    setTimeout(() => { if (!this.dead && this.reloading <= 0) this.anim.play('U', this.peeking || this.game.input.aim.active ? 'aim' : 'pistolIdle', { fade: 0.12 }); }, 220);
   }
 
   damage(n, from) {
@@ -296,28 +350,30 @@ class Enemy extends Actor {
     super(game, kind, x, z, { member: G.ENEMY, filter: G.STATIC | G.COVER | G.HERO | G.ENEMY | G.PROP, ...opts });
     this.deadT = 0; this.encounter = null;
   }
-  damage(n, dir, explosive = false) {
+  // power > 0 : salve de fusil (recul marqué, ragdoll projeté si elle tue)
+  damage(n, dir, explosive = false, power = 0) {
     if (this.dead) return;
-    this.hp -= n; this.hitFlash();
-    if (dir) this.knock = { x: dir.x, z: dir.z, t: 0.16 }; // petit recul dans l'axe du tir
+    this.hp -= n; this.hitFlash(); this.power = power;
+    if (dir) this.knock = { x: dir.x, z: dir.z, t: 0.16 + power * 0.14, v: 3.8 + power * 5 }; // recul dans l'axe du tir
     this.onHurt?.();
-    if (this.hp <= 0) this.die(dir, explosive);
+    if (this.hp <= 0) this.die(dir, explosive, power);
   }
   // recul physique appliqué pendant quelques frames
   applyKnock(dt) {
     const k = this.knock; if (!k || k.t <= 0) return false;
-    const n = Math.hypot(k.x, k.z) || 1, v = 3.8 * (k.t / 0.16);
+    const n = Math.hypot(k.x, k.z) || 1, v = (k.v || 3.8) * Math.min(1, k.t / 0.16);
     this.move(k.x / n * v * dt, k.z / n * v * dt); k.t -= dt;
     return true;
   }
-  die(dir, explosive) {
+  die(dir, explosive, power = 0) {
     this.dead = true;
     this.removePhysics();
     this.game.onEnemyKilled(this);
-    if (explosive && this.game.ragdolls.canSpawn()) {
+    if ((explosive || power > 0.7) && this.game.ragdolls.canSpawn()) {
       // pas de stopAll : arrêter le mixer remettrait le squelette en T-pose avant la lecture des os
       this.ragdoll = true;
-      const imp = (dir || new THREE.Vector3(0, 0, 1)).clone().setY(0).normalize().multiplyScalar(4.5).setY(4);
+      const imp = explosive ? (dir || new THREE.Vector3(0, 0, 1)).clone().setY(0).normalize().multiplyScalar(4.5).setY(4)
+        : (dir || new THREE.Vector3(0, 0, 1)).clone().setY(0).normalize().multiplyScalar(2.6 + power * 1.9).setY(1.5 + power * 0.6); // salve : projeté en arrière
       this.game.ragdolls.spawn(this.char, imp);
     } else {
       this.anim.play('F', 'death', { once: true, fade: 0.1, speed: explosive ? 1.6 : 1.2 });
@@ -344,7 +400,9 @@ export class Walker extends Enemy {
   }
   wake() { if (this.state === 'dormant') { this.state = 'chase'; this.anim.play('F', 'zWalk', { speed: this.speed / WALKER.speed }); } }
   onHurt() {
-    this.wake(); this.stun = 0.3;
+    const pw = this.power || 0;
+    this.wake(); this.stun = 0.3 + pw * 0.4;
+    if (pw > 0.4 && this.state === 'attack') this.state = 'chase'; // une salve casse l'attaque
     if (this.state !== 'attack') this.anim.play('F', 'hit', { once: true, restart: true, fade: 0.05, speed: 1.1 });
   }
   aimHeight() { return 1.25; }
@@ -388,7 +446,7 @@ export class Raider extends Enemy {
   }
   wake() { if (this.state === 'dormant') { this.state = 'hide'; this.t = rnd(0.3, 1.2); } }
   onHurt() {
-    this.wake(); this.flinch = 0.3;
+    this.wake(); this.flinch = 0.3 + (this.power || 0) * 0.3;
     this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.05, speed: 1.1 });
     if (this.state === 'peek' && Math.random() < 0.5) { this.state = 'hide'; this.t = rnd(...RAIDER.hide); }
   }

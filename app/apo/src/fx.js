@@ -85,8 +85,12 @@ export class FX {
     const i = this.tIdx++ % this.maxT;
     this.tPos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6); this.tAge[i] = 0;
   }
-  muzzle(p, dir) {
-    this.flash.position.copy(p); this.flash.intensity = 6; this.flashT = 0.06;
+  muzzle(p, dir, big = false) {
+    this.flash.position.copy(p); this.flash.intensity = big ? 14 : 6; this.flashT = big ? 0.09 : 0.06;
+    if (big) { // fusil : boule de feu, étincelles en cône, fumée
+      for (let i = 0; i < 14; i++) this.add.emit(p, v.copy(dir).multiplyScalar(rnd(3, 9)).add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(-0.6, 1.2), rnd(-1.6, 1.6))), i % 2 ? COL.flash : COL.fire, rnd(0.12, 0.26), rnd(0.05, 0.12), { grav: 0 });
+      for (let i = 0; i < 5; i++) this.norm.emit(p, v.copy(dir).multiplyScalar(rnd(0.6, 1.6)).add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(0.2, 0.6), rnd(-0.3, 0.3))), COL.smoke, rnd(0.2, 0.35), rnd(0.6, 1.1), { grav: 0.3, grow: 2.5, alpha: 0.35 });
+    }
     for (let i = 0; i < 4; i++) this.add.emit(p, v.copy(dir).multiplyScalar(rnd(2, 5)).add(new THREE.Vector3(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1))), COL.flash, 0.12, 0.06, { grav: 0 });
   }
   impact(p, n, kind, dir = null) {

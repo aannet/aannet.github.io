@@ -4,7 +4,7 @@ import { VERSION, HERO } from './config.js';
 export class HUD {
   constructor(root) {
     this.$ = (id) => root.querySelector('#' + id);
-    this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve');
+    this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve'); this.wname = this.$('wname'); this.wBtn = this.$('btnWeapon');
     this.obj = this.$('objective'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
     this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
@@ -32,7 +32,11 @@ export class HUD {
     const st = h.dead ? '' : h.hidden ? 'À couvert' : Math.abs(h.lean) > 0.3 ? 'Penché' : '';
     if (this.badge.textContent !== st) { this.badge.textContent = st; this.badge.classList.toggle('show', !!st); }
     this.slideBtn.classList.toggle('show', g.state === 'play' && !h.dead && !h.slide);
-    this.reloadBtn.classList.toggle('show', h.ammo < 12 && h.reserve > 0 && h.reloading <= 0 && !h.dead);
+    this.reloadBtn.classList.toggle('show', h.ammo < h.W.mag && h.reserve > 0 && h.reloading <= 0 && !h.dead);
+    if (this.wname.textContent !== h.W.name) this.wname.textContent = h.W.name;
+    const other = h.weapon === 'pistol' ? 'shotgun' : 'pistol', canSwitch = g.state === 'play' && !h.dead && h.inv[other].owned;
+    this.wBtn.classList.toggle('show', canSwitch);
+    if (canSwitch && this.wBtn.dataset.w !== other) { this.wBtn.dataset.w = other; this.wBtn.textContent = other === 'shotgun' ? 'Canon scié' : 'Pistolet'; }
     const alive = g.enemies.filter((e) => !e.dead && e.encounter?.started).length;
     this.count.textContent = alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : '';
     this.vigA = Math.max(0, this.vigA - dt * 0.9);

@@ -6,7 +6,7 @@ export class Input {
     this.aim = { x: 0, y: 0, active: false };
     this.fireHeld = false;
     this.coverTap = false;
-    this.reloadTap = false;
+    this.reloadTap = false; this.switchTap = false;
     this.mouseAim = null; // {x,y} en pixels quand la souris vise
     this.usingMouse = false;
     this.sticks = { L: null, R: null };
@@ -85,6 +85,7 @@ export class Input {
       this.keys.add(e.code);
       if (e.code === 'Space') this.slideTap = true;
       if (e.code === 'KeyR') this.reloadTap = true;
+      if (e.code === 'Tab' || e.code === 'Digit1' || e.code === 'Digit2') { this.switchTap = true; if (e.code === 'Tab') e.preventDefault(); }
       if (e.code === 'KeyE') this.slideTap = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -118,6 +119,7 @@ export class Input {
       const b = (i) => p.buttons[i] && p.buttons[i].pressed;
       if (b(0) && !this._a) this.slideTap = true; this._a = b(0);
       if (b(2) && !this._x) this.reloadTap = true; this._x = b(2);
+      if (b(3) && !this._y) this.switchTap = true; this._y = b(3);
       if (b(1) && !this._b) this.slideTap = true; this._b = b(1);
       this.padFire = b(7) || b(5);
       this.usingMouse = false;
@@ -128,5 +130,5 @@ export class Input {
     this.fireHeld = mag > 0.45 || !!this.padFire || (this.usingMouse && !!this.mouseDown);
   }
 
-  consume() { this.coverTap = false; this.reloadTap = false; this.slideTap = false; }
+  consume() { this.coverTap = false; this.reloadTap = false; this.slideTap = false; this.switchTap = false; }
 }

@@ -102,6 +102,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     el.addEventListener('mousedown', (e) => { e.stopPropagation(); fn(); });
   };
   press($('btnReload'), () => { input.reloadTap = true; });
+  press($('btnWeapon'), () => { input.switchTap = true; });
   press($('btnSlide'), () => { input.slideTap = true; });
   const vibeLabel = () => { $('btnVibe').textContent = vibrationOn() ? 'Vibration : oui' : 'Vibration : non'; };
   vibeLabel();
