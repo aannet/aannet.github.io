@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 
 export const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -7,7 +7,7 @@ export const MAX_SUBSTEPS = 4;
 
 // Groupes de collision Rapier (16 bits appartenance | 16 bits filtre)
 export const G = {
-  STATIC: 1, COVER: 2, HERO: 4, ENEMY: 8, DEBRIS: 16, PROP: 32, RAGDOLL: 64,
+  STATIC: 1, COVER: 2, HERO: 4, ENEMY: 8, DEBRIS: 16, PROP: 32, RAGDOLL: 64, GROUND: 128,
 };
 export const groups = (member, filter) => (member << 16) | filter;
 export const ALL = 0xffff;

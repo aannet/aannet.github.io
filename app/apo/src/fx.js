@@ -31,7 +31,7 @@ class ParticlePool {
     this.col.set([color.r, color.g, color.b, alpha], i * 4);
     this.size[i] = size; this.s0[i] = size; this.life[i] = life; this.age[i] = 0; this.grav[i] = grav; this.grow[i] = grow; this.a0[i] = alpha;
   }
-  update(dt) {
+  update(dt, ground) {
     let i = 0;
     while (i < this.n) {
       this.age[i] += dt;
@@ -39,7 +39,8 @@ class ParticlePool {
       const k = i * 3;
       this.vel[k + 1] += this.grav[i] * dt;
       this.pos[k] += this.vel[k] * dt; this.pos[k + 1] += this.vel[k + 1] * dt; this.pos[k + 2] += this.vel[k + 2] * dt;
-      if (this.pos[k + 1] < 0.02) { this.pos[k + 1] = 0.02; this.vel[k + 1] *= -0.25; this.vel[k] *= 0.6; this.vel[k + 2] *= 0.6; }
+      const gy = ground ? ground(this.pos[k], this.pos[k + 2]) + 0.02 : 0.02;
+      if (this.pos[k + 1] < gy) { this.pos[k + 1] = gy; this.vel[k + 1] *= -0.25; this.vel[k] *= 0.6; this.vel[k + 2] *= 0.6; }
       const t = this.age[i] / this.life[i];
       this.size[i] = this.s0[i] * (1 + this.grow[i] * t);
       this.col[i * 4 + 3] = this.a0[i] * (1 - t);
@@ -113,13 +114,13 @@ export class FX {
   }
   decal(x, z, s, color) {
     const i = this.dIdx++ % this.maxD;
-    _m.compose(_v.set(x, 0.015 + (i % 7) * 0.001, z), _q.setFromAxisAngle(_up, Math.random() * 6.28), _s.set(s, 1, s * rnd(0.7, 1.1)));
+    _m.compose(_v.set(x, (this.ground ? this.ground(x, z) : 0) + 0.02 + (i % 7) * 0.001, z), _q.setFromAxisAngle(_up, Math.random() * 6.28), _s.set(s, 1, s * rnd(0.7, 1.1)));
     this.decals.setMatrixAt(i, _m); this.decals.setColorAt(i, _c.set(color));
     this.decals.count = Math.min(this.maxD, Math.max(this.decals.count, i + 1));
     this.decals.instanceMatrix.needsUpdate = true; this.decals.instanceColor.needsUpdate = true;
   }
   update(dt) {
-    this.add.update(dt); this.norm.update(dt);
+    this.add.update(dt, this.ground); this.norm.update(dt, this.ground);
     for (let i = 0; i < this.maxT; i++) {
       this.tAge[i] += dt;
       if (this.tAge[i] > 0.05) this.tPos.fill(0, i * 6, i * 6 + 6);

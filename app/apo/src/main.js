@@ -68,7 +68,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     al.visible = game.state === 'play' && input.aim.active && !h.dead && h.reloading <= 0 && (!h.cover || h.peeking);
     if (al.visible) {
       const sol = h.aimSolution();
-      const hit = game.phys.raycast(sol.origin, sol.dir, 16, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP), null, h.shotFilter());
+      const hit = game.phys.raycast(sol.origin, sol.dir, 16, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.GROUND), null, h.shotFilter());
       al.position.copy(sol.origin);
       al.quaternion.setFromUnitVectors(FWD, sol.dir);
       al.scale.z = hit ? hit.toi : 16;

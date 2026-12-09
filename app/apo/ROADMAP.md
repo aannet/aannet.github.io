@@ -27,7 +27,10 @@
 
 ## M2 — Vertical slice
 
-- [ ] Niveau linéaire complet de 5 à 10 min, décor dense (kit modulaire CC0)
+- [x] v0.3.0 : terrain en relief (heightfield), trottoirs surélevés, sol peint, kit de décor procédural, voitures modélisées destructibles par pièces, niveau 1 redessiné (côte, carrefour, parking en contrebas, quai), ambiance jour gris paramétrable par niveau
+- [ ] Autres ambiances : nuit éclairée (lampadaires, lampe torche), crépuscule
+
+- [ ] Niveau linéaire complet de 5 à 10 min (le niveau 1 en fait environ 4)
 - [ ] Coureur, brute (détruit les couverts), cracheur, zombie explosif
 - [x] Passage d'un couvert à l'autre (glissade) — v0.2.0, devenue roulade libre en v0.2.1 (collage au couvert seulement si on finit contre lui)
 - [ ] Masquage des objets entre caméra et héros

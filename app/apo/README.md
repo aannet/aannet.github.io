@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.2.1** (M0 + M1, glissade de M2). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.3.0** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
 
 ## Lancer
 
@@ -36,7 +36,9 @@ Les chemins absolus de `tools/*.mjs` pointent vers l'atelier d'origine : les ada
 src/
   config.js       tuning gameplay, groupes de collision, budgets physiques
   physics.js      monde Rapier, registre collider → entité, interpolation rendu, raycast
-  level.js        niveau 1 décrit en données (LEVEL), construction, NavGrid (champ de flux)
+  level.js        niveau 1 décrit en données (LEVEL : relief, peinture du sol, couverts, rencontres, ambiance), construction, NavGrid
+  terrain.js      heightfield Rapier + sol peint (carte de matières 2 px/m, marquages 8 px/m), trottoirs surélevés, heightAt()
+  kit.js          kit de décor procédural : voitures en 3 pièces (berline, police, van), arbres, mobilier, façades et toits
   destruction.js  couverts pré-fracturés en blocs, débris, accessoires, barils explosifs
   actors.js       Hero, Walker, Raider (character controller Rapier + animation 2 couches)
   ragdoll.js      ragdoll 8 corps, morts par explosion uniquement, plafonné à 4
@@ -59,7 +61,10 @@ src/
 - **Destruction** : chaque couvert est fait de blocs (sacs, caisses 2×2×2, béton 4×2, voiture 4×2 + habitacle). Un bloc détruit devient un débris dynamique, ce qui reposait dessus tombe aussi. Barils : explosion de rayon 5,2 m, réaction en chaîne, impulsions sur tout ce qui est dynamique.
 - **Ragdoll** : uniquement pour les ennemis tués par une explosion, 8 corps, 4 actifs maximum, figés ensuite.
 - **Survie** : pas de régénération. Munitions et kits de soin à ramasser.
-- **Niveau 1 « Rue Marceau »** : couloir de 110 m, bus, conteneur et éboulis qui forcent le chemin. E1 : horde de 16 marcheurs (4 déjà sur place, 8 devant, 4 par la ruelle gauche). E2 : 3 pillards retranchés + 2 vagues de 6 marcheurs par la ruelle droite. 6 caisses de munitions, 2 kits de soin. La porte s'ouvre quand E2 est nettoyé, la sortie est au bout de la rue.
+- **Relief** : sol en heightfield Rapier (résolution 0,5 m). Les personnages ne touchent pas le heightfield (groupe GROUND exclu de leur contrôleur) : leur hauteur vient de `terrain.heightAt(x, z)`, trottoirs compris (+15 cm). Débris, ragdolls, accessoires et balles collisionnent avec le sol.
+- **Niveau 1 « La côte Marceau »** (jour gris) : rue qui monte de 5 m, carrefour sur le plateau avec passages piétons et feux, rampe en tranchée entre deux murs de soutènement, parking en contrebas avec places peintes, quai de chargement surélevé tenu par les pillards, passage de sortie fermé par un portail. E1 : 16 marcheurs qui descendent la côte (4 sur place, 12 depuis le plateau et la rue transversale). E2 : 3 pillards (2 sur le quai, 1 derrière un van) + 6 marcheurs au fond du parking + 6 qui descendent la rampe dans le dos du héros.
+- **Voitures** : silhouettes extrudées, découpées en 3 pièces (arrière, habitacle, avant). Chaque pièce est un bloc de couvert avec son collider ; détruite, elle devient un débris physique. Rouille et mousse par face, vitres sombres. Les épaves garées sur la pente sont du décor incliné, non destructible.
+- **Ambiance par niveau** : `LEVEL.ambiance` (fond, brouillard, hémisphère, soleil, intensité d'ombre, exposition). Niveau 1 = jour gris.
 
 ## Contraintes non fonctionnelles
 
@@ -67,7 +72,7 @@ src/
 - Simulation à pas fixe 60 Hz, rendu interpolé (écrans 120 Hz).
 - Budget physique : 70 débris max, débris recyclés après 7 s, 4 ragdolls max. Le HUD affiche fps, temps de step physique et nombre de corps.
 - Qualité auto : si les fps restent sous 42 pendant 4 s, l'ombre portée est coupée et le pixel ratio passe à 1. Choix manuel sur l'écran titre (mémorisé en localStorage).
-- Décor statique fusionné en 2 draw calls. Tous les blocs et accessoires : 2 InstancedMesh. Personnages : 1 draw call chacun.
+- Décor statique fusionné en 1 draw call (couleurs de sommets). Blocs et accessoires : 2 InstancedMesh. Pièces de voitures : 1 draw call chacune. Mesure headless au parking : 125 draw calls, 430 k triangles ombres comprises.
 
 ## Points de vigilance
 

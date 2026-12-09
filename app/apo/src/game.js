@@ -4,6 +4,7 @@ import { Destruction } from './destruction.js';
 import { Ragdolls } from './ragdoll.js';
 import { FX } from './fx.js';
 import { buildLevel, LEVEL } from './level.js';
+import { Terrain } from './terrain.js';
 import { Hero, Walker, Raider } from './actors.js';
 import { DT, MAX_SUBSTEPS, BARREL, G } from './config.js';
 import { vibrate } from './haptics.js';
@@ -17,7 +18,7 @@ export class Game {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x3a3236);
     this.scene.fog = new THREE.Fog(0x3a3236, 16, 38);
-    this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 80);
+    this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 90);
     this._lights();
     this.actorsRoot = new THREE.Group(); this.scene.add(this.actorsRoot);
     this.fx = new FX(this.scene);
@@ -26,8 +27,16 @@ export class Game {
     this.acc = 0; this.time = 0; this.state = 'idle';
   }
 
+  applyAmbiance(a) {
+    this.scene.background.set(a.bg); this.scene.fog.color.set(a.fog[0]); this.scene.fog.near = a.fog[1]; this.scene.fog.far = a.fog[2];
+    this.hemi.color.set(a.hemi[0]); this.hemi.groundColor.set(a.hemi[1]); this.hemi.intensity = a.hemi[2];
+    this.sun.color.set(a.sun.color); this.sun.intensity = a.sun.intensity; this.sunOffset = a.sun.offset;
+    if ('intensity' in this.sun.shadow) this.sun.shadow.intensity = a.sun.shadow;
+    this.renderer.toneMappingExposure = a.exposure;
+  }
+
   _lights() {
-    const hemi = new THREE.HemisphereLight(0xa7b4cc, 0x4a3a30, 1.9); this.scene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xa7b4cc, 0x4a3a30, 1.9); this.scene.add(hemi); this.hemi = hemi; this.sunOffset = [-5, 18, -4];
     const sun = new THREE.DirectionalLight(0xffb57e, 2.8);
     sun.position.set(-5, 18, -4); sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -43,11 +52,15 @@ export class Game {
     this.cc.setApplyImpulsesToDynamicBodies(true);
     this.cc.setCharacterMass(75);
     this.cc.setSlideEnabled(true);
-    this.dest = new Destruction(this.scene, this.phys);
+    this.terrain = new Terrain(LEVEL.terrain);
+    const hAt = (x, z) => this.terrain.heightAt(x, z);
+    this.fx.ground = hAt;
+    this.dest = new Destruction(this.scene, this.phys, hAt);
     this.dest.onExplode = (p) => this.explode(p);
     this.dest.onCoverChanged = () => { this.navDirty = true; };
     this.ragdolls = new Ragdolls(this.phys);
-    const lvl = buildLevel(this.scene, this.phys, this.dest);
+    const lvl = buildLevel(this.scene, this.phys, this.dest, this.terrain);
+    this.applyAmbiance(LEVEL.ambiance);
     this.level = lvl; this.pickups = lvl.pickups; this.grid = lvl.grid; this.fires = lvl.fires;
     this.hero = new Hero(this, LEVEL.start.x, LEVEL.start.z);
     this.hero.yaw = 0;
@@ -60,19 +73,23 @@ export class Game {
     }
     this.navDirty = true; this.navT = 0;
     this.gateOpen = false; this.kills = 0; this.time = 0; this.acc = 0;
-    this.camTarget.set(this.hero.pos.x, 0, this.hero.pos.z + 2);
+    this.camTarget.set(this.hero.pos.x, this.hero.pos.y + 0.8, this.hero.pos.z + 2);
     this.camPos.copy(this.camTarget).add(this._camOffset());
     this.state = 'play';
-    if (typeof window !== 'undefined') { window.__apo = this; this.inputRef = this.input; }
-    this.hud.objective('Traverse la rue Marceau. Trouve la sortie.');
+    if (typeof window !== 'undefined') window.__apo = this;
+    this.hud.objective('Monte la côte, traverse le parking, trouve la sortie.');
   }
 
   cleanup() {
     if (!this.phys) return;
     for (const e of this.enemies) e.dispose();
     this.hero.dispose();
-    this.scene.remove(this.level.root, this.dest.box, this.dest.cyl);
-    this.level.root.traverse((o) => { o.geometry?.dispose(); });
+    this.scene.remove(this.level.root, this.dest.root);
+    const disposeTree = (r) => r.traverse((o) => {
+      o.geometry?.dispose();
+      for (const m of [].concat(o.material || [])) { for (const k of ['map']) m[k]?.dispose(); m.userData.u && Object.values(m.userData.u).forEach((u) => u.value?.isTexture && u.value.dispose()); m.dispose(); }
+    });
+    disposeTree(this.level.root); disposeTree(this.dest.root);
     this.fx.reset();
     this.dest.dead = true;
     this.phys.world.removeCharacterController(this.cc);
@@ -95,7 +112,7 @@ export class Game {
   screenToGround(x, y) {
     this.raycaster.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: -(y / innerHeight) * 2 + 1 }, this.camera);
     const p = new THREE.Vector3();
-    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.3), p) ? p : null;
+    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.hero.pos.y + 1.3)), p) ? p : null;
   }
 
   // ---------- Boucle ----------
@@ -121,7 +138,7 @@ export class Game {
     this.fx.update(dt);
     this.dest.update(dt);
     for (const f of this.fires) { this.fx.fireSmoke(f.p); if (f.light) f.light.intensity = 2.4 + Math.random() * 1.2; }
-    for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = 0.14 + Math.sin(this.time * 3 + p.x) * 0.04; }
+    for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = p.y0 + Math.sin(this.time * 3 + p.x) * 0.04; }
     this._camera(dt);
     this.hud.update(this);
   }
@@ -166,10 +183,10 @@ export class Game {
     this.phys.removeCollider(this.level.gateCol);
     this.grid.openGate();
     this.level.gate.visible = false;
-    this.fx.explosion(new THREE.Vector3(LEVEL.gate[0], 0.5, LEVEL.gate[1]));
+    this.fx.explosion(new THREE.Vector3(LEVEL.gate[0], this.terrain.heightAt(LEVEL.gate[0], LEVEL.gate[1]) + 0.5, LEVEL.gate[1]));
     this.audio.explosion();
     this.hud.banner('La sortie est ouverte');
-    this.hud.objective('Rejoins la fusée de détresse au bout de la rue.');
+    this.hud.objective('Rejoins la fusée de détresse au fond du passage.');
   }
 
   _camera(dt) {
@@ -179,7 +196,7 @@ export class Game {
     const tx = h.char.root.position.x + fwd.x * lead, tz = h.char.root.position.z + fwd.z * lead + 0.6;
     this.camTarget.x += (tx - this.camTarget.x) * Math.min(1, dt * 4);
     this.camTarget.z += (tz - this.camTarget.z) * Math.min(1, dt * 4);
-    this.camTarget.y = 0.8;
+    this.camTarget.y += (h.char.root.position.y + 0.8 - this.camTarget.y) * Math.min(1, dt * 5);
     const off = this._camOffset();
     this.camPos.copy(this.camTarget).add(off);
     const s = this.fx.shake;
@@ -187,8 +204,9 @@ export class Game {
     this.camera.lookAt(this.camTarget);
     const fov = innerHeight > innerWidth ? 50 : 46;
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-    this.sun.position.set(this.camTarget.x - 5, 18, this.camTarget.z - 4);
-    this.sun.target.position.copy(this.camTarget).setY(0);
+    const so = this.sunOffset;
+    this.sun.position.set(this.camTarget.x + so[0], this.camTarget.y + so[1], this.camTarget.z + so[2]);
+    this.sun.target.position.copy(this.camTarget);
   }
 
   // ---------- Combat ----------

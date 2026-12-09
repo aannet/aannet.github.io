@@ -20,6 +20,9 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quatern
 export class Ragdolls {
   constructor(phys) { this.phys = phys; this.list = []; }
 
+  // Budget : un nouveau ragdoll ne chasse un ancien que si celui-ci a eu le temps de tomber
+  canSpawn() { return this.list.length < PHYS_BUDGET.maxRagdolls || this.list[0].age > 0.8; }
+
   spawn(char, impulse) {
     if (this.list.length >= PHYS_BUDGET.maxRagdolls) this.freeze(this.list[0]);
     const w = this.phys.world;
@@ -35,7 +38,7 @@ export class Ragdolls {
       const body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(c.x, c.y, c.z).setRotation(q)
         .setLinearDamping(0.4).setAngularDamping(1.2).setCanSleep(true));
       w.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.02, len / 2 - r), r).setDensity(1.0).setFriction(0.9)
-        .setCollisionGroups(groups(G.RAGDOLL, G.STATIC | G.COVER | G.DEBRIS | G.PROP)), body);
+        .setCollisionGroups(groups(G.RAGDOLL, G.STATIC | G.COVER | G.DEBRIS | G.PROP | G.GROUND)), body);
       const bw = bone.getWorldQuaternion(new THREE.Quaternion());
       const seg = {
         bone, body, parent, rotOff: q.clone().invert().multiply(bw),

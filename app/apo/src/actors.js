@@ -19,15 +19,17 @@ class Actor {
     const phys = game.phys;
     this.hh = HERO.halfHeight; this.r = HERO.radius;
     this.y0 = this.hh + this.r + 0.02;
-    this.body = phys.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, this.y0, z));
+    this.ground = game.terrain ? (px, pz) => game.terrain.heightAt(px, pz) : () => 0;
+    const gy = this.ground(x, z);
+    this.body = phys.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, gy + this.y0, z));
     this.col = phys.world.createCollider(RAPIER.ColliderDesc.capsule(this.hh, this.r).setCollisionGroups(groups(member, 0xffff)), this.body);
     phys.owner.set(this.col.handle, { type: kind === 'hero' ? 'hero' : 'enemy', actor: this });
     this.moveGroups = groups(member, filter);
-    this.pos = new THREE.Vector3(x, 0, z);
+    this.pos = new THREE.Vector3(x, gy, z);
     this.yaw = 0; this.hp = 1; this.dead = false; this.flash = 0;
-    this.trackItem = { body: this.body, apply: (p) => this.char.root.position.set(p.x, 0, p.z) };
+    this.trackItem = { body: this.body, apply: (p) => this.char.root.position.set(p.x, p.y - this.y0, p.z) };
     phys.track(this.trackItem);
-    this.char.root.position.set(x, 0, z);
+    this.char.root.position.set(x, gy, z);
   }
   // Déplacement résolu par le contrôleur (glisse le long des obstacles, pousse les accessoires).
   move(dx, dz) {
@@ -35,9 +37,10 @@ class Actor {
     cc.computeColliderMovement(this.col, { x: dx, y: 0, z: dz }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, this.moveGroups);
     const m = cc.computedMovement();
     const t = this.body.translation();
-    this.body.setNextKinematicTranslation({ x: t.x + m.x, y: this.y0, z: t.z + m.z });
+    const nx = t.x + m.x, nz = t.z + m.z;
+    this.body.setNextKinematicTranslation({ x: nx, y: this.ground(nx, nz) + this.y0, z: nz });
   }
-  syncPos() { if (!this.body) return; const t = this.body.translation(); this.pos.set(t.x, 0, t.z); }
+  syncPos() { if (!this.body) return; const t = this.body.translation(); this.pos.set(t.x, t.y - this.y0, t.z); }
   faceTo(yaw, dt, speed = 12) { this.yaw = lerpAngle(this.yaw, yaw, Math.min(1, dt * speed)); this.char.root.rotation.y = this.yaw; }
   hitFlash() { this.flash = 1; }
   updateVisual(dt) {
@@ -191,7 +194,7 @@ export class Hero extends Actor {
     this.slide = { dx, dz, t: 0 };
     this.anim.play('L', 'roll', { once: true, restart: true, fade: 0.06, speed: 1.46 / HERO.rollTime });
     this.anim.play('U', 'roll', { once: true, restart: true, fade: 0.06, speed: 1.46 / HERO.rollTime });
-    this.game.fx.impact(new THREE.Vector3(this.pos.x, 0.1, this.pos.z), new THREE.Vector3(0, 1, 0), 'dust');
+    this.game.fx.impact(new THREE.Vector3(this.pos.x, this.pos.y + 0.1, this.pos.z), new THREE.Vector3(0, 1, 0), 'dust');
     this.game.audio.click(); vibrate(18);
   }
 
@@ -216,7 +219,7 @@ export class Hero extends Actor {
   // Cibles assistées : ennemis vivants et barils intacts, la plus alignée avec la visée gagne.
   aimSolution() {
     const g = this.game;
-    const origin = new THREE.Vector3(this.pos.x + this.aimDir.x * 0.45, 1.38, this.pos.z + this.aimDir.z * 0.45);
+    const origin = new THREE.Vector3(this.pos.x + this.aimDir.x * 0.45, this.pos.y + 1.38, this.pos.z + this.aimDir.z * 0.45);
     const dir = this.aimDir.clone();
     const cone = Math.cos(HERO.aimAssistDeg * Math.PI / 180);
     let best = null, bestScore = -1;
@@ -228,13 +231,13 @@ export class Hero extends Actor {
       const score = dot - dist * 0.002; // l'alignement prime, la distance départage
       if (score > bestScore) { bestScore = score; best = { x, y, z, ref }; }
     };
-    for (const e of g.enemies) if (!e.dead) consider(e.pos.x, e.pos.z, e.aimHeight(), e);
+    for (const e of g.enemies) if (!e.dead) consider(e.pos.x, e.pos.z, e.pos.y + e.aimHeight(), e);
     for (const b of g.dest.barrels) {
       if (b.dead) continue;
       const t = b.body.translation(); consider(t.x, t.z, t.y, b);
     }
     if (best) dir.set(best.x, best.y, best.z).sub(origin).normalize();
-    else dir.y = -0.03;
+    else dir.y = -0.03 + Math.max(-0.25, Math.min(0.25, (g.terrain.heightAt(this.pos.x + this.aimDir.x * 8, this.pos.z + this.aimDir.z * 8) - this.pos.y) / 8));
     return { origin, dir, target: best };
   }
 
@@ -251,7 +254,7 @@ export class Hero extends Actor {
     this.fireCd = HERO.fireDelay; this.ammo--; this.shots++;
     const { origin, dir } = this.aimSolution();
     dir.x += rnd(-0.01, 0.01); dir.z += rnd(-0.01, 0.01); dir.normalize();
-    const hit = g.phys.raycast(origin, dir, HERO.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS), null, this.shotFilter());
+    const hit = g.phys.raycast(origin, dir, HERO.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS | G.GROUND), null, this.shotFilter());
     const end = hit ? hit.point : origin.clone().addScaledVector(dir, HERO.range);
     g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); g.audio.shot(); vibrate(12);
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2.2, once: true });
@@ -289,12 +292,14 @@ class Enemy extends Actor {
     this.dead = true;
     this.removePhysics();
     this.game.onEnemyKilled(this);
-    if (explosive) {
-      this.anim.stopAll(); this.ragdoll = true;
+    if (explosive && this.game.ragdolls.canSpawn()) {
+      // pas de stopAll : arrêter le mixer remettrait le squelette en T-pose avant la lecture des os
+      this.ragdoll = true;
       const imp = (dir || new THREE.Vector3(0, 0, 1)).clone().setY(0).normalize().multiplyScalar(4.5).setY(4);
       this.game.ragdolls.spawn(this.char, imp);
     } else {
-      this.anim.stopAll(); this.anim.play('F', 'death', { once: true, fade: 0.1, speed: 1.2 });
+      this.anim.play('F', 'death', { once: true, fade: 0.1, speed: explosive ? 1.6 : 1.2 });
+      this.anim.cur.L?.fadeOut(0.1); this.anim.cur.U?.fadeOut(0.1);
     }
   }
   updateDead(dt) {
@@ -381,12 +386,12 @@ export class Raider extends Enemy {
   shoot(dist) {
     const g = this.game, h = g.hero;
     const f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    const origin = new THREE.Vector3(this.pos.x + f.x * 0.45, 1.38, this.pos.z + f.z * 0.45);
-    const target = new THREE.Vector3(h.pos.x, h.aimHeight(), h.pos.z);
+    const origin = new THREE.Vector3(this.pos.x + f.x * 0.45, this.pos.y + 1.38, this.pos.z + f.z * 0.45);
+    const target = new THREE.Vector3(h.pos.x, h.pos.y + h.aimHeight(), h.pos.z);
     const dir = target.clone().sub(origin); const td = dir.length(); dir.divideScalar(td);
     const spread = RAIDER.spread * (h.slide ? 2.4 : h.cover ? 1 : 1.4) * (1 + dist / 25);
     dir.x += rnd(-spread, spread); dir.y += rnd(-spread, spread) * 0.4; dir.z += rnd(-spread, spread); dir.normalize();
-    const hit = g.phys.raycast(origin, dir, td + 6, groups(0xffff, G.STATIC | G.COVER | G.PROP | G.DEBRIS));
+    const hit = g.phys.raycast(origin, dir, td + 6, groups(0xffff, G.STATIC | G.COVER | G.PROP | G.DEBRIS | G.GROUND));
     // le héros est touché si rien ne bloque avant lui et si la balle passe près de son axe
     const closest = _w.copy(target).sub(origin).dot(dir);
     const miss = _d.copy(origin).addScaledVector(dir, closest).sub(target).setY(0).length();
