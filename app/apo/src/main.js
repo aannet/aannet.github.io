@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { initTerrainSimplifier } from './terrain.js';
 import { initPhysics } from './physics.js';
 import { loadAssets } from './assets.js';
 import { Game } from './game.js';
@@ -36,7 +37,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
 
   const boot = async () => {
     try {
-      await initPhysics();
+      await initPhysics(); await initTerrainSimplifier();
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);
@@ -88,7 +89,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     document.activeElement?.blur?.();
     audio.unlock();
     $('title').classList.add('hide'); hud.hideEnd(); document.body.classList.remove('menu');
-    game.start();
+    if (game.state === 'menu') game.beginFromMenu(); else game.start(); // la partie du menu n'a jamais avancé : inutile de reconstruire le niveau
     try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ }
   };
   $('btnPlay').addEventListener('click', play);

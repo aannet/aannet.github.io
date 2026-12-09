@@ -32,7 +32,10 @@ function split(clip, upper) {
   const tracks = clip.tracks.filter((t) => UPPER.test(t.name.split('.')[0]) === upper);
   return new THREE.AnimationClip(clip.name + (upper ? '_U' : '_L'), clip.duration, tracks);
 }
+const FINGERS = /index|middle|pinky|ring|thumb/;
 function buildClipSets(c) {
+  // clips propres aux zombies : pistes des doigts retirées (invisibles à cette distance, moitié du coût du mixer)
+  for (const k of Object.keys(c)) if (/^z[A-Z]/.test(k)) c[k] = new THREE.AnimationClip(k, c[k].duration, c[k].tracks.filter((t) => !FINGERS.test(t.name)));
   const full = c, U = {}, L = {};
   for (const k of Object.keys(c)) { U[k] = split(c[k], true); L[k] = split(c[k], false); }
   return { full, U, L };
@@ -130,7 +133,7 @@ export function makeCharacter(assets, kind, female = false) {
   root.traverse((o) => {
     if (o.isBone) bones[o.name] = o;
     if (o.isSkinnedMesh) {
-      o.frustumCulled = false;
+      o.frustumCulled = true; // sphère englobante calculée plus bas, élargie pour couvrir les poses animées
       o.castShadow = true;
       if (/Eye/i.test(o.material.name)) {
         o.material = new THREE.MeshBasicMaterial({ color: kind === 'zombie' ? 0xd8d2a0 : 0x1c1410 });
@@ -153,6 +156,16 @@ export function makeCharacter(assets, kind, female = false) {
       bones.hand_r.add(sg);
       guns = { pistol: gun, shotgun: sg };
     }
+  }
+  root.updateMatrixWorld(true);
+  root.traverse((o) => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.7; } }); // culling des personnages
+  // les yeux partagent le squelette du corps (mêmes os, même ordre) : un seul calcul et un seul envoi d'os par personnage
+  const skinned = []; root.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
+  const body = skinned.find((o) => o.material.isMeshLambertMaterial);
+  for (const o of skinned) {
+    if (!body || o === body) continue;
+    const a = o.skeleton, b = body.skeleton;
+    if (a.bones.length === b.bones.length && a.bones.every((bn, i) => bn === b.bones[i] && a.boneInverses[i].equals(b.boneInverses[i]))) { a.dispose(); o.skeleton = b; }
   }
   const mixer = new THREE.AnimationMixer(root);
   return { root, mixer, bones, mats, guns };

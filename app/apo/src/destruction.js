@@ -20,7 +20,7 @@ export class Destruction {
     const boxGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.09);
     this.tiles = new THREE.InstancedBufferAttribute(new Float32Array(900).fill(TILE.plain), 1);
     boxGeo.setAttribute('aTile', this.tiles);
-    this.atlas = coverAtlas();
+    this.atlas = coverAtlas(); // mémorisé pour la session
     this.box = new THREE.InstancedMesh(boxGeo, atlasMaterial(this.atlas), 900);
     this.box.count = 0; this.box.castShadow = true; this.box.receiveShadow = true; this.box.frustumCulled = false;
     const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);

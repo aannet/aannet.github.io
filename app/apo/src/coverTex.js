@@ -92,7 +92,9 @@ function plain(x, r) {
   x.strokeStyle = 'rgba(60,50,35,.3)'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, T / 2); x.lineTo(T, T / 2); x.stroke(); // ruban adhésif / pli
 }
 
+let ATLAS = null;
 export function coverAtlas() {
+  if (ATLAS) return ATLAS;
   const c = document.createElement('canvas'); c.width = c.height = T * 2;
   const x = c.getContext('2d');
   [sandbag, crate, concrete, plain].forEach((fn, t) => {
@@ -100,8 +102,8 @@ export function coverAtlas() {
     x.beginPath(); x.rect(0, 0, T, T); x.clip(); fn(x, rng(1234 + t * 77)); x.restore();
   });
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return tex;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.userData.shared = true;
+  return (ATLAS = tex);
 }
 
 // Matériau Lambert dont l'UV est recadré dans la tuile de l'instance (attribut aTile)

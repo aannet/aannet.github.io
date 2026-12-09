@@ -33,7 +33,7 @@ body.menu #ui{visibility:hidden}
 <style>
 #hudtl{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px}
 .hp{width:min(38vw,220px);height:14px;background:rgba(0,0,0,.55);border:1px solid rgba(236,229,216,.35);transform:skewX(-12deg);position:relative}
-#hpfill{height:100%;width:100%;background:linear-gradient(90deg,#b8321c,#e0592a);transition:width .15s}
+#hpfill{height:100%;width:100%;background:linear-gradient(90deg,#b8321c,#e0592a);transform-origin:0 50%;transition:transform .15s}
 #hpfill.low{background:#d22a1a;animation:pulse .6s infinite alternate}
 @keyframes pulse{to{filter:brightness(1.6)}}
 #hptxt{position:absolute;right:6px;top:-2px;font-size:13px;transform:skewX(12deg)}

@@ -1,3 +1,4 @@
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { G, groups } from './config.js';
@@ -24,6 +25,16 @@ function canvasTex(size, draw, repeat = true) {
 const grain = (x, s, base, amp, n, sz = 2) => {
   for (let i = 0; i < n; i++) { const v = base + (Math.random() - 0.5) * amp | 0; x.fillStyle = `rgb(${v},${v},${v - 2})`; x.fillRect(Math.random() * s, Math.random() * s, sz, sz); }
 };
+let TERRAIN_TEX = null;
+const _n = new THREE.Vector3();
+// Simplification du terrain (meshoptimizer, chargé au démarrage par main.js) : erreur absolue en mètres
+function simplifyTerrain(geo, err) {
+  const S = MeshoptSimplifier; if (!S || !S.supported || !S._ok) return;
+  const idx = geo.index.array, pos = geo.attributes.position.array;
+  const [out] = S.simplify(new Uint32Array(idx), pos, 3, 0, err, ['LockBorder', 'ErrorAbsolute']);
+  geo.setIndex(new THREE.BufferAttribute(pos.length / 3 > 65535 ? out : new Uint16Array(out), 1));
+}
+export async function initTerrainSimplifier() { try { await MeshoptSimplifier.ready; MeshoptSimplifier._ok = true; } catch { /* pas de simplification */ } }
 export const TEX = {
   asphalt: () => canvasTex(256, (x, s) => {
     x.fillStyle = '#56575a'; x.fillRect(0, 0, s, s); grain(x, s, 88, 40, 5000);
@@ -77,12 +88,23 @@ export class Terrain {
       .setCollisionGroups(groups(G.GROUND, 0xffff));
     phys.world.createCollider(desc, phys.staticBody);
 
-    // ---- maillage
-    const geo = new THREE.PlaneGeometry(this.x1 - this.x0, this.z1 - this.z0, this.nx, this.nz);
-    geo.rotateX(-Math.PI / 2); geo.translate((this.x0 + this.x1) / 2, 0, (this.z0 + this.z1) / 2);
-    const pos = geo.attributes.position;
-    for (let k = 0; k < pos.count; k++) pos.setY(k, this.spec.ground(pos.getX(k), pos.getZ(k)));
-    geo.computeVertexNormals();
+    // ---- maillage : tranches de 16 m le long de Z (chacune cullée), normales analytiques (pas de couture),
+    // puis simplifiées à 5 mm d'erreur avec bords verrouillés (les tranches se raccordent exactement)
+    const geos = [], SL = 16, rowsPer = Math.round(SL / this.res);
+    for (let j0 = 0; j0 < this.nz; j0 += rowsPer) {
+      const nzS = Math.min(rowsPer, this.nz - j0), za = this.z0 + j0 * this.res, zb = za + nzS * this.res;
+      const geo = new THREE.PlaneGeometry(this.x1 - this.x0, zb - za, this.nx, nzS);
+      geo.rotateX(-Math.PI / 2); geo.translate((this.x0 + this.x1) / 2, 0, (za + zb) / 2);
+      const pos = geo.attributes.position, nor = geo.attributes.normal, e = this.res;
+      for (let k = 0; k < pos.count; k++) {
+        const x = pos.getX(k), z = pos.getZ(k), g = this.spec.ground;
+        pos.setY(k, g(x, z));
+        _n.set(g(x - e, z) - g(x + e, z), 2 * e, g(x, z - e) - g(x, z + e)).normalize(); nor.setXYZ(k, _n.x, _n.y, _n.z);
+      }
+      simplifyTerrain(geo, 0.005);
+      geo.computeBoundingSphere(); geo.computeBoundingBox();
+      geos.push(geo);
+    }
 
     // cartes : matières (2 px/m) et marquages (8 px/m)
     const W = this.x1 - this.x0, D = this.z1 - this.z0;
@@ -93,7 +115,8 @@ export class Terrain {
     this.spec.paintMarks(mk.getContext('2d'), toPx(8));
     const matTex = new THREE.CanvasTexture(matC); matTex.flipY = false; matTex.colorSpace = THREE.NoColorSpace;
     const mkTex = new THREE.CanvasTexture(mk); mkTex.flipY = false; mkTex.colorSpace = THREE.SRGBColorSpace; mkTex.anisotropy = 4;
-    const tx = { a: TEX.asphalt(), c: TEX.concrete(), g: TEX.grass() };
+    const tx = TERRAIN_TEX ||= { a: TEX.asphalt(), c: TEX.concrete(), g: TEX.grass() }; // textures de session
+    for (const t of Object.values(tx)) t.userData.shared = true;
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const u = {
       uMat: { value: matTex }, uMarks: { value: mkTex }, uA: { value: tx.a }, uC: { value: tx.c }, uG: { value: tx.g },
@@ -115,7 +138,7 @@ varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG; uniform vec2 uOrigi
     };
     mat.customProgramCacheKey = () => 'apo-terrain';
     mat.userData.u = u;
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; root.add(mesh);
+    for (const geo of geos) { const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; root.add(mesh); }
 
     // ---- trottoirs : dalle qui suit le terrain + bordure verticale
     root.add(this._sidewalks(tx.c));

@@ -46,7 +46,8 @@
 - [x] v0.10.1 : ragdoll articulé (charnières limitées au buste, aux hanches et aux genoux), salve sans arrêt sur image
 - [x] v0.10.2 : ragdoll pour toutes les morts, chute tirée au sort (genoux qui lâchent, pivot, bascule)
 - [x] v0.10.3 : lot de corrections de la revue de bugs (pillards, portail, ragdolls, entrées, armes, tôles, lampes, fuite GPU, solveur, robustesse)
-- [ ] Optimisations rapides (`docs/revue-optimisations-v0.10.2.md`) : HUD, culling des personnages, Jouer sans reconstruire, terrain décimé, tranches statiques
+- [x] v0.11.0 : optimisations rapides (terrain en tranches simplifié, décor en tranches, culling et squelettes des personnages, Jouer instantané, HUD)
+- [ ] Optimisations suivantes : patchs d'allocation Rapier (figer la version), uploads partiels, LOD zombies, murs PSX en DataArrayTexture, ombres statiques bakées (prérequis nuit)
 - [ ] Migration multi-niveaux (`docs/revue-architecture-v0.10.2.md`, maquette dans /home/claude/work/archi)
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni

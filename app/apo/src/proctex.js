@@ -106,8 +106,11 @@ export function roofTex(S = 512) { // 4 m par tuile : gravier, plaques de bitume
 // Matériau du décor fusionné : couleur de sommet × texture choisie par l'attribut aMat,
 // projetée en coordonnées monde selon la normale (dessus / faces X / faces Z).
 export const MAT = { generic: 0, concrete: 1, brick: 2, plaster: 3, metal: 4, none: 5, roof: 6 };
+// textures générées une fois par session (marquées partagées : le nettoyage de partie ne les libère pas)
+let SESSION = null;
+export function shared(t) { t.userData.shared = true; return t; }
 export function decorMaterial() {
-  const T = { tC: concreteTex(), tB: brickTex(), tP: plasterTex(), tM: metalTex(), tR: roofTex() };
+  const T = SESSION ||= { tC: shared(concreteTex()), tB: shared(brickTex()), tP: shared(plasterTex()), tM: shared(metalTex()), tR: shared(roofTex()) };
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.userData.u = {};
   m.onBeforeCompile = (sh) => {

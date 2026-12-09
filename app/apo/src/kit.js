@@ -37,6 +37,17 @@ export class Builder {
     if (collide) this.colliders.push([x, y, z, r, h / 2, r, 0]);
   }
   blob(x, y, z, r, color, detail = 0) { const g = new THREE.IcosahedronGeometry(r, detail); g.translate(x, y, z); this.push(g, color, { shade: false, mat: 5 }); }
+  // Décor fusionné en tranches de `slice` m le long de Z : chaque tranche a sa sphère englobante, donc est cullée
+  meshes(material, list = this.geos, slice = 16) {
+    const buckets = new Map();
+    for (const g of list) {
+      if (!g.boundingBox) g.computeBoundingBox();
+      const k = Math.floor((g.boundingBox.min.z + g.boundingBox.max.z) / 2 / slice);
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(g);
+    }
+    return [...buckets.values()].map((l) => this.mesh(material, l));
+  }
   mesh(material, list = this.geos) {
     if (!list.length) return null;
     for (const g of list) { if (!g.attributes.uv) addUV(g); if (!g.attributes.aMat) g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aMat'].includes(a)) g.deleteAttribute(a); }

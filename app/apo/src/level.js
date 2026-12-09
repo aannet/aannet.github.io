@@ -368,8 +368,8 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   psx.build(root);
 
   // ---- fusion du décor statique
-  const merged = b.mesh(decorMaterial());
-  merged.castShadow = true; merged.receiveShadow = true; root.add(merged);
+  const decorMat = decorMaterial();
+  for (const m of b.meshes(decorMat)) { m.castShadow = true; m.receiveShadow = true; root.add(m); }
   const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
 

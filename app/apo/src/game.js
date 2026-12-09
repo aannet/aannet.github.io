@@ -10,7 +10,7 @@ import { Hero, Walker, Raider } from './actors.js';
 import { DT, MAX_SUBSTEPS, BARREL, G, groups } from './config.js';
 import { vibrate } from './haptics.js';
 
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _sph = new THREE.Sphere(new THREE.Vector3(), 1.8), _pm = new THREE.Matrix4();
 
 // Orchestration d'une partie : monde, rencontres, résolution des tirs et explosions.
 export class Game {
@@ -94,7 +94,8 @@ export class Game {
       if (o.isInstancedMesh && !o.userData.own) { o.dispose(); return; } // géométrie partagée (bibliothèque PSX)
       if (o.geometry && o.geometry.userData.shared) return;
       o.geometry?.dispose();
-      for (const m of [].concat(o.material || [])) { if (m.map && m.map.userData.psx) { m.dispose(); continue; } for (const k of ['map']) m[k]?.dispose(); m.userData.u && Object.values(m.userData.u).forEach((u) => u.value?.isTexture && u.value.dispose()); m.dispose(); }
+      const free = (t) => { if (t?.isTexture && !t.userData.shared) t.dispose(); }; // textures de session (procédurales, PSX) gardées
+      for (const m of [].concat(o.material || [])) { if (m.map && m.map.userData.psx) { m.dispose(); continue; } free(m.map); m.userData.u && Object.values(m.userData.u).forEach((u) => free(u.value)); m.dispose(); }
     });
     disposeTree(this.level.root); disposeTree(this.dest.root);
     this.fx.reset();
@@ -309,8 +310,18 @@ export class Game {
   onHeroDead() { if (this.state !== 'play') return; this.state = 'dead'; this.endTimer = setTimeout(() => { if (this.state === 'dead') this.hud.showEnd(false, this); }, 1600); }
   win() { if (this.state !== 'play') return; this.state = 'won'; this.hero.lean = this.hero.leanTarget = 0; this.hud.showEnd(true, this); }
   toast(t) { this.hud.toast(t); }
+  // Visibilité approximative (frustum de la frame précédente, sphère de 1,8 m autour du personnage)
+  inView(p) {
+    if (!this._frustum) return true;
+    _sph.center.set(p.x, p.y + 0.9, p.z); return this._frustum.intersectsSphere(_sph);
+  }
+  // Le niveau construit pour le décor du menu est intact (aucun pas de jeu) : on le joue tel quel
+  beginFromMenu() { this.state = 'play'; this.input.consume(); this.input.fireHeld = false; this.hitStop = 0; this.fx.shake = 0; clearTimeout(this.endTimer); }
 
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() {
+    this.renderer.render(this.scene, this.camera);
+    (this._frustum ||= new THREE.Frustum()).setFromProjectionMatrix(_pm.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+  }
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   stats() {
     return {

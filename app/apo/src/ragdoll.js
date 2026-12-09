@@ -43,6 +43,7 @@ export class Ragdolls {
     char.root.updateMatrixWorld(true);
     const qRoot = char.root.getWorldQuaternion(new THREE.Quaternion()), qInv = qRoot.clone().invert();
     const rd = { char, segs: [], joints: [], age: 0 };
+    char.root.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; }); // les os s'éloignent de la racine : la sphère ne suit plus
     const spread = 0.85 + Math.random() * 0.3; // une seule poussée pour tout le corps : il part d'un bloc au lieu d'être écartelé
     for (const [bn, en, r, parent, kind] of SEGS) {
       const bone = char.bones[bn], end = char.bones[en];

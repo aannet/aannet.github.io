@@ -21,32 +21,36 @@ export class HUD {
     this.frames++; this.fpsT += dt;
     if (this.fpsT >= 0.5) { this.fps = this.frames / this.fpsT; this.frames = 0; this.fpsT = 0; }
   }
+  // Écritures DOM seulement quand la valeur change (chaque écriture peut forcer un recalcul de mise en page)
+  _txt(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
+  _cls(el, c, on) { const k = '_c' + c; if (el[k] !== on) { el[k] = on; el.classList.toggle(c, on); } }
+  _sty(el, p, v) { const k = '_s' + p; if (el[k] !== v) { el[k] = v; el.style[p] = v; } }
   update(g) {
     const h = g.hero; const dt = 1 / Math.max(30, this.fps);
-    this.hp.style.width = (h.hp / HERO.hp) * 100 + '%';
-    this.hp.classList.toggle('low', h.hp < 35);
-    this.hpTxt.textContent = Math.ceil(h.hp);
-    this.ammo.textContent = h.reloading > 0 ? '…' : String(h.ammo);
-    this.res.textContent = String(h.reserve);
-    this.ammo.classList.toggle('empty', h.ammo === 0);
+    this._sty(this.hp, 'transform', `scaleX(${Math.max(0, h.hp / HERO.hp).toFixed(3)})`); // composité, sans mise en page
+    this._cls(this.hp, 'low', h.hp < 35);
+    this._txt(this.hpTxt, String(Math.ceil(h.hp)));
+    this._txt(this.ammo, h.reloading > 0 ? '…' : String(h.ammo));
+    this._txt(this.res, String(h.reserve));
+    this._cls(this.ammo, 'empty', h.ammo === 0);
     const st = h.dead ? '' : h.hidden ? 'À couvert' : Math.abs(h.lean) > 0.3 ? 'Penché' : '';
-    if (this.badge.textContent !== st) { this.badge.textContent = st; this.badge.classList.toggle('show', !!st); }
-    this.slideBtn.classList.toggle('show', g.state === 'play' && !h.dead && !h.slide);
-    this.reloadBtn.classList.toggle('show', h.ammo < h.W.mag && h.reserve > 0 && h.reloading <= 0 && !h.dead);
-    if (this.wname.textContent !== h.W.name) this.wname.textContent = h.W.name;
+    this._txt(this.badge, st); this._cls(this.badge, 'show', !!st);
+    this._cls(this.slideBtn, 'show', g.state === 'play' && !h.dead && !h.slide);
+    this._cls(this.reloadBtn, 'show', h.ammo < h.W.mag && h.reserve > 0 && h.reloading <= 0 && !h.dead);
+    this._txt(this.wname, h.W.name);
     const other = h.weapon === 'pistol' ? 'shotgun' : 'pistol', canSwitch = g.state === 'play' && !h.dead && h.inv[other].owned;
-    this.wBtn.classList.toggle('show', canSwitch);
-    if (canSwitch && this.wBtn.dataset.w !== other) { this.wBtn.dataset.w = other; this.wBtn.textContent = other === 'shotgun' ? 'Canon scié' : 'Pistolet'; }
-    const alive = g.enemies.filter((e) => !e.dead && e.encounter?.started).length;
-    this.count.textContent = alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : '';
+    this._cls(this.wBtn, 'show', canSwitch);
+    if (canSwitch) this._txt(this.wBtn, other === 'shotgun' ? 'Canon scié' : 'Pistolet');
+    let alive = 0; for (const e of g.enemies) if (!e.dead && e.encounter?.started) alive++;
+    this._txt(this.count, alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : '');
     this.vigA = Math.max(0, this.vigA - dt * 0.9);
     const low = h.hp < 35 && !h.dead ? 0.25 + 0.12 * Math.sin(performance.now() / 180) : 0;
-    this.vig.style.opacity = Math.max(this.vigA, low).toFixed(3);
+    this._sty(this.vig, 'opacity', Math.max(this.vigA, low).toFixed(2));
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toastEl.classList.remove('show'); }
     this.dbgT -= dt;
     if (this.dbgT <= 0) {
       const s = g.stats();
-      this.dbg.textContent = `${Math.round(this.fps)} fps · phys ${s.physMs.toFixed(1)} ms · ${s.bodies} corps`;
+      this._txt(this.dbg, `${Math.round(this.fps)} fps · phys ${s.physMs.toFixed(1)} ms · ${s.bodies} corps`);
       this.dbgT = 0.5;
     }
   }

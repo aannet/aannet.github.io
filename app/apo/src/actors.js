@@ -49,7 +49,12 @@ class Actor {
   hitFlash() { this.flash = 1; }
   updateVisual(dt) {
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 6); for (const m of this.char.mats) m.userData.u.uFlash.value = this.flash * 0.7; }
-    if (!this.char.frozenRagdoll && !this.ragdoll) this.anim.update(dt);
+    if (this.char.frozenRagdoll || this.ragdoll) return;
+    if (this.kind !== 'hero' && !this.game.inView(this.pos)) { // hors champ : animation à 8 Hz
+      this._animAcc = (this._animAcc || 0) + dt; if (this._animAcc < 0.125) return;
+      dt = this._animAcc; this._animAcc = 0;
+    }
+    this.anim.update(dt);
   }
   removePhysics() {
     const phys = this.game.phys;
@@ -403,6 +408,10 @@ class Enemy extends Actor {
   updateDead(dt) {
     this.deadT += dt;
     if (this.ragdoll && !this.char.frozenRagdoll) return;
+    if (this.ragdoll && !this._skFrozen) { // corps figé : plus de recalcul ni d'envoi des os
+      this._skFrozen = true;
+      this.char.root.traverse((o) => { if (o.isSkinnedMesh && !o.skeleton._frozen) { o.skeleton.update(); o.skeleton._frozen = true; o.skeleton.update = () => {}; } });
+    }
     if (this.deadT > 10) this.char.root.position.y -= dt * 0.5;
     if (this.deadT > 13) { this.gone = true; this.dispose(); }
   }
