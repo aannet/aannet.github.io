@@ -99,6 +99,10 @@ export class PSXKit {
         const grp = new THREE.Group(), c = b.getCenter(new THREE.Vector3()), mats = [];
         for (const { g, mat } of pc.parts) {
           const m = mat.clone(); m.color.setScalar(tint); mats.push(m);
+          // la carrosserie est une coque ouverte : faces arrière rendues sombres (intérieur) au lieu d'être invisibles
+          m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
+          m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.13, 0.12, 0.11);'); };
+          m.customProgramCacheKey = () => 'psx-car-inside';
           const mesh = new THREE.Mesh(g.clone().translate(-c.x, -c.y, -c.z), m); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh);
         }
         grp.userData.mats = mats; grp.userData.tint = tint;

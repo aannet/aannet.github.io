@@ -269,7 +269,11 @@ export class Game {
       const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
       if (d > BARREL.radius) continue;
       const k = 1 - d / BARREL.radius;
-      e.damage(BARREL.damage * (0.35 + 0.65 * k), _v.set(e.pos.x - p.x, 0, e.pos.z - p.z).normalize().clone(), true);
+      const away = _v.set(e.pos.x - p.x, 0, e.pos.z - p.z).normalize().clone(), was = !e.dead;
+      e.damage(BARREL.damage * (0.35 + 0.65 * k), away, true);
+      // le souffle laisse aussi du sang : gerbe et flaque à l'endroit où le zombie est pris
+      const at = new THREE.Vector3(e.pos.x, e.pos.y + 0.9, e.pos.z);
+      if (was && e.dead) { this.fx.kill(at, away); this.fx.splash(at, away, 1.2); } else if (!e.dead) this.fx.splash(at, away, 0.7);
       if (!e.dead) e.wake?.();
     }
     const h = this.hero;

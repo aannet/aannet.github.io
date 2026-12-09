@@ -112,22 +112,22 @@ export class FX {
     if (!this.ground) return;
     const tile = () => DTILE.blood[Math.random() * 5 | 0], dd = _w.copy(d).setY(0).normalize();
     const at = (dist, lat) => [p.x + dd.x * dist - dd.z * lat, p.z + dd.z * dist + dd.x * lat];
-    let [x, z] = at(rnd(0.3, 1.3), rnd(-0.4, 0.4));
-    this.decals.ground(this.ground, x, z, rnd(0.45, 1.0) * k, tile(), { stretch: rnd(1, 1.7), dir: dd, color: this._bloodTint() });
-    if (Math.random() < 0.7) { [x, z] = at(rnd(0.9, 2.0), rnd(-0.3, 0.3)); this.decals.ground(this.ground, x, z, rnd(0.8, 1.7) * k, DTILE.spray, { stretch: rnd(1.3, 2), dir: dd, color: this._bloodTint() }); }
-    for (let i = 0, n = 2 + (Math.random() * 4 | 0); i < n; i++) { [x, z] = at(rnd(0.2, 2.8), rnd(-0.8, 0.8)); this.decals.ground(this.ground, x, z, rnd(0.12, 0.32), tile(), { color: this._bloodTint() }); }
+    let [x, z] = at(rnd(0.2, 1.0), rnd(-0.3, 0.3));
+    this.decals.ground(this.ground, x, z, rnd(0.22, 0.48) * k, tile(), { stretch: rnd(1, 1.5), dir: dd, color: this._bloodTint() });
+    if (Math.random() < 0.7) { [x, z] = at(rnd(0.6, 1.5), rnd(-0.25, 0.25)); this.decals.ground(this.ground, x, z, rnd(0.4, 0.85) * k, DTILE.spray, { stretch: rnd(1.2, 1.7), dir: dd, color: this._bloodTint() }); }
+    for (let i = 0, n = 2 + (Math.random() * 4 | 0); i < n; i++) { [x, z] = at(rnd(0.2, 2.2), rnd(-0.6, 0.6)); this.decals.ground(this.ground, x, z, rnd(0.06, 0.15), tile(), { color: this._bloodTint() }); }
   }
   _bloodTint() { return _c.setRGB(rnd(0.75, 1), rnd(0.85, 1), rnd(0.85, 1)).getHex(); }
   kill(p, dir = null) { // gerbe plus forte et flaque quand un ennemi tombe
     this.splash(p, dir || _w.set(rnd(-1, 1), 0, rnd(-1, 1)).normalize(), 1.4);
-    if (this.ground) this.decals.ground(this.ground, p.x + rnd(-0.3, 0.3), p.z + rnd(-0.3, 0.3), rnd(1.3, 2.1), DTILE.blood[Math.random() * 5 | 0], { color: _c.setRGB(0.6, 0.75, 0.75).getHex() });
+    if (this.ground) this.decals.ground(this.ground, p.x + rnd(-0.3, 0.3), p.z + rnd(-0.3, 0.3), rnd(0.7, 1.1), DTILE.blood[Math.random() * 5 | 0], { color: _c.setRGB(0.6, 0.75, 0.75).getHex() });
   }
   // Impact de balle persistant sur le décor ; renvoie la poignée (pour l'effacer avec un couvert détruit)
   hole(p, n, kind) {
     const color = kind === 'wood' ? 0xd8b890 : kind === 'metal' ? 0xb8bcc0 : 0xffffff;
     return this.decals.add(p, n, rnd(0.34, 0.48), DTILE.hole, { color, lift: 0.008 });
   }
-  wallBlood(p, n, d) { return this.decals.add(p, n, rnd(0.5, 1.1), Math.random() < 0.5 ? DTILE.spray : DTILE.blood[Math.random() * 5 | 0], { dir: d, stretch: rnd(1, 1.6), color: this._bloodTint(), lift: 0.01 }); }
+  wallBlood(p, n, d) { return this.decals.add(p, n, rnd(0.28, 0.6), Math.random() < 0.5 ? DTILE.spray : DTILE.blood[Math.random() * 5 | 0], { dir: d, stretch: rnd(1, 1.6), color: this._bloodTint(), lift: 0.01 }); }
   explosion(p) {
     this.boom.position.set(p.x, p.y + 1, p.z); this.boom.intensity = 40; this.boomT = 0.35;
     for (let i = 0; i < 40; i++) this.add.emit(p, v.set(rnd(-6, 6), rnd(1, 8), rnd(-6, 6)), COL.fire, rnd(0.25, 0.6), rnd(0.25, 0.6), { grav: -2, grow: 1 });
