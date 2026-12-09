@@ -5,6 +5,7 @@ import { Ragdolls } from './ragdoll.js';
 import { FX } from './fx.js';
 import { buildLevel, LEVEL } from './level.js';
 import { Terrain } from './terrain.js';
+import { PSXKit } from './psxkit.js';
 import { Hero, Walker, Raider } from './actors.js';
 import { DT, MAX_SUBSTEPS, BARREL, G } from './config.js';
 import { vibrate } from './haptics.js';
@@ -55,11 +56,12 @@ export class Game {
     this.terrain = new Terrain(LEVEL.terrain);
     const hAt = (x, z) => this.terrain.heightAt(x, z);
     this.fx.ground = hAt;
-    this.dest = new Destruction(this.scene, this.phys, hAt);
+    this.psx = this.psx || new PSXKit(this.assets.psx);
+    this.dest = new Destruction(this.scene, this.phys, hAt, this.psx);
     this.dest.onExplode = (p) => this.explode(p);
     this.dest.onCoverChanged = () => { this.navDirty = true; };
     this.ragdolls = new Ragdolls(this.phys);
-    const lvl = buildLevel(this.scene, this.phys, this.dest, this.terrain);
+    const lvl = buildLevel(this.scene, this.phys, this.dest, this.terrain, this.psx);
     this.applyAmbiance(LEVEL.ambiance);
     this.level = lvl; this.pickups = lvl.pickups; this.grid = lvl.grid; this.fires = lvl.fires;
     this.hero = new Hero(this, LEVEL.start.x, LEVEL.start.z);
@@ -86,8 +88,10 @@ export class Game {
     this.hero.dispose();
     this.scene.remove(this.level.root, this.dest.root);
     const disposeTree = (r) => r.traverse((o) => {
+      if (o.isInstancedMesh && !o.userData.own) { o.dispose(); return; } // géométrie partagée (bibliothèque PSX)
+      if (o.geometry && o.geometry.userData.shared) return;
       o.geometry?.dispose();
-      for (const m of [].concat(o.material || [])) { for (const k of ['map']) m[k]?.dispose(); m.userData.u && Object.values(m.userData.u).forEach((u) => u.value?.isTexture && u.value.dispose()); m.dispose(); }
+      for (const m of [].concat(o.material || [])) { if (m.map && m.map.userData.psx) { m.dispose(); continue; } for (const k of ['map']) m[k]?.dispose(); m.userData.u && Object.values(m.userData.u).forEach((u) => u.value?.isTexture && u.value.dispose()); m.dispose(); }
     });
     disposeTree(this.level.root); disposeTree(this.dest.root);
     this.fx.reset();
@@ -151,7 +155,7 @@ export class Game {
     // champ de flux : recalcul périodique
     this.navT -= dt;
     if (this.navT <= 0) {
-      if (this.navDirty) { this.grid.setDynamic(this.dest.covers.map((c) => this.dest.coverBox(c)).filter(Boolean).map((b) => [b.x0 + 0.1, b.z0 + 0.1, b.x1 - 0.1, b.z1 - 0.1])); this.navDirty = false; }
+      if (this.navDirty) { this.grid.setDynamic(this.dest.covers.map((c) => this.dest.coverWorldRect(c)).filter(Boolean).map((r) => [r[0] + 0.1, r[1] + 0.1, r[2] - 0.1, r[3] - 0.1])); this.navDirty = false; }
       this.grid.compute(h.pos.x, h.pos.z); this.navT = 0.3;
     }
     for (const e of this.enemies) if (!e.gone) e.update(dt);

@@ -8,7 +8,7 @@ export async function loadAssets(onProgress) {
   // Les 3 GLB sont livrés en base64 dans un seul JSON (types servis partout, progression réelle).
   const res = await fetch('assets/apo-assets.json');
   if (!res.ok) throw new Error('assets ' + res.status);
-  const total = +res.headers.get('content-length') || 1300000;
+  const total = +res.headers.get('content-length') || 2300000;
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) {
     const { done, value } = await reader.read(); if (done) break;
@@ -17,13 +17,13 @@ export async function loadAssets(onProgress) {
   const text = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
   const data = JSON.parse(text);
   const b64 = (s) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
-  const bufs = [b64(data.male), b64(data.female), b64(data.anims)];
+  const bufs = [b64(data.male), b64(data.female), b64(data.anims), b64(data.psx)];
   const loader = new GLTFLoader();
   const parse = (b) => new Promise((ok, ko) => loader.parse(b, './', ok, ko));
-  const [male, female, anims] = await Promise.all(bufs.map(parse));
+  const [male, female, anims, psx] = await Promise.all(bufs.map(parse));
   const clips = {};
   for (const c of anims.animations) clips[c.name] = c;
-  return { male, female, clips: buildClipSets(clips) };
+  return { male, female, clips: buildClipSets(clips), psx: psx.scene };
 }
 
 // Découpe haut/bas du corps pour superposer visée (haut) et locomotion (bas).

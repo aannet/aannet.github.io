@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.4.2** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.5.0** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
 
 ## Lancer
 
@@ -38,6 +38,7 @@ src/
   physics.js      monde Rapier, registre collider → entité, interpolation rendu, raycast
   level.js        niveau 1 décrit en données (LEVEL : relief, peinture du sol, couverts, rencontres, ambiance), construction, NavGrid
   terrain.js      heightfield Rapier + sol peint (carte de matières 2 px/m, marquages 8 px/m), trottoirs surélevés, heightAt()
+  psxkit.js       pièces PSX (murs, clôtures, voitures) : instanciation du décor statique, découpe des voitures en 3 pièces destructibles, épaves inclinées
   kit.js          kit de décor procédural : voitures en 3 pièces (berline, police, van), arbres, mobilier, façades et toits
   destruction.js  couverts pré-fracturés en blocs, débris, accessoires, barils explosifs
   actors.js       Hero, Walker, Raider (character controller Rapier + animation 2 couches)
@@ -65,7 +66,9 @@ src/
 - **Survie** : pas de régénération. Munitions et kits de soin à ramasser.
 - **Relief** : sol en heightfield Rapier (résolution 0,5 m). Les personnages ne touchent pas le heightfield (groupe GROUND exclu de leur contrôleur) : leur hauteur vient de `terrain.heightAt(x, z)`, trottoirs compris (+15 cm). Débris, ragdolls, accessoires et balles collisionnent avec le sol.
 - **Niveau 1 « La côte Marceau »** (jour gris) : rue qui monte de 5 m, carrefour sur le plateau avec passages piétons et feux, rampe en tranchée entre deux murs de soutènement, parking en contrebas avec places peintes, quai de chargement surélevé tenu par les pillards, passage de sortie fermé par un portail. E1 : 16 marcheurs qui descendent la côte (4 sur place, 12 depuis le plateau et la rue transversale). E2 : 3 pillards (2 sur le quai, 1 derrière un van) + 6 marcheurs au fond du parking + 6 qui descendent la rampe dans le dos du héros.
-- **Voitures** : silhouettes extrudées, découpées en 3 pièces (arrière, habitacle, avant). Chaque pièce est un bloc de couvert avec son collider ; détruite, elle devient un débris physique. Rouille et mousse par face, vitres sombres. Les épaves garées sur la pente sont du décor incliné, non destructible.
+- **Voitures** (v0.5.0) : modèles PSX de GGBot (berlines, break, van, police, taxi), échelle 0,75, teinte assombrie. Les voitures de couvert sont découpées en 3 pièces par le centre des triangles le long de la longueur ; chaque pièce a son collider et devient un débris physique quand elle est détruite. Les épaves de décor (pente, cul-de-sac, rue transversale) sont statiques, de travers, enfoncées et inclinées.
+- **Murs et clôtures** (v0.5.0) : pièces PSX de valsekamerplant posées par segments qui suivent la pente (`run()` dans `level.js`) avec trous, pièces cassées et petits écarts d'angle : palissades blanches au départ, murets de brique sur la côte, clôtures grillagées sur les murs du parking et en travers de la rue transversale, palissades en béton le long du plateau et du cul-de-sac. Un InstancedMesh par pièce et par matériau.
+- **Level design non orthogonal** (v0.5.0) : tous les couverts prennent un `yaw` libre (calculs de couvert dans le repère local du couvert : `coverInfoFrom`, `coverWorldRect`), voitures garées de travers, accident en diagonale au carrefour, épaves et barricades en biais.
 - **Ambiance par niveau** : `LEVEL.ambiance` (fond, brouillard, hémisphère, soleil, intensité d'ombre, exposition). Niveau 1 = jour gris.
 
 ## Contraintes non fonctionnelles
@@ -75,6 +78,12 @@ src/
 - Budget physique : 70 débris max, débris recyclés après 7 s, 4 ragdolls max. Le HUD affiche fps, temps de step physique et nombre de corps.
 - Qualité auto : si les fps restent sous 42 pendant 4 s, l'ombre portée est coupée et le pixel ratio passe à 1. Choix manuel sur l'écran titre (mémorisé en localStorage).
 - Décor statique fusionné en 1 draw call (couleurs de sommets). Blocs et accessoires : 2 InstancedMesh. Pièces de voitures : 1 draw call chacune. Mesure headless au parking : 125 draw calls, 430 k triangles ombres comprises.
+
+## Crédits
+
+- Personnages et animations : Quaternius (CC0).
+- Voitures : « PSX Style Cars » de GGBotNet (CC0).
+- Murs et clôtures : « PSX style modular walls & fences » de valsekamerplant (CC0 selon la page du pack ; textures issues de textures.com d'après l'auteur).
 
 ## Points de vigilance
 

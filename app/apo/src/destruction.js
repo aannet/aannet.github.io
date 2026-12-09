@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { G, groups, ALL, COVER_HP, PHYS_BUDGET, BARREL } from './config.js';
-import { carModel } from './kit.js';
 
 // Couverts pré-fracturés en blocs (un seul InstancedMesh pour tous les blocs),
 // débris dynamiques, accessoires poussables et barils explosifs.
@@ -9,8 +8,8 @@ const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _s = new THREE.Vector3
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class Destruction {
-  constructor(scene, phys, heightAt = () => 0) {
-    this.phys = phys; this.heightAt = heightAt; this.scene = scene;
+  constructor(scene, phys, heightAt = () => 0, psx = null) {
+    this.phys = phys; this.heightAt = heightAt; this.scene = scene; this.psx = psx;
     this.carMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.root = new THREE.Group(); scene.add(this.root);
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -19,6 +18,7 @@ export class Destruction {
     const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
     this.cyl = new THREE.InstancedMesh(cylGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), 80);
     this.cyl.count = 0; this.cyl.castShadow = true; this.cyl.receiveShadow = true; this.cyl.frustumCulled = false;
+    this.box.userData.own = this.cyl.userData.own = true;
     this.root.add(this.box, this.cyl);
     this.covers = []; this.chunks = []; this.debris = []; this.barrels = []; this.props = [];
     this.onExplode = null; this.onCoverChanged = null;
@@ -32,19 +32,20 @@ export class Destruction {
   }
 
   // ---------- Couverts ----------
-  // spec: {type, x, z, rot (0|1 = tourné 90°)}
+  // spec: {type, x, z, yaw (radians, orientation libre), ...}. Tout est calculé dans le repère local du couvert.
   addCover(spec) {
     const baseY = this.heightAt(spec.x, spec.z);
-    const cover = { type: spec.type, chunks: [], x: spec.x, z: spec.z, alive: 0, baseY };
-    const rot = !!spec.rot;
+    const yaw = spec.yaw ?? (spec.rot ? Math.PI / 2 : 0);
+    const cover = { type: spec.type, chunks: [], x: spec.x, z: spec.z, alive: 0, baseY, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw) };
+    const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    const toWorld = (lx, lz) => [spec.x + lx * cover.cos + lz * cover.sin, spec.z - lx * cover.sin + lz * cover.cos];
+    const register = (ch) => { this.phys.owner.set(ch.col.handle, { type: 'chunk', chunk: ch }); cover.chunks.push(ch); this.chunks.push(ch); cover.alive++; };
     const add = (lx, ly, lz, sx, sy, sz, color) => {
-      const [wx, wz, ex, ez] = rot ? [spec.x + lz, spec.z + lx, sz, sx] : [spec.x + lx, spec.z + lz, sx, sz];
+      const [wx, wz] = toWorld(lx, lz);
       const pos = new THREE.Vector3(wx, ly + baseY, wz);
-      const idx = this._boxInstance(color, ex, sy, ez, pos);
-      const col = this.phys.addStaticBox(wx, ly + baseY, wz, ex / 2, sy / 2, ez / 2, 0, G.COVER);
-      const ch = { cover, idx, pos, size: new THREE.Vector3(ex, sy, ez), hp: COVER_HP[spec.type], hp0: COVER_HP[spec.type], color, col, state: 'fixed' };
-      this.phys.owner.set(col.handle, { type: 'chunk', chunk: ch });
-      cover.chunks.push(ch); this.chunks.push(ch); cover.alive++;
+      const idx = this._boxInstance(color, sx, sy, sz, pos, quat);
+      const col = this.phys.addStaticBox(wx, ly + baseY, wz, sx / 2, sy / 2, sz / 2, yaw, G.COVER);
+      register({ cover, idx, pos, quat, lpos: new THREE.Vector3(lx, ly, lz), lsize: new THREE.Vector3(sx, sy, sz), half: new THREE.Vector3(sx / 2, sy / 2, sz / 2), hp: COVER_HP[spec.type], hp0: COVER_HP[spec.type], color, col, state: 'fixed' });
     };
     const jit = (c, a = 0.08) => _c.set(c).offsetHSL(0, 0, (Math.random() - 0.5) * a).getHex();
     if (spec.type === 'sandbags') {
@@ -64,61 +65,67 @@ export class Destruction {
       for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++)
         add((i - 1.5) * 0.6, 0.27 + j * 0.52, 0, 0.59, 0.51 - j * 0.04, 0.6 - j * 0.12, jit(0x9a968e, 0.06));
     } else if (spec.type === 'car') {
-      // trois pièces modélisées (arrière, habitacle, avant), chacune destructible
-      const model = carModel(spec.kind || 'sedan', spec.color || 0x5a6b74, spec.x * 3.1 + spec.z);
-      const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), rot ? Math.PI / 2 : 0);
-      if (spec.flip) q.multiply(new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), Math.PI));
+      // voiture PSX découpée en 3 pièces (arrière, habitacle, avant), chacune destructible
+      const model = this.psx.carPieces(spec.model || 'car1', spec.tint ?? 0.8);
       for (const pc of model.pieces) {
-        const c = pc.bb.getCenter(new THREE.Vector3()), half = pc.bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-        pc.geo.translate(-c.x, -c.y, -c.z);
-        const pos = c.clone().applyQuaternion(q).add(_v.set(spec.x, baseY, spec.z));
-        const mat = this.carMat.clone();
-        const mesh = new THREE.Mesh(pc.geo, mat); mesh.position.copy(pos); mesh.quaternion.copy(q);
-        mesh.castShadow = true; mesh.receiveShadow = true; this.root.add(mesh);
-        const wHalf = half.clone().applyQuaternion(q); wHalf.set(Math.abs(wHalf.x), half.y, Math.abs(wHalf.z));
-        const col = this.phys.addStaticBox(pos.x, pos.y, pos.z, wHalf.x, wHalf.y, wHalf.z, 0, G.COVER);
-        const ch = { cover, idx: -1, mesh, mat, half, pos, size: wHalf.clone().multiplyScalar(2), hp: COVER_HP.car, hp0: COVER_HP.car, color: 0xffffff, col, state: 'fixed' };
-        this.phys.owner.set(col.handle, { type: 'chunk', chunk: ch });
-        cover.chunks.push(ch); this.chunks.push(ch); cover.alive++;
+        if (!pc.parts.length) continue;
+        const c = pc.bb.getCenter(new THREE.Vector3()), size = pc.bb.getSize(new THREE.Vector3());
+        const [wx, wz] = toWorld(c.x, c.z);
+        const pos = new THREE.Vector3(wx, baseY + c.y, wz);
+        const mesh = pc.make(); mesh.position.copy(pos); mesh.quaternion.copy(quat); this.root.add(mesh);
+        const half = size.clone().multiplyScalar(0.5);
+        const col = this.phys.addStaticBox(wx, pos.y, wz, half.x, half.y, half.z, yaw, G.COVER);
+        register({ cover, idx: -1, mesh, pos, quat, lpos: c, lsize: size, half, hp: COVER_HP.car, hp0: COVER_HP.car, color: 0xffffff, col, state: 'fixed' });
       }
-      cover.wheels = model.wheels.map(([a, y, b]) => _v.set(a, y, b).applyQuaternion(q).add(new THREE.Vector3(spec.x, baseY, spec.z)).clone());
-      cover.rot = rot;
     }
     this.covers.push(cover);
     return cover;
   }
 
-  // Boîte englobante des blocs encore utiles comme couvert (haut > 0.7 m)
+  // Boîte (repère local) des blocs encore utiles comme couvert (haut > 0.7 m)
   coverBox(cover) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, top = 0, n = 0;
     for (const ch of cover.chunks) {
       if (ch.state !== 'fixed') continue;
-      const t = ch.pos.y + ch.size.y / 2 - cover.baseY; top = Math.max(top, t);
+      const t = ch.lpos.y + ch.lsize.y / 2; top = Math.max(top, t);
       if (t < 0.7) continue;
       n++;
-      x0 = Math.min(x0, ch.pos.x - ch.size.x / 2); x1 = Math.max(x1, ch.pos.x + ch.size.x / 2);
-      z0 = Math.min(z0, ch.pos.z - ch.size.z / 2); z1 = Math.max(z1, ch.pos.z + ch.size.z / 2);
+      x0 = Math.min(x0, ch.lpos.x - ch.lsize.x / 2); x1 = Math.max(x1, ch.lpos.x + ch.lsize.x / 2);
+      z0 = Math.min(z0, ch.lpos.z - ch.lsize.z / 2); z1 = Math.max(z1, ch.lpos.z + ch.lsize.z / 2);
     }
     return n ? { x0, x1, z0, z1, top } : null;
   }
+  // Rectangle monde englobant (grille de navigation)
+  coverWorldRect(cover) {
+    const b = this.coverBox(cover); if (!b) return null;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [lx, lz] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) {
+      const wx = cover.x + lx * cover.cos + lz * cover.sin, wz = cover.z - lx * cover.sin + lz * cover.cos;
+      x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz);
+    }
+    return [x0, z0, x1, z1];
+  }
 
-  // Face d'un couvert vue depuis p (null si le couvert n'est plus utilisable)
+  // Face d'un couvert vue depuis p : point le plus proche (monde), normale (monde), hauteur utile
   coverInfoFrom(c, p) {
     const b = this.coverBox(c); if (!b) return null;
-    const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1));
-    const d = Math.hypot(p.x - cx, p.z - cz);
-    const dx = p.x < b.x0 ? p.x - b.x0 : p.x > b.x1 ? p.x - b.x1 : 0;
-    const dz = p.z < b.z0 ? p.z - b.z0 : p.z > b.z1 ? p.z - b.z1 : 0;
-    let normal, a0, a1, axis, planeV;
-    if (Math.abs(dz) >= Math.abs(dx)) { normal = new THREE.Vector3(0, 0, Math.sign(dz || p.z - (b.z0 + b.z1) / 2) || -1); axis = 'x'; a0 = b.x0; a1 = b.x1; planeV = normal.z > 0 ? b.z1 : b.z0; }
-    else { normal = new THREE.Vector3(Math.sign(dx), 0, 0); axis = 'z'; a0 = b.z0; a1 = b.z1; planeV = normal.x > 0 ? b.x1 : b.x0; }
-    return { cover: c, d, cx, cz, normal, axis, a0, a1, planeV, top: b.top };
+    const dx0 = p.x - c.x, dz0 = p.z - c.z;
+    const lx = dx0 * c.cos - dz0 * c.sin, lz = dx0 * c.sin + dz0 * c.cos; // inverse de la rotation
+    const qx = Math.max(b.x0, Math.min(lx, b.x1)), qz = Math.max(b.z0, Math.min(lz, b.z1));
+    const d = Math.hypot(lx - qx, lz - qz);
+    const ox = lx < b.x0 ? lx - b.x0 : lx > b.x1 ? lx - b.x1 : 0;
+    const oz = lz < b.z0 ? lz - b.z0 : lz > b.z1 ? lz - b.z1 : 0;
+    let nx = 0, nz = 0;
+    if (Math.abs(oz) >= Math.abs(ox)) nz = Math.sign(oz || lz - (b.z0 + b.z1) / 2) || -1; else nx = Math.sign(ox);
+    const normal = new THREE.Vector3(nx * c.cos + nz * c.sin, 0, -nx * c.sin + nz * c.cos);
+    return { cover: c, d, cx: c.x + qx * c.cos + qz * c.sin, cz: c.z - qx * c.sin + qz * c.cos, normal, top: b.top };
   }
 
   // Le couvert le plus proche utilisable depuis p, avec la face côté p.
   findCover(p, maxDist = 1.15) {
     let best = null;
     for (const c of this.covers) {
+      if (Math.abs(c.x - p.x) > 6 || Math.abs(c.z - p.z) > 6) continue;
       const info = this.coverInfoFrom(c, p);
       if (info && info.d <= maxDist && (!best || info.d < best.d)) best = info;
     }
@@ -129,7 +136,7 @@ export class Destruction {
     if (ch.state !== 'fixed') return;
     ch.hp -= dmg;
     const k = Math.max(0.35, ch.hp / ch.hp0);
-    if (ch.mesh) ch.mat.color.setScalar(0.55 + 0.45 * k);
+    if (ch.mesh) for (const m of ch.mesh.userData.mats) m.color.setScalar(ch.mesh.userData.tint * (0.5 + 0.5 * k));
     else { this.box.setColorAt(ch.idx, _c.set(ch.color).multiplyScalar(0.55 + 0.45 * k)); this.box.instanceColor.needsUpdate = true; }
     if (ch.hp <= 0) this.release(ch, dir, 1);
   }
@@ -140,11 +147,11 @@ export class Destruction {
     this.phys.removeCollider(ch.col);
     ch.cover.alive--;
     // ce qui reposait dessus tombe aussi
-    const top = ch.pos.y + ch.size.y / 2;
+    const top = ch.lpos.y + ch.lsize.y / 2;
     for (const o of ch.cover.chunks) {
-      if (o.state !== 'fixed') continue;
-      const bottom = o.pos.y - o.size.y / 2;
-      if (Math.abs(bottom - top) < 0.08 && Math.abs(o.pos.x - ch.pos.x) < (o.size.x + ch.size.x) / 2 - 0.05 && Math.abs(o.pos.z - ch.pos.z) < (o.size.z + ch.size.z) / 2 - 0.05)
+      if (o.state !== 'fixed' || o.mesh) continue;
+      const bottom = o.lpos.y - o.lsize.y / 2;
+      if (Math.abs(bottom - top) < 0.08 && Math.abs(o.lpos.x - ch.lpos.x) < (o.lsize.x + ch.lsize.x) / 2 - 0.05 && Math.abs(o.lpos.z - ch.lpos.z) < (o.lsize.z + ch.lsize.z) / 2 - 0.05)
         queueMicrotask(() => this.release(o, dir, power * 0.4));
     }
     this._spawnDebris(ch, dir, power);
@@ -153,9 +160,9 @@ export class Destruction {
 
   _spawnDebris(ch, dir, power) {
     if (this.debris.length >= PHYS_BUDGET.maxDebris) this._killDebris(this.debris[0]);
-    const s = ch.size;
-    const hb = ch.mesh ? [ch.half.x * 0.95, ch.half.y * 0.95, ch.half.z * 0.95] : [s.x / 2 * 0.95, s.y / 2 * 0.95, s.z / 2 * 0.95];
-    const { body } = this.phys.addDynamic(ch.pos, ch.mesh ? ch.mesh.quaternion : null, { box: hb }, { member: G.DEBRIS, density: ch.cover.type === 'concrete' ? 2.2 : 0.9, filter: ALL & ~G.HERO & ~G.ENEMY });
+    const s = ch.lsize;
+    const hb = [ch.half.x * 0.95, ch.half.y * 0.95, ch.half.z * 0.95];
+    const { body } = this.phys.addDynamic(ch.pos, ch.quat, { box: hb }, { member: G.DEBRIS, density: ch.cover.type === 'concrete' ? 2.2 : 0.9, filter: ALL & ~G.HERO & ~G.ENEMY });
     const m = body.mass();
     const d = dir || _v.set(0, 0, 0);
     body.applyImpulse({ x: (d.x * 3 + (Math.random() - 0.5) * 2) * m * power, y: (1.5 + Math.random() * 2) * m * power, z: (d.z * 3 + (Math.random() - 0.5) * 2) * m * power }, true);
