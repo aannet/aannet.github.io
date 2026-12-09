@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.10.1';
+export const VERSION = '0.10.2';
 
 export const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -27,6 +27,6 @@ export const WALKER = { hp: 70, speed: 1.15, attackRange: 1.15, damage: 14, atta
 export const RAIDER = { range: 13, hp: 90, damage: 9, shotDelay: 0.38, burst: [2, 3], hide: [1.3, 2.4], peek: 1.1, spread: 0.06 };
 
 export const COVER_HP = { sandbags: 70, crate: 40, concrete: 140, car: 110 };
-export const PHYS_BUDGET = { maxDebris: 70, debrisLife: 7, maxRagdolls: 4 };
+export const PHYS_BUDGET = { maxDebris: 70, debrisLife: 7, maxRagdolls: 6 };
 
 export const BARREL = { hp: 30, radius: 5.2, damage: 160, heroDamage: 55, impulse: 9 };

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { G, groups, PHYS_BUDGET } from './config.js';
 
-// Ragdoll à 8 corps (morts par explosion ou par salve de fusil), articulé comme un squelette :
+// Ragdoll à 8 corps (toutes les morts : effondrement au pistolet, projection au fusil et à l'explosion), articulé comme un squelette :
 // tous les corps partagent le repère du personnage au moment de la mort (la capsule est tournée dans le corps),
 // si bien qu'une charnière autour de l'axe droit du personnage (−X local) a pour angle zéro la pose de départ.
 // Sens vérifié dans Rapier : angle négatif = pied qui part en arrière (genou qui plie).
@@ -27,9 +27,10 @@ export class Ragdolls {
   constructor(phys) { this.phys = phys; this.list = []; }
 
   // Budget : un nouveau ragdoll ne chasse un ancien que si celui-ci a eu le temps de tomber
-  canSpawn() { return this.list.length < PHYS_BUDGET.maxRagdolls || this.list[0].age > 0.8; }
+  canSpawn() { return this.list.length < PHYS_BUDGET.maxRagdolls || this.list[0].age > 0.6; }
 
-  spawn(char, impulse) {
+  // opts : noise (m/s, écart propre à chaque membre), spin (rotation du buste), buckle (genoux qui lâchent)
+  spawn(char, impulse, { noise = 0, spin = 0, buckle = 0 } = {}) {
     if (this.list.length >= PHYS_BUDGET.maxRagdolls) this.freeze(this.list[0]);
     const w = this.phys.world;
     char.root.updateMatrixWorld(true);
@@ -57,8 +58,10 @@ export class Ragdolls {
       seg.apply = (p, qq) => { seg.p.copy(p); seg.q.copy(qq); };
       this.phys.track(seg);
       rd.segs.push(seg);
-      const m = body.mass(), k = spread * (kind === null || kind === 'spine' ? 1.1 : 0.9);
-      body.applyImpulse({ x: impulse.x * m * k, y: impulse.y * m * k, z: impulse.z * m * k }, true);
+      const m = body.mass(), k = spread * (kind === null || kind === 'spine' ? 1.1 : 0.9), core = kind === null || kind === 'spine';
+      const n = () => (Math.random() - 0.5) * 2 * noise;
+      body.applyImpulse({ x: (impulse.x * k + n()) * m, y: (impulse.y * k + n() * 0.5 - (core ? buckle : 0)) * m, z: (impulse.z * k + n()) * m }, true);
+      if (kind === 'spine' && spin) body.applyTorqueImpulse({ x: 0, y: spin * m * 0.12, z: 0 }, true);
     }
     for (const seg of rd.segs) {
       if (seg.parent < 0) continue;
@@ -100,7 +103,7 @@ export class Ragdolls {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const rd = this.list[i]; rd.age += dt;
       const asleep = rd.segs.every((s) => s.body.isSleeping());
-      if (rd.age > 5 || (rd.age > 1.5 && asleep)) this.freeze(rd);
+      if (rd.age > 4.5 || (rd.age > 1.3 && asleep)) this.freeze(rd);
     }
   }
 

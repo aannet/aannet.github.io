@@ -369,12 +369,19 @@ class Enemy extends Actor {
     this.dead = true;
     this.removePhysics();
     this.game.onEnemyKilled(this);
-    if ((explosive || power > 0.7) && this.game.ragdolls.canSpawn()) {
+    if (this.game.ragdolls.canSpawn()) {
       // pas de stopAll : arrêter le mixer remettrait le squelette en T-pose avant la lecture des os
       this.ragdoll = true;
-      const imp = explosive ? (dir || new THREE.Vector3(0, 0, 1)).clone().setY(0).normalize().multiplyScalar(4.5).setY(4)
-        : (dir || new THREE.Vector3(0, 0, 1)).clone().setY(0).normalize().multiplyScalar(2.6 + power * 1.9).setY(1.5 + power * 0.6); // salve : projeté en arrière
-      this.game.ragdolls.spawn(this.char, imp);
+      const d = (dir || new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).negate()).clone().setY(0).normalize();
+      if (explosive) this.game.ragdolls.spawn(this.char, d.multiplyScalar(4.5).setY(4), { noise: 0.6, spin: rnd(-4, 4) });
+      else if (power > 0.7) this.game.ragdolls.spawn(this.char, d.multiplyScalar(2.6 + power * 1.9).setY(1.5 + power * 0.6), { noise: 0.4, spin: rnd(-3, 3) }); // salve : projeté en arrière
+      else { // pistolet : le corps s'effondre sur place, chaque chute est tirée au sort
+        const lat = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(rnd(-0.6, 0.6)), r = Math.random();
+        const imp = d.multiplyScalar(rnd(0.15, 0.9)).add(lat).setY(rnd(-0.4, 0.25));
+        this.game.ragdolls.spawn(this.char, imp, r < 0.35 ? { buckle: rnd(0.8, 1.6), noise: 0.35 } // genoux qui lâchent
+          : r < 0.65 ? { spin: rnd(-6, 6), noise: 0.3 }                                              // pivote en tombant
+          : { noise: rnd(0.2, 0.6) });                                                               // bascule
+      }
     } else {
       this.anim.play('F', 'death', { once: true, fade: 0.1, speed: explosive ? 1.6 : 1.2 });
       this.anim.cur.L?.fadeOut(0.1); this.anim.cur.U?.fadeOut(0.1);
