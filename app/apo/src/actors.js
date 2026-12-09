@@ -4,7 +4,8 @@ import { makeCharacter, Animator } from './assets.js';
 import { G, groups, HERO, WALKER, RAIDER } from './config.js';
 import { vibrate } from './haptics.js';
 
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const lerpAngle = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 const yawOf = (x, z) => Math.atan2(x, z);
@@ -62,7 +63,8 @@ export class Hero extends Actor {
     super(game, 'hero', x, z, { member: G.HERO, filter: G.STATIC | G.COVER | G.ENEMY | G.PROP, layered: true });
     this.hp = HERO.hp; this.ammo = HERO.mag; this.reserve = HERO.reserve;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
-    this.cover = null; this.coverTarget = null; this.peeking = false; this.coverCandidate = null;
+    this.cover = null; this.peeking = false; this.hidden = false; this.nearCover = null;
+    this.lean = 0; this.leanTarget = 0; this.leanSide = 1;
     this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
@@ -88,96 +90,56 @@ export class Hero extends Actor {
       if (this.reloading <= 0) { const n = Math.min(HERO.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
     } else if ((input.reloadTap && this.ammo < HERO.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
 
-    // Couverture : entrée / sortie
-    this.coverCandidate = this.cover || this.slide ? null : g.dest.findCover(this.pos);
-    if (input.coverTap && !this.slide) {
-      if (this.cover) this.leaveCover();
-      else if (this.coverCandidate) this.enterCover(this.coverCandidate);
-    }
-    if (this.cover && !g.dest.coverBox(this.cover.cover)) this.leaveCover();
-
-    // Glissade : roulade libre dans la direction du stick (sinon devant soi, ou le long du couvert)
+    // Glissade : roulade libre dans la direction du stick (sinon devant soi)
     this.rollCd -= dt; this.rollBuf -= dt;
     if (input.slideTap) this.rollBuf = 0.35; // appui mémorisé : pas de tap perdu pendant une roulade
     if (this.rollBuf > 0 && !this.slide && this.rollCd <= 0) {
       this.rollBuf = 0;
-      let dx, dz;
-      if (mag > 0.3) { dx = mx / mag; dz = mz / mag; }
-      else if (this.cover) { const c = this.cover; const t = c.axis === 'x' ? [this.lastAlong, 0] : [0, this.lastAlong]; dx = t[0]; dz = t[1]; }
-      else { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); }
-      this.startRoll(dx, dz);
+      if (mag > 0.3) this.startRoll(mx / mag, mz / mag); else this.startRoll(Math.sin(this.yaw), Math.cos(this.yaw));
     }
     if (this.slide) {
       const sl = this.slide; sl.t += dt;
       const k = sl.t / HERO.rollTime;
-      if (k >= 1) {
-        this.slide = null; this.rollCd = 0.12;
-        // fin de roulade contre un couvert situé dans la direction du mouvement : on s'y colle
-        const info = g.dest.findCover(this.pos, 1.2);
-        if (info) {
-          const vx = info.cx - this.pos.x, vz = info.cz - this.pos.z, d = Math.hypot(vx, vz) || 1;
-          if ((vx * sl.dx + vz * sl.dz) / d > 0.5) { this.enterCover(info, true); vibrate(30); g.fx.shake = Math.max(g.fx.shake, 0.15); }
-        }
-      } else {
+      if (k >= 1) { this.slide = null; this.rollCd = 0.12; }
+      else {
         const v = HERO.rollDist / HERO.rollTime * (1.35 - 0.7 * k);
         this.move(sl.dx * v * dt, sl.dz * v * dt);
         this.faceTo(yawOf(sl.dx, sl.dz), dt, 30);
+        this.leanTarget = 0; this.hidden = false;
         return;
       }
     }
 
-    if (this.coverTarget) { // glissade vers le couvert
-      _v.subVectors(this.coverTarget, this.pos); const d = _v.length();
-      if (d < 0.06) { this.coverTarget = null; }
-      else { _v.multiplyScalar(Math.min(1, 9 * dt / d)); this.move(_v.x, _v.z); }
-      this.faceTo(yawOf(-this.cover.normal.x, -this.cover.normal.z), dt, 16);
-      this.anim.play('L', 'crouch', { fade: 0.12 }); this.anim.play('U', 'crouch', { fade: 0.12 });
-      return;
-    }
+    // Couvert = pencher pour tirer. Pas de bouton ni d'accroche :
+    // - en visée, si un obstacle haut bloque la ligne de tir, le héros se penche du côté dégagé ;
+    // - un obstacle bas se tire par-dessus (on se relève) ;
+    // - à l'arrêt sans viser contre un couvert bas, on s'accroupit derrière.
+    this.nearCover = g.dest.findCover(this.pos, 0.95);
+    const low = this.nearCover && this.nearCover.top < 1.35 ? this.nearCover : null;
+    if (aiming && this.reloading <= 0) this.computeLean(); else this.leanTarget = 0;
+    this.hidden = !aiming && !!low && mag < 0.15;
+    this.peeking = aiming && (!!low || Math.abs(this.leanTarget) > 0);
 
-    if (this.cover) {
-      const c = this.cover, n = c.normal;
-      // sortie en poussant franchement vers l'arrière
-      if (mag > 0.6 && (mx * n.x + mz * n.z) / mag > 0.75) { this.leaveCover(); return; }
-      this.peeking = aiming && this.reloading <= 0;
-      const along = c.axis === 'x' ? mx : mz;
-      if (Math.abs(along) > 0.2) this.lastAlong = Math.sign(along);
-      let step = this.peeking ? 0 : along * HERO.coverSpeed * dt;
-      const cur = c.axis === 'x' ? this.pos.x : this.pos.z;
-      const box = g.dest.coverBox(c.cover);
-      const a0 = (c.axis === 'x' ? box.x0 : box.z0) + 0.15, a1 = (c.axis === 'x' ? box.x1 : box.z1) - 0.15;
-      step = Math.max(a0 - cur, Math.min(a1 - cur, step));
-      const plane = (c.axis === 'x' ? (n.z > 0 ? box.z1 : box.z0) : (n.x > 0 ? box.x1 : box.x0)) + (c.axis === 'x' ? n.z : n.x) * (this.r + 0.1);
-      const curP = c.axis === 'x' ? this.pos.z : this.pos.x;
-      const corr = plane - curP;
-      if (c.axis === 'x') this.move(step, corr); else this.move(corr, step);
-      if (this.peeking) {
-        this.faceTo(yawOf(this.aimDir.x, this.aimDir.z), dt, 18);
-        this.anim.play('L', 'idle', { fade: 0.1 }); this.anim.play('U', 'aim', { fade: 0.08 });
-      } else {
-        this.faceTo(yawOf(-n.x, -n.z), dt, 10);
-        const moving = Math.abs(step) > 0.0005;
-        this.anim.play('L', moving ? 'crouchWalk' : 'crouch', { fade: 0.15 });
-        this.anim.play('U', this.reloading > 0 ? 'reload' : (moving ? 'crouchWalk' : 'crouch'), { fade: 0.15, speed: this.reloading > 0 ? 1.3 : 1 });
-      }
+    const speed = aiming ? HERO.aimSpeed : HERO.speed;
+    if (mag > 0.05) this.move(mx / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4), mz / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4));
+    if (aiming) {
+      this.faceTo(yawOf(this.aimDir.x, this.aimDir.z), dt, 18);
+      const back = mag > 0.1 && (mx * this.aimDir.x + mz * this.aimDir.z) / mag < -0.3;
+      this.anim.play('L', mag > 0.1 ? 'walk' : 'idle', { speed: back ? -1 : 1.1 });
+      this.anim.play('U', this.reloading > 0 ? 'reload' : 'aim', { fade: 0.1, speed: this.reloading > 0 ? 1.3 : 1 });
+    } else if (this.hidden) {
+      this.faceTo(yawOf(low.cx - this.pos.x, low.cz - this.pos.z), dt, 8);
+      this.anim.play('L', 'crouch', { fade: 0.15 });
+      this.anim.play('U', this.reloading > 0 ? 'reload' : 'crouch', { fade: 0.15, speed: this.reloading > 0 ? 1.3 : 1 });
     } else {
-      this.peeking = false;
-      const speed = aiming ? HERO.aimSpeed : HERO.speed;
-      if (mag > 0.05) this.move(mx / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4), mz / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4));
-      if (aiming) {
-        this.faceTo(yawOf(this.aimDir.x, this.aimDir.z), dt, 18);
-        const back = mag > 0.1 && (mx * this.aimDir.x + mz * this.aimDir.z) / mag < -0.3;
-        this.anim.play('L', mag > 0.1 ? 'walk' : 'idle', { speed: back ? -1 : 1.1 });
-        this.anim.play('U', this.reloading > 0 ? 'reload' : 'aim', { fade: 0.1, speed: this.reloading > 0 ? 1.3 : 1 });
-      } else {
-        if (mag > 0.1) this.faceTo(yawOf(mx, mz), dt, 12);
-        const loco = mag < 0.1 ? 'idle' : mag < 0.55 ? 'walk' : 'jog';
-        this.anim.play('L', loco, { speed: loco === 'jog' ? 1.05 : 1 });
-        this.anim.play('U', this.reloading > 0 ? 'reload' : (mag < 0.1 ? 'pistolIdle' : loco), { speed: this.reloading > 0 ? 1.3 : 1 });
-      }
+      if (mag > 0.1) this.faceTo(yawOf(mx, mz), dt, 12);
+      const loco = mag < 0.1 ? 'idle' : mag < 0.55 ? 'walk' : 'jog';
+      this.anim.play('L', loco, { speed: loco === 'jog' ? 1.05 : 1 });
+      this.anim.play('U', this.reloading > 0 ? 'reload' : (mag < 0.1 ? 'pistolIdle' : loco), { speed: this.reloading > 0 ? 1.3 : 1 });
     }
 
-    if (aiming && input.fireHeld && this.fireCd <= 0 && this.reloading <= 0 && this.ammo > 0) this.fire();
+    const leanReady = Math.abs(this.lean - this.leanTarget) < 0.3; // on attend d'être penché pour tirer
+    if (aiming && leanReady && input.fireHeld && this.fireCd <= 0 && this.reloading <= 0 && this.ammo > 0) this.fire();
 
     // Ramassables
     for (const p of g.pickups) {
@@ -190,7 +152,6 @@ export class Hero extends Actor {
   }
 
   startRoll(dx, dz) {
-    this.leaveCover();
     this.slide = { dx, dz, t: 0 };
     this.anim.play('L', 'roll', { once: true, restart: true, fade: 0.06, speed: 1.46 / HERO.rollTime });
     this.anim.play('U', 'roll', { once: true, restart: true, fade: 0.06, speed: 1.46 / HERO.rollTime });
@@ -198,17 +159,44 @@ export class Hero extends Actor {
     this.game.audio.click(); vibrate(18);
   }
 
-  enterCover(info, silent = false) {
-    this.cover = info;
-    const n = info.normal;
-    const box = this.game.dest.coverBox(info.cover);
-    const t = new THREE.Vector3();
-    if (info.axis === 'x') t.set(Math.max(box.x0 + 0.2, Math.min(box.x1 - 0.2, this.pos.x)), 0, (n.z > 0 ? box.z1 : box.z0) + n.z * (this.r + 0.1));
-    else t.set((n.x > 0 ? box.x1 : box.x0) + n.x * (this.r + 0.1), 0, Math.max(box.z0 + 0.2, Math.min(box.z1 - 0.2, this.pos.z)));
-    this.coverTarget = t;
-    if (!silent) { this.game.audio.click(); vibrate(20); }
+  right(out) { return out.set(-this.aimDir.z, 0, this.aimDir.x); }
+
+  // Ligne de tir bloquée par un obstacle haut ? On cherche le côté où l'on peut se pencher.
+  computeLean() {
+    const g = this.game, f = this.aimDir, flt = groups(0xffff, G.STATIC | G.COVER);
+    const o = { x: this.pos.x, y: this.pos.y + 1.38, z: this.pos.z };
+    if (!g.phys.raycast(o, f, 1.3, flt)) { this.leanTarget = 0; return; }
+    const r = this.right(_w);
+    for (const side of [this.leanSide, -this.leanSide]) {
+      const lat = { x: r.x * side, y: 0, z: r.z * side };
+      if (g.phys.raycast(o, lat, 0.7, flt)) continue;                       // pas la place de se décaler
+      const o2 = { x: o.x + lat.x * 0.6, y: o.y, z: o.z + lat.z * 0.6 };
+      if (g.phys.raycast(o2, f, 2.2, flt)) continue;                        // toujours bloqué
+      this.leanTarget = side; this.leanSide = side; return;
+    }
+    this.leanTarget = 0;
   }
-  leaveCover() { this.cover = null; this.coverTarget = null; this.peeking = false; }
+
+  // Point du corps exposé aux tirs ennemis
+  targetPoint(out) {
+    if (this.hidden) return out.set(this.pos.x, this.pos.y + 0.85, this.pos.z);
+    const r = this.right(_d);
+    return out.set(this.pos.x + r.x * this.lean * 0.55, this.pos.y + 1.3, this.pos.z + r.z * this.lean * 0.55);
+  }
+
+  // Décalage latéral et inclinaison du buste, appliqués après l'animation
+  applyLean(dt) {
+    this.lean += (this.leanTarget - this.lean) * Math.min(1, dt * 12);
+    if (Math.abs(this.lean) < 0.01) return;
+    const r = this.right(_w);
+    this.char.root.position.addScaledVector(r, this.lean * 0.22);
+    const spine = this.char.bones.spine_02; if (!spine) return;
+    spine.parent.getWorldQuaternion(_q1);
+    const axis = _d.set(this.aimDir.x, 0, this.aimDir.z).applyQuaternion(_q1.invert());
+    spine.quaternion.premultiply(_q2.setFromAxisAngle(axis.normalize(), this.lean * 0.38));
+  }
+
+  updateVisual(dt) { super.updateVisual(dt); if (!this.dead) this.applyLean(dt); }
 
   startReload() {
     if (this.reloading > 0 || this.reserve <= 0 || this.ammo >= HERO.mag) { if (this.ammo === 0 && this.fireCd <= 0) { this.game.audio.click(); this.fireCd = 0.4; } return; }
@@ -219,7 +207,8 @@ export class Hero extends Actor {
   // Cibles assistées : ennemis vivants et barils intacts, la plus alignée avec la visée gagne.
   aimSolution() {
     const g = this.game;
-    const origin = new THREE.Vector3(this.pos.x + this.aimDir.x * 0.45, this.pos.y + 1.38, this.pos.z + this.aimDir.z * 0.45);
+    const r = this.right(_t), lo = this.lean * 0.6;
+    const origin = new THREE.Vector3(this.pos.x + this.aimDir.x * 0.4 + r.x * lo, this.pos.y + 1.38, this.pos.z + this.aimDir.z * 0.4 + r.z * lo);
     const dir = this.aimDir.clone();
     const cone = Math.cos(HERO.aimAssistDeg * Math.PI / 180);
     let best = null, bestScore = -1;
@@ -243,7 +232,7 @@ export class Hero extends Actor {
 
   // On tire par-dessus son propre couvert : ses blocs sont ignorés par la balle du héros.
   shotFilter() {
-    const own = this.cover?.cover;
+    const own = this.nearCover && this.nearCover.top < 1.6 ? this.nearCover.cover : null; // on tire par-dessus un couvert bas, pas à travers un van
     if (!own) return null;
     const owner = this.game.phys.owner;
     return (col) => { const o = owner.get(col.handle); return !(o && o.type === 'chunk' && o.chunk.cover === own); };
@@ -270,11 +259,11 @@ export class Hero extends Actor {
     if (this.hp <= 0) { this.hp = 0; this.die(); }
   }
   die() {
-    this.dead = true; this.leaveCover();
+    this.dead = true; this.slide = null; this.lean = 0;
     this.anim.stopAll(); this.anim.play('F', 'death', { once: true, fade: 0.1 });
     this.game.onHeroDead();
   }
-  aimHeight() { return this.cover && !this.peeking ? 0.85 : 1.3; }
+  aimHeight() { return this.hidden ? 0.85 : 1.3; }
 }
 
 // ------------------------------------------------------------------ Ennemis
@@ -387,9 +376,9 @@ export class Raider extends Enemy {
     const g = this.game, h = g.hero;
     const f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const origin = new THREE.Vector3(this.pos.x + f.x * 0.45, this.pos.y + 1.38, this.pos.z + f.z * 0.45);
-    const target = new THREE.Vector3(h.pos.x, h.pos.y + h.aimHeight(), h.pos.z);
+    const target = h.targetPoint(new THREE.Vector3());
     const dir = target.clone().sub(origin); const td = dir.length(); dir.divideScalar(td);
-    const spread = RAIDER.spread * (h.slide ? 2.4 : h.cover ? 1 : 1.4) * (1 + dist / 25);
+    const spread = RAIDER.spread * (h.slide ? 2.4 : h.hidden || Math.abs(h.lean) > 0.3 ? 1 : 1.4) * (1 + dist / 25);
     dir.x += rnd(-spread, spread); dir.y += rnd(-spread, spread) * 0.4; dir.z += rnd(-spread, spread); dir.normalize();
     const hit = g.phys.raycast(origin, dir, td + 6, groups(0xffff, G.STATIC | G.COVER | G.PROP | G.DEBRIS | G.GROUND));
     // le héros est touché si rien ne bloque avant lui et si la balle passe près de son axe

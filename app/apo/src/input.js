@@ -83,7 +83,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && !document.body.classList.contains('menu')) { e.preventDefault(); e.target.blur(); }
       this.keys.add(e.code);
-      if (e.code === 'Space') this.coverTap = true;
+      if (e.code === 'Space') this.slideTap = true;
       if (e.code === 'KeyR') this.reloadTap = true;
       if (e.code === 'KeyE') this.slideTap = true;
     });
@@ -116,7 +116,7 @@ export class Input {
       if (rx || ry) { this.aim.x = rx; this.aim.y = -ry; this.padAim = true; }
       else if (this.padAim) { this.aim.x = 0; this.aim.y = 0; this.padAim = false; }
       const b = (i) => p.buttons[i] && p.buttons[i].pressed;
-      if (b(0) && !this._a) this.coverTap = true; this._a = b(0);
+      if (b(0) && !this._a) this.slideTap = true; this._a = b(0);
       if (b(2) && !this._x) this.reloadTap = true; this._x = b(2);
       if (b(1) && !this._b) this.slideTap = true; this._b = b(1);
       this.padFire = b(7) || b(5);

@@ -65,7 +65,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     game.frame(dt);
     // ligne de visée
     const h = game.hero, al = game.aimLine;
-    al.visible = game.state === 'play' && input.aim.active && !h.dead && h.reloading <= 0 && (!h.cover || h.peeking);
+    al.visible = game.state === 'play' && input.aim.active && !h.dead && h.reloading <= 0 && !h.slide;
     if (al.visible) {
       const sol = h.aimSolution();
       const hit = game.phys.raycast(sol.origin, sol.dir, 16, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.GROUND), null, h.shotFilter());
@@ -101,7 +101,6 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
     el.addEventListener('mousedown', (e) => { e.stopPropagation(); fn(); });
   };
-  press($('btnCover'), () => { input.coverTap = true; });
   press($('btnReload'), () => { input.reloadTap = true; });
   press($('btnSlide'), () => { input.slideTap = true; });
   const vibeLabel = () => { $('btnVibe').textContent = vibrationOn() ? 'Vibration : oui' : 'Vibration : non'; };

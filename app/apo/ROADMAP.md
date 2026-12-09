@@ -28,6 +28,7 @@
 ## M2 — Vertical slice
 
 - [x] v0.3.0 : terrain en relief (heightfield), trottoirs surélevés, sol peint, kit de décor procédural, voitures modélisées destructibles par pièces, niveau 1 redessiné (côte, carrefour, parking en contrebas, quai), ambiance jour gris paramétrable par niveau
+- [x] v0.3.1 : le couvert devient « se pencher pour tirer » (accroupi auto derrière un couvert bas, penché auto derrière un obstacle haut, plus de bouton Couvert)
 - [ ] Autres ambiances : nuit éclairée (lampadaires, lampe torche), crépuscule
 
 - [ ] Niveau linéaire complet de 5 à 10 min (le niveau 1 en fait environ 4)

@@ -7,7 +7,7 @@ export class HUD {
     this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve');
     this.obj = this.$('objective'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
-    this.coverBtn = this.$('btnCover'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
+    this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
     this.$('ver').textContent = 'v' + VERSION;
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.banT = 0; this.dbgT = 0;
     this.onRestart = null;
@@ -29,9 +29,8 @@ export class HUD {
     this.ammo.textContent = h.reloading > 0 ? '…' : String(h.ammo);
     this.res.textContent = String(h.reserve);
     this.ammo.classList.toggle('empty', h.ammo === 0);
-    const canCover = !!(h.cover || h.coverCandidate) && !h.dead;
-    this.coverBtn.classList.toggle('show', canCover);
-    this.coverBtn.textContent = h.cover ? 'Sortir' : 'Couvert';
+    const st = h.dead ? '' : h.hidden ? 'À couvert' : Math.abs(h.lean) > 0.3 ? 'Penché' : '';
+    if (this.badge.textContent !== st) { this.badge.textContent = st; this.badge.classList.toggle('show', !!st); }
     this.slideBtn.classList.toggle('show', g.state === 'play' && !h.dead && !h.slide);
     this.reloadBtn.classList.toggle('show', h.ammo < 12 && h.reserve > 0 && h.reloading <= 0 && !h.dead);
     const alive = g.enemies.filter((e) => !e.dead && e.encounter?.started).length;
