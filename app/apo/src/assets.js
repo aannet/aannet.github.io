@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Chargement avec progression réelle (octets reçus).
 export async function loadAssets(onProgress) {
@@ -95,8 +96,10 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 }
 
 const gunGeo = (() => {
-  const g = new THREE.BoxGeometry(0.045, 0.2, 0.06); g.translate(0, 0.05, 0);
-  return g;
+  // pistolet : culasse le long de +Y local, crosse vers -Z local (vers le bas une fois en main)
+  const slide = new THREE.BoxGeometry(0.04, 0.2, 0.05); slide.translate(0, 0.07, 0);
+  const grip = new THREE.BoxGeometry(0.036, 0.055, 0.11); grip.rotateX(-0.25); grip.translate(0, -0.005, -0.06);
+  return mergeGeometries([slide, grip]);
 })();
 const gunMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1c });
 
@@ -129,8 +132,8 @@ export function makeCharacter(assets, kind, female = false) {
   });
   if (kind !== 'zombie' && bones.hand_r) {
     const gun = new THREE.Mesh(gunGeo, gunMat);
-    gun.position.set(-0.02, 0.09, 0.05);
-    gun.rotation.set(-1.45, 0, 0);
+    gun.position.set(-0.01, 0.05, 0.04);
+    gun.rotation.set(-0.22, -0.025, -0.031); // calculé pour la pose de visée : canon vers l'avant, crosse vers le bas
     gun.castShadow = true;
     bones.hand_r.add(gun);
   }

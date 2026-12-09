@@ -194,8 +194,8 @@ export class Game {
     const lead = h.peeking || this.input.aim.active ? 2.2 : 1.2;
     const fwd = this.input.aim.active ? h.aimDir : _v.set(Math.sin(h.yaw), 0, Math.cos(h.yaw));
     const tx = h.char.root.position.x + fwd.x * lead, tz = h.char.root.position.z + fwd.z * lead + 0.6;
-    this.camTarget.x += (tx - this.camTarget.x) * Math.min(1, dt * 4);
-    this.camTarget.z += (tz - this.camTarget.z) * Math.min(1, dt * 4);
+    this.camTarget.x += (tx - this.camTarget.x) * Math.min(1, dt * 6);
+    this.camTarget.z += (tz - this.camTarget.z) * Math.min(1, dt * 6);
     this.camTarget.y += (h.char.root.position.y + 0.8 - this.camTarget.y) * Math.min(1, dt * 5);
     const off = this._camOffset();
     this.camPos.copy(this.camTarget).add(off);

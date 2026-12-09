@@ -30,6 +30,8 @@
 - [x] v0.3.0 : terrain en relief (heightfield), trottoirs surélevés, sol peint, kit de décor procédural, voitures modélisées destructibles par pièces, niveau 1 redessiné (côte, carrefour, parking en contrebas, quai), ambiance jour gris paramétrable par niveau
 - [x] v0.3.1 : le couvert devient « se pencher pour tirer » (accroupi auto derrière un couvert bas, penché auto derrière un obstacle haut, plus de bouton Couvert)
 - [x] v0.3.2 : déplacement accroupi le long d'un couvert bas
+- [x] v0.4.0 : déplacement arme en joue, cadence des pas calée sur la vitesse, torsion bassin/buste pour les pas latéraux, héros plus rapide, pistolet correctement tenu
+- [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade
 - [ ] Autres ambiances : nuit éclairée (lampadaires, lampe torche), crépuscule
 
 - [ ] Niveau linéaire complet de 5 à 10 min (le niveau 1 en fait environ 4)

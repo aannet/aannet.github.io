@@ -9,6 +9,8 @@ const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const lerpAngle = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 const yawOf = (x, z) => Math.atan2(x, z);
+// vitesse au sol naturelle de chaque clip (m/s), mesurée sur la foulée : sert à caler la cadence des pas
+const LOCO = { walk: 1.05, jog: 3.2, sprint: 4.6, crouchWalk: 0.85 };
 
 // Base commune : corps cinématique Rapier + contrôleur de personnage + modèle animé interpolé.
 class Actor {
@@ -64,7 +66,7 @@ export class Hero extends Actor {
     this.hp = HERO.hp; this.ammo = HERO.mag; this.reserve = HERO.reserve;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
     this.cover = null; this.peeking = false; this.hidden = false; this.nearCover = null;
-    this.lean = 0; this.leanTarget = 0; this.leanSide = 1;
+    this.lean = 0; this.leanTarget = 0; this.leanSide = 1; this.twist = 0; this.twistTarget = 0;
     this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
@@ -124,23 +126,32 @@ export class Hero extends Actor {
     this.peeking = aiming && (!!low || Math.abs(this.leanTarget) > 0);
 
     const speed = aiming ? HERO.aimSpeed : this.crouchWalk ? HERO.coverSpeed : HERO.speed;
-    if (mag > 0.05) this.move(mx / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4), mz / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4));
-    if (aiming) {
-      this.faceTo(yawOf(this.aimDir.x, this.aimDir.z), dt, 18);
-      const back = mag > 0.1 && (mx * this.aimDir.x + mz * this.aimDir.z) / mag < -0.3;
-      this.anim.play('L', mag > 0.1 ? 'walk' : 'idle', { speed: back ? -1 : 1.1 });
-      this.anim.play('U', this.reloading > 0 ? 'reload' : 'aim', { fade: 0.1, speed: this.reloading > 0 ? 1.3 : 1 });
-    } else if (this.hidden) {
-      if (this.crouchWalk) this.faceTo(yawOf(mx, mz), dt, 10);
-      else this.faceTo(yawOf(low.cx - this.pos.x, low.cz - this.pos.z), dt, 8);
+    const v = mag > 0.05 ? speed * Math.min(1, mag * 1.4) : 0;
+    if (v > 0) this.move(mx / mag * v * dt, mz / mag * v * dt);
+    this.twistTarget = 0;
+    if (this.hidden) {
+      if (this.crouchWalk) this.faceTo(yawOf(mx, mz), dt, 14);
+      else this.faceTo(yawOf(low.cx - this.pos.x, low.cz - this.pos.z), dt, 10);
       const c = this.crouchWalk ? 'crouchWalk' : 'crouch';
-      this.anim.play('L', c, { fade: 0.15, speed: this.crouchWalk ? 1.15 : 1 });
-      this.anim.play('U', this.reloading > 0 ? 'reload' : c, { fade: 0.15, speed: this.reloading > 0 ? 1.3 : this.crouchWalk ? 1.15 : 1 });
+      const ts = this.crouchWalk ? Math.min(2.2, v / LOCO.crouchWalk) : 1;
+      this.anim.play('L', c, { fade: 0.12, speed: ts });
+      this.anim.play('U', this.reloading > 0 ? 'reload' : c, { fade: 0.12, speed: this.reloading > 0 ? 1.3 : ts });
     } else {
-      if (mag > 0.1) this.faceTo(yawOf(mx, mz), dt, 12);
-      const loco = mag < 0.1 ? 'idle' : mag < 0.55 ? 'walk' : 'jog';
-      this.anim.play('L', loco, { speed: loco === 'jog' ? 1.05 : 1 });
-      this.anim.play('U', this.reloading > 0 ? 'reload' : (mag < 0.1 ? 'pistolIdle' : loco), { speed: this.reloading > 0 ? 1.3 : 1 });
+      // Arme en joue en permanence : le buste vise, les jambes suivent le déplacement.
+      if (!aiming && v > 0) this.aimDir.set(mx / mag, 0, mz / mag);
+      const faceYaw = yawOf(this.aimDir.x, this.aimDir.z);
+      this.faceTo(faceYaw, dt, aiming ? 22 : 16);
+      if (v > 0) {
+        let rel = yawOf(mx, mz) - this.yaw; while (rel > Math.PI) rel -= 2 * Math.PI; while (rel < -Math.PI) rel += 2 * Math.PI;
+        const back = Math.abs(rel) > 1.75; // au-delà de 100° : on recule en gardant la visée
+        let twist = back ? rel - Math.sign(rel) * Math.PI : rel;
+        this.twistTarget = Math.max(-1.0, Math.min(1.0, twist));
+        const clip = v < 1.8 ? 'walk' : 'jog';
+        const ts = Math.max(0.6, Math.min(1.8, v / LOCO[clip])) * (back ? -1 : 1);
+        this.anim.play('L', clip, { fade: 0.12, speed: ts });
+      } else this.anim.play('L', 'idle', { fade: 0.15 });
+      const upper = this.reloading > 0 ? 'reload' : (aiming || v > 0 ? 'aim' : 'pistolIdle');
+      this.anim.play('U', upper, { fade: 0.12, speed: this.reloading > 0 ? 1.3 : 1 });
     }
 
     const leanReady = Math.abs(this.lean - this.leanTarget) < 0.3; // on attend d'être penché pour tirer
@@ -201,7 +212,20 @@ export class Hero extends Actor {
     spine.quaternion.premultiply(_q2.setFromAxisAngle(axis.normalize(), this.lean * 0.38));
   }
 
-  updateVisual(dt) { super.updateVisual(dt); if (!this.dead) this.applyLean(dt); }
+  // Le bassin tourne vers la marche, le buste compense pour garder la visée (pas latéraux sans clip dédié)
+  applyTwist(dt) {
+    this.twist += ((this.twistTarget || 0) - this.twist) * Math.min(1, dt * 10);
+    if (Math.abs(this.twist) < 0.01 || this.slide || this.hidden) return;
+    const pelvis = this.char.bones.pelvis, spine = this.char.bones.spine_01;
+    if (!pelvis || !spine) return;
+    pelvis.parent.getWorldQuaternion(_q1);
+    pelvis.quaternion.premultiply(_q2.setFromAxisAngle(_d.set(0, 1, 0).applyQuaternion(_q1.invert()), this.twist));
+    pelvis.updateMatrixWorld(true);
+    pelvis.getWorldQuaternion(_q1);
+    spine.quaternion.premultiply(_q2.setFromAxisAngle(_d.set(0, 1, 0).applyQuaternion(_q1.invert()), -this.twist));
+  }
+
+  updateVisual(dt) { super.updateVisual(dt); if (!this.dead) { this.applyTwist(dt); this.applyLean(dt); } }
 
   startReload() {
     if (this.reloading > 0 || this.reserve <= 0 || this.ammo >= HERO.mag) { if (this.ammo === 0 && this.fireCd <= 0) { this.game.audio.click(); this.fireCd = 0.4; } return; }
