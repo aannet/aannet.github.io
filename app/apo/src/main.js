@@ -6,6 +6,7 @@ import { Input } from './input.js';
 import { HUD } from './hud.js';
 import { Audio } from './audio.js';
 import { G, groups } from './config.js';
+import { setVibration, vibrationOn, vibrate } from './haptics.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -102,6 +103,10 @@ import { G, groups } from './config.js';
   };
   press($('btnCover'), () => { input.coverTap = true; });
   press($('btnReload'), () => { input.reloadTap = true; });
+  press($('btnSlide'), () => { input.slideTap = true; });
+  const vibeLabel = () => { $('btnVibe').textContent = vibrationOn() ? 'Vibration : oui' : 'Vibration : non'; };
+  vibeLabel();
+  $('btnVibe').addEventListener('click', () => { setVibration(!vibrationOn()); vibeLabel(); vibrate(40); });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); game?.resize(); });
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
   boot();

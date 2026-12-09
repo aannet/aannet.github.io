@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { makeCharacter, Animator } from './assets.js';
 import { G, groups, HERO, WALKER, RAIDER } from './config.js';
+import { vibrate } from './haptics.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3();
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -59,6 +60,7 @@ export class Hero extends Actor {
     this.hp = HERO.hp; this.ammo = HERO.mag; this.reserve = HERO.reserve;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
     this.cover = null; this.coverTarget = null; this.peeking = false; this.coverCandidate = null;
+    this.slide = null; this.slideTarget = null;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
   }
@@ -83,13 +85,40 @@ export class Hero extends Actor {
       if (this.reloading <= 0) { const n = Math.min(HERO.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
     } else if ((input.reloadTap && this.ammo < HERO.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
 
-    // Couverture : entrée / sortie
-    this.coverCandidate = this.cover ? null : g.dest.findCover(this.pos);
+    // Couverture : entrée / sortie / glissade vers un autre couvert
+    this.coverCandidate = this.cover || this.slide ? null : g.dest.findCover(this.pos);
+    if (!this.slide) {
+      const sdir = mag > 0.3 ? _w.set(mx / mag, 0, mz / mag) : this.cover ? _w.set(-this.cover.normal.x, 0, -this.cover.normal.z) : _w.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      this.slideTarget = this.findSlideTarget(sdir);
+    } else this.slideTarget = null;
     if (input.coverTap) {
       if (this.cover) this.leaveCover();
       else if (this.coverCandidate) this.enterCover(this.coverCandidate);
+      else if (this.slideTarget) this.startSlide(this.slideTarget);
     }
+    if (input.slideTap && this.slideTarget && !this.slide) this.startSlide(this.slideTarget);
     if (this.cover && !g.dest.coverBox(this.cover.cover)) this.leaveCover();
+
+    if (this.slide) { // course vers le couvert visé
+      const sl = this.slide; sl.t += dt;
+      const info = g.dest.coverInfoFrom(sl.cover, this.pos);
+      if (!info || sl.t > 2.2) { this.slide = null; return; }
+      _v.set(info.cx - this.pos.x, 0, info.cz - this.pos.z); const d = _v.length();
+      if (d < this.r + 0.45) {
+        this.slide = null; this.enterCover(info, true);
+        g.fx.impact(new THREE.Vector3(this.pos.x, 0.1, this.pos.z), new THREE.Vector3(0, 1, 0), 'dust');
+        g.fx.shake = Math.max(g.fx.shake, 0.18); vibrate(35);
+        return;
+      }
+      _v.divideScalar(d);
+      const before = this.pos.x * 1e3 + this.pos.z;
+      this.move(_v.x * HERO.slideSpeed * dt, _v.z * HERO.slideSpeed * dt);
+      sl.stuck = Math.abs(before - sl.last) < 1e-3 ? sl.stuck + dt : 0; sl.last = before;
+      if (sl.stuck > 0.35) this.slide = null;
+      this.faceTo(yawOf(_v.x, _v.z), dt, 20);
+      this.anim.play('L', 'sprint', { fade: 0.1, speed: 1.2 }); this.anim.play('U', 'sprint', { fade: 0.1, speed: 1.2 });
+      return;
+    }
 
     if (this.coverTarget) { // glissade vers le couvert
       _v.subVectors(this.coverTarget, this.pos); const d = _v.length();
@@ -149,11 +178,41 @@ export class Hero extends Actor {
       if (p.kind === 'med' && this.hp >= HERO.hp) continue;
       p.taken = true; p.obj.visible = false;
       if (p.kind === 'ammo') { this.reserve += 12; g.toast('+12 munitions'); } else { this.hp = Math.min(HERO.hp, this.hp + 45); g.toast('+45 santé'); }
-      g.audio.pickup();
+      g.audio.pickup(); vibrate(15);
     }
   }
 
-  enterCover(info) {
+  // Couvert le plus proche dans la direction donnée (cône de 35°, 1,6 à 8 m, chemin dégagé)
+  findSlideTarget(dir) {
+    const g = this.game; const cone = Math.cos(35 * Math.PI / 180);
+    let best = null, bestScore = 1e9;
+    for (const c of g.dest.covers) {
+      if (this.cover && c === this.cover.cover) continue;
+      const info = g.dest.coverInfoFrom(c, this.pos);
+      if (!info || info.d < 1.6 || info.d > 8) continue;
+      const vx = (info.cx - this.pos.x) / info.d, vz = (info.cz - this.pos.z) / info.d;
+      const dot = vx * dir.x + vz * dir.z;
+      if (dot < cone) continue;
+      const score = info.d * (2 - dot);
+      if (score >= bestScore) continue;
+      // chemin dégagé à hauteur de hanche (on ignore son couvert et la cible)
+      const own = this.cover?.cover, owner = g.phys.owner;
+      const hit = g.phys.raycast({ x: this.pos.x, y: 0.6, z: this.pos.z }, { x: vx, y: 0, z: vz }, info.d,
+        groups(0xffff, G.STATIC | G.COVER), null,
+        (col) => { const o = owner.get(col.handle); return !(o && o.type === 'chunk' && (o.chunk.cover === own || o.chunk.cover === c)); });
+      if (hit && hit.toi < info.d - 0.3) continue;
+      bestScore = score; best = info;
+    }
+    return best;
+  }
+
+  startSlide(info) {
+    this.leaveCover();
+    this.slide = { cover: info.cover, t: 0, stuck: 0, last: 0 };
+    this.game.audio.click(); vibrate(15);
+  }
+
+  enterCover(info, silent = false) {
     this.cover = info;
     const n = info.normal;
     const box = this.game.dest.coverBox(info.cover);
@@ -161,9 +220,9 @@ export class Hero extends Actor {
     if (info.axis === 'x') t.set(Math.max(box.x0 + 0.2, Math.min(box.x1 - 0.2, this.pos.x)), 0, (n.z > 0 ? box.z1 : box.z0) + n.z * (this.r + 0.1));
     else t.set((n.x > 0 ? box.x1 : box.x0) + n.x * (this.r + 0.1), 0, Math.max(box.z0 + 0.2, Math.min(box.z1 - 0.2, this.pos.z)));
     this.coverTarget = t;
-    this.game.audio.click();
+    if (!silent) { this.game.audio.click(); vibrate(20); }
   }
-  leaveCover() { this.cover = null; this.coverTarget = null; this.peeking = false; }
+  leaveCover() { this.cover = null; this.coverTarget = null; this.peeking = false; this.slide = null; }
 
   startReload() {
     if (this.reloading > 0 || this.reserve <= 0 || this.ammo >= HERO.mag) { if (this.ammo === 0 && this.fireCd <= 0) { this.game.audio.click(); this.fireCd = 0.4; } return; }
@@ -211,7 +270,7 @@ export class Hero extends Actor {
     dir.x += rnd(-0.01, 0.01); dir.z += rnd(-0.01, 0.01); dir.normalize();
     const hit = g.phys.raycast(origin, dir, HERO.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS), null, this.shotFilter());
     const end = hit ? hit.point : origin.clone().addScaledVector(dir, HERO.range);
-    g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); g.audio.shot();
+    g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); g.audio.shot(); vibrate(12);
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2.2, once: true });
     setTimeout(() => { if (!this.dead && this.reloading <= 0) this.anim.play('U', this.peeking || this.game.input.aim.active ? 'aim' : 'pistolIdle', { fade: 0.12 }); }, 140);
     g.fx.shake = Math.max(g.fx.shake, 0.08);
@@ -220,7 +279,7 @@ export class Hero extends Actor {
 
   damage(n, from) {
     if (this.dead) return;
-    this.hp -= n; this.hitFlash(); this.hurtT = 0.4;
+    this.hp -= n; this.hitFlash(); this.hurtT = 0.4; vibrate(Math.min(120, 30 + n * 3));
     this.game.onHeroHurt(n, from);
     if (this.hp <= 0) { this.hp = 0; this.die(); }
   }
@@ -342,7 +401,7 @@ export class Raider extends Enemy {
     const origin = new THREE.Vector3(this.pos.x + f.x * 0.45, 1.38, this.pos.z + f.z * 0.45);
     const target = new THREE.Vector3(h.pos.x, h.aimHeight(), h.pos.z);
     const dir = target.clone().sub(origin); const td = dir.length(); dir.divideScalar(td);
-    const spread = RAIDER.spread * (h.cover ? 1 : 1.4) * (1 + dist / 25);
+    const spread = RAIDER.spread * (h.slide ? 2.4 : h.cover ? 1 : 1.4) * (1 + dist / 25);
     dir.x += rnd(-spread, spread); dir.y += rnd(-spread, spread) * 0.4; dir.z += rnd(-spread, spread); dir.normalize();
     const hit = g.phys.raycast(origin, dir, td + 6, groups(0xffff, G.STATIC | G.COVER | G.PROP | G.DEBRIS));
     // le héros est touché si rien ne bloque avant lui et si la balle passe près de son axe

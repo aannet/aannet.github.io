@@ -41,21 +41,25 @@ export const LEVEL = {
     ['bin', 7, 90], ['box', -2, 92], ['cone', 3, 93], ['tire', -5, 95], ['box', 6, 57], ['cone', 5, 50],
   ],
   pickups: [
-    ['ammo', -6.5, 9], ['med', 6.6, 30], ['ammo', 6.6, 42.5], ['ammo', -6.8, 56], ['med', -6.8, 72], ['ammo', 7, 91],
+    ['ammo', -6.5, 9], ['ammo', 6.4, 22], ['med', 6.6, 30], ['ammo', 6.6, 42.5], ['ammo', -6.9, 38], ['ammo', -6.8, 56], ['med', -6.8, 72], ['ammo', 7, 91],
   ],
   braziers: [[6.8, 19], [-6.8, 64], [7, 96]],
   alleys: [{ side: -1, z: 29 }, { side: 1, z: 66 }],
   encounters: [
     {
       id: 'E1', triggerZ: 12, label: 'Horde en approche',
-      idle: [['walker', 3, 27], ['walker', -6, 21, 1]],
-      spawn: [['walker', -3, 44], ['walker', 2, 49], ['walker', -5.5, 50, 1], ['walker', -14, 28.5], ['walker', -14, 30, 1], ['walker', 6, 52]],
+      idle: [['walker', 3, 27], ['walker', -6, 21, 1], ['walker', -2.5, 19.5], ['walker', 6.5, 25.5, 1]],
+      spawn: [
+        ['walker', -3, 44], ['walker', -5.5, 43.2, 1], ['walker', -6.8, 49], ['walker', -4.2, 50.6, 1],
+        ['walker', 2, 49.4], ['walker', 4.2, 50.2, 1], ['walker', 6.2, 52], ['walker', 0.4, 52.8],
+        ['walker', -14, 28.2], ['walker', -14, 30, 1], ['walker', -12.4, 29.1], ['walker', -15.6, 29.4, 1],
+      ],
     },
     {
       id: 'E2', triggerZ: 53, label: 'Pillards retranchés',
       raiders: [['raider', -3.5, 85.2], ['raider', 3.5, 87.2], ['raider', 6.5, 82.2]],
-      spawn: [['walker', 14, 65.5], ['walker', 14, 67, 1], ['walker', 15, 66]],
-      wave2: { delay: 14, list: [['walker', 14, 65.5, 1], ['walker', 15, 67], ['walker', -1, 100]] },
+      spawn: [['walker', 14, 65.2], ['walker', 14, 66.9, 1], ['walker', 15.6, 66], ['walker', 12.4, 65.6], ['walker', 12.4, 67.3, 1], ['walker', 15.6, 64.6]],
+      wave2: { delay: 14, list: [['walker', 14, 65.2, 1], ['walker', 15.6, 67], ['walker', 12.4, 66.2], ['walker', 14, 67.4], ['walker', 15.6, 65.3, 1], ['walker', 12.4, 64.6]] },
     },
   ],
 };

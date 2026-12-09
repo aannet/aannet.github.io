@@ -6,6 +6,7 @@ import { FX } from './fx.js';
 import { buildLevel, LEVEL } from './level.js';
 import { Hero, Walker, Raider } from './actors.js';
 import { DT, MAX_SUBSTEPS, BARREL, G } from './config.js';
+import { vibrate } from './haptics.js';
 
 const _v = new THREE.Vector3();
 
@@ -23,6 +24,9 @@ export class Game {
     this.camTarget = new THREE.Vector3(); this.camPos = new THREE.Vector3();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); this.raycaster = new THREE.Raycaster();
     this.acc = 0; this.time = 0; this.state = 'idle';
+    // repère de glissade : chevron au sol sur le couvert visé
+    const mk = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.46, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.8, depthWrite: false }));
+    mk.visible = false; this.scene.add(mk); this.slideMarker = mk;
   }
 
   _lights() {
@@ -121,6 +125,9 @@ export class Game {
     this.dest.update(dt);
     for (const f of this.fires) { this.fx.fireSmoke(f.p); if (f.light) f.light.intensity = 2.4 + Math.random() * 1.2; }
     for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = 0.14 + Math.sin(this.time * 3 + p.x) * 0.04; }
+    const st = this.hero.slideTarget, mk = this.slideMarker;
+    mk.visible = !!st && this.state === 'play' && !this.hero.dead;
+    if (mk.visible) { mk.position.set(st.cx + st.normal.x * 0.45, 0.04, st.cz + st.normal.z * 0.45); mk.scale.setScalar(1 + 0.15 * Math.sin(this.time * 8)); }
     this._camera(dt);
     this.hud.update(this);
   }
@@ -226,6 +233,7 @@ export class Game {
     const h = this.hero;
     const dh = Math.hypot(h.pos.x - p.x, h.pos.z - p.z);
     if (dh < BARREL.radius) h.damage(BARREL.heroDamage * (1 - dh / BARREL.radius), p);
+    else if (dh < 16) vibrate([90 - dh * 4, 30, 50 - dh * 2]);
     this.navDirty = true;
   }
 

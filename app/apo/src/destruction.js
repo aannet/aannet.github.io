@@ -84,21 +84,25 @@ export class Destruction {
     return n ? { x0, x1, z0, z1, top } : null;
   }
 
+  // Face d'un couvert vue depuis p (null si le couvert n'est plus utilisable)
+  coverInfoFrom(c, p) {
+    const b = this.coverBox(c); if (!b) return null;
+    const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1));
+    const d = Math.hypot(p.x - cx, p.z - cz);
+    const dx = p.x < b.x0 ? p.x - b.x0 : p.x > b.x1 ? p.x - b.x1 : 0;
+    const dz = p.z < b.z0 ? p.z - b.z0 : p.z > b.z1 ? p.z - b.z1 : 0;
+    let normal, a0, a1, axis, planeV;
+    if (Math.abs(dz) >= Math.abs(dx)) { normal = new THREE.Vector3(0, 0, Math.sign(dz || p.z - (b.z0 + b.z1) / 2) || -1); axis = 'x'; a0 = b.x0; a1 = b.x1; planeV = normal.z > 0 ? b.z1 : b.z0; }
+    else { normal = new THREE.Vector3(Math.sign(dx), 0, 0); axis = 'z'; a0 = b.z0; a1 = b.z1; planeV = normal.x > 0 ? b.x1 : b.x0; }
+    return { cover: c, d, cx, cz, normal, axis, a0, a1, planeV, top: b.top };
+  }
+
   // Le couvert le plus proche utilisable depuis p, avec la face côté p.
   findCover(p, maxDist = 1.15) {
     let best = null;
     for (const c of this.covers) {
-      const b = this.coverBox(c); if (!b) continue;
-      const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1));
-      const d = Math.hypot(p.x - cx, p.z - cz);
-      if (d > maxDist || (best && d >= best.d)) continue;
-      // face : axe de sortie le plus marqué
-      const dx = p.x < b.x0 ? p.x - b.x0 : p.x > b.x1 ? p.x - b.x1 : 0;
-      const dz = p.z < b.z0 ? p.z - b.z0 : p.z > b.z1 ? p.z - b.z1 : 0;
-      let normal, a0, a1, axis, planeV;
-      if (Math.abs(dz) >= Math.abs(dx)) { normal = new THREE.Vector3(0, 0, Math.sign(dz || p.z - (b.z0 + b.z1) / 2) || -1); axis = 'x'; a0 = b.x0; a1 = b.x1; planeV = normal.z > 0 ? b.z1 : b.z0; }
-      else { normal = new THREE.Vector3(Math.sign(dx), 0, 0); axis = 'z'; a0 = b.z0; a1 = b.z1; planeV = normal.x > 0 ? b.x1 : b.x0; }
-      best = { cover: c, d, normal, axis, a0, a1, planeV, top: b.top };
+      const info = this.coverInfoFrom(c, p);
+      if (info && info.d <= maxDist && (!best || info.d < best.d)) best = info;
     }
     return best;
   }

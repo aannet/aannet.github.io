@@ -85,6 +85,7 @@ export class Input {
       this.keys.add(e.code);
       if (e.code === 'Space') this.coverTap = true;
       if (e.code === 'KeyR') this.reloadTap = true;
+      if (e.code === 'KeyE') this.slideTap = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -117,6 +118,7 @@ export class Input {
       const b = (i) => p.buttons[i] && p.buttons[i].pressed;
       if (b(0) && !this._a) this.coverTap = true; this._a = b(0);
       if (b(2) && !this._x) this.reloadTap = true; this._x = b(2);
+      if (b(1) && !this._b) this.slideTap = true; this._b = b(1);
       this.padFire = b(7) || b(5);
       this.usingMouse = false;
       break;
@@ -126,5 +128,5 @@ export class Input {
     this.fireHeld = mag > 0.45 || !!this.padFire || (this.usingMouse && !!this.mouseDown);
   }
 
-  consume() { this.coverTap = false; this.reloadTap = false; }
+  consume() { this.coverTap = false; this.reloadTap = false; this.slideTap = false; }
 }

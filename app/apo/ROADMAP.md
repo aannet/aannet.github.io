@@ -22,13 +22,14 @@
 - [x] Munitions et soins à ramasser, mort et relance, écran de fin
 - [ ] Réglage fin de la caméra sur S23 (pitch, distance, avance en visée)
 - [ ] Équilibrage : dégâts pillards, cadence, munitions disponibles
-- [ ] Retour haptique (vibration) au tir et aux dégâts
+- [x] v0.2.0 : retour haptique (tir, dégâts, explosions, couvert)
+- [x] v0.2.0 : horde doublée (E1 16 marcheurs, E2 12 marcheurs), 2 caisses de munitions en plus
 
 ## M2 — Vertical slice
 
 - [ ] Niveau linéaire complet de 5 à 10 min, décor dense (kit modulaire CC0)
 - [ ] Coureur, brute (détruit les couverts), cracheur, zombie explosif
-- [ ] Passage d'un couvert à l'autre (glissade)
+- [x] Passage d'un couvert à l'autre (glissade) — livré en v0.2.0
 - [ ] Masquage des objets entre caméra et héros
 - [ ] Sons échantillonnés à la place du procédural
 
