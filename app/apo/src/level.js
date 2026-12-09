@@ -26,6 +26,12 @@ function ground(x, z) {
   if (z < -8) h += smooth((-8 - z) / 6) * 2.5;
   return h;
 }
+const FACADE = 11.5; // façades de la côte, reculées : jardinets de 1,7 m derrière clôtures et murets
+// épaves garées le long de la côte : x, z, modèle, écart de cap, enfoncement
+const COAST_WRECKS = [[-3.8, 19, 'car3', 0.18, 0.1], [3.9, 23.6, 'car6', -0.12, 0], [-3.5, 31.2, 'car7', 0.32, 0.08], [3.7, 37.2, 'car2', -0.25, 0.1]];
+const OTHER_WRECKS = [[-13.6, 48.4, -0.6], [13.6, 48.4, 0.6], [-2.4, -7.2, 0.35], [3.4, -8, -0.5]]; // x, z, cap
+// mobilier posé dans les bandes enherbées : la végétation garde ses distances
+const FURNITURE = [[-9.0, 5], [9.0, 34.5], [-8.7, 7.5], [8.7, 32], [-6.6, 12], [6.6, 27], [-7.6, 3.2], [8.4, 11.2], [7.8, 26]];
 const SIDEWALKS = [];
 for (const s of [-1, 1]) {
   const r = (a, b, z0, z1) => SIDEWALKS.push({ x0: Math.min(s * a, s * b), x1: Math.max(s * a, s * b), z0, z1 });
@@ -84,6 +90,41 @@ export const LEVEL = {
         }
       }
       for (const [xx, zz, r] of [[2.5, 50, 1.2], [-1, 31, 0.9], [-3, 74, 1.4], [5, 88, 1]]) { x.fillStyle = 'rgba(70,14,12,.45)'; x.beginPath(); x.ellipse(P.x(xx), P.z(zz), P.s(r), P.s(r * 0.6), 0.4, 0, 7); x.fill(); }
+      // crasse le long des bordures et des pieds de mur (dégradé vers le mur)
+      const grime = (x0, z0, x1, z1, w, a = 0.3) => {
+        const g = x.createLinearGradient(P.x(x0), P.z(z0), P.x(x1), P.z(z1));
+        g.addColorStop(0, `rgba(30,27,22,${a})`); g.addColorStop(1, 'rgba(30,27,22,0)');
+        x.fillStyle = g; x.fillRect(Math.min(P.x(x0), P.x(x1)), Math.min(P.z(z0), P.z(z1)), Math.abs(P.x(x1) - P.x(x0)) || P.s(w), Math.abs(P.z(z1) - P.z(z0)) || P.s(w));
+      };
+      for (const s of [-1, 1]) {
+        for (const [za, zb] of [[-16, 43], [56.5, 58]]) grime(s * 5, za, s * 4.55, zb, 0, 0.32);      // caniveaux de la côte
+        grime(s * 12, 67, s * 11.4, 100, 0, 0.38); grime(s * 5, 58, s * 4.6, 67, 0, 0.35);          // pieds des murs de la fosse
+        grime(s * 3, 100, s * 2.6, 114, 0, 0.35);
+      }
+      const hgrime = (x0, x1, zw, zf, a) => { const g = x.createLinearGradient(0, P.z(zw), 0, P.z(zf)); g.addColorStop(0, `rgba(30,27,22,${a})`); g.addColorStop(1, 'rgba(30,27,22,0)'); x.fillStyle = g; x.fillRect(P.x(x0), Math.min(P.z(zw), P.z(zf)), P.s(x1 - x0), P.s(Math.abs(zf - zw))); };
+      hgrime(-12, -5.5, 67.1, 67.8, 0.38); hgrime(5.5, 12, 67.1, 67.8, 0.38);              // mur nord de la fosse
+      hgrime(-4, -3, 99.5, 98.8, 0.38); hgrime(3, 12, 99.5, 98.8, 0.38);                  // mur sud
+      hgrime(-12.5, -4, 92.5, 91.8, 0.4);                                                  // face du quai
+      // ombres de contact : ellipse douce sous chaque voiture, couvert, benne (tient lieu d'ombre en qualité économie)
+      const contact = (cx, cz, yaw, hl, hw, a = 0.5) => {
+        x.save(); x.translate(P.x(cx), P.z(cz)); x.rotate(-yaw); x.scale(P.s(hl), P.s(hw));
+        const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(12,11,10,${a})`); g.addColorStop(0.55, `rgba(12,11,10,${a * 0.8})`); g.addColorStop(1, 'rgba(12,11,10,0)');
+        x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
+      };
+      for (const c of LEVEL.covers) {
+        const yaw = c.yaw ?? 0;
+        if (c.type === 'car') contact(c.x, c.z, yaw, 2.9, 1.35, 0.55);
+        else if (c.type === 'sandbags') contact(c.x, c.z, yaw, (c.len || 5) * 0.31 + 0.5, 0.65, 0.45);
+        else if (c.type === 'concrete') contact(c.x, c.z, yaw, 1.6, 0.7, 0.45);
+        else if (c.type === 'crate') contact(c.x + (c.dx || 0) * 0.5 * Math.cos(yaw), c.z - (c.dx || 0) * 0.5 * Math.sin(yaw), yaw, 1.4, 0.85, 0.42);
+      }
+      for (const [xx, zz, , off] of COAST_WRECKS) contact(xx, zz, -Math.PI / 2 + off, 2.9, 1.35, 0.55);
+      for (const [xx, zz, yaw] of OTHER_WRECKS) contact(xx, zz, yaw, 2.9, 1.35, 0.55);
+      for (const [xx, zz] of [[-9.0, 5], [9.0, 34.5], [-10.9, 98.5]]) contact(xx, zz, xx < 0 && zz > 90 ? 0 : Math.PI / 2, 1.3, 0.8, 0.45);
+      for (const [xx, zz] of LEVEL.barrels) contact(xx, zz, 0, 0.55, 0.55, 0.4);
+      // taches d'huile sous les places du parking
+      for (const c of LEVEL.covers) if (c.type === 'car' && c.z > 66) { x.fillStyle = 'rgba(16,15,14,.35)'; x.beginPath(); x.ellipse(P.x(c.x + 0.4), P.z(c.z + 0.2), P.s(0.5), P.s(0.32), 0.3, 0, 7); x.fill(); }
     },
   },
   covers: [
@@ -131,7 +172,7 @@ export const LEVEL = {
       ],
     },
     {
-      id: 'E2', triggerZ: 63, label: 'Pillards sur le quai',
+      id: 'E2', triggerZ: 70, label: 'Pillards sur le quai',
       raiders: [['raider', -10, 95.2], ['raider', -6, 95.4], ['raider', 6.8, 95.7]],
       spawn: [['walker', 10.5, 97.5], ['walker', 8.6, 98.6, 1], ['walker', 11.2, 95.5], ['walker', 9.5, 99.2], ['walker', 1.5, 99], ['walker', -1.5, 99.4, 1]],
       wave2: { delay: 15, list: [['walker', -2, 55], ['walker', 2, 55.5, 1], ['walker', 0, 57], ['walker', -3, 57.5], ['walker', 3, 57, 1], ['walker', 1, 54.5]] },
@@ -143,6 +184,9 @@ export const LEVEL = {
 export function buildLevel(scene, phys, dest, terrain, psx) {
   const L = LEVEL, b = new Builder(), hAt = (x, z) => terrain.heightAt(x, z), gAt = (x, z) => terrain.groundAt(x, z);
   const root = new THREE.Group(); scene.add(root);
+  // point bas du sol sous un objet de rayon r (aucun coin ne flotte), et registre d'occupation pour la végétation
+  const low = (f, x, z, r) => Math.min(f(x - r, z - r), f(x + r, z - r), f(x - r, z + r), f(x + r, z + r), f(x, z)) - 0.04;
+  const clear = (x, z, r) => FURNITURE.every(([fx, fz]) => Math.hypot(fx - x, fz - z) > r + 1.0);
   root.add(terrain.build(scene, phys));
 
   // ---- murs de soutènement du parking (avec parapet côté rue)
@@ -168,7 +212,7 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   // garde-corps au-dessus des murs du parking
   // ---- pièces PSX : pose le long d'un segment, en suivant la pente, avec trous, casse et petits écarts d'angle
   const put = (name, x, z, opts = {}) => { const c = psx.place(name, x, (opts.y ?? gAt(x, z)) - (opts.sink || 0), z, opts); if (c) b.colliders.push(c); };
-  const run = (names, x0, z0, x1, z1, { seg, skip = 0, jitter = 0, post = null, y = null, broken = null, brokenP = 0, seed = 0 } = {}) => {
+  const run = (names, x0, z0, x1, z1, { seg, skip = 0, jitter = 0, post = null, y = null, broken = null, brokenP = 0, seed = 0, step = false } = {}) => {
     const L2 = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L2 / seg)), yaw = Math.atan2(-(z1 - z0), x1 - x0);
     for (let i = 0; i < n; i++) {
       const t0 = i / n, t1 = (i + 1) / n, ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
@@ -177,13 +221,13 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
       if (r < skip) continue;
       const ya = y ?? gAt(ax, az), yb = y ?? gAt(bx, bz), slope = Math.atan2(yb - ya, L2 / n);
       const name = broken && r < skip + brokenP ? broken : names[(i + seed) % names.length];
-      put(name, mx, mz, { y: (ya + yb) / 2, rotY: yaw + (hash2(seed, i) - 0.5) * jitter, tiltZ: slope });
+      // step : maçonnerie en redans horizontaux (base au point bas), sinon la pièce suit la pente
+      put(name, mx, mz, step ? { y: Math.min(ya, yb) - 0.08, rotY: yaw + (hash2(seed, i) - 0.5) * jitter } : { y: (ya + yb) / 2, rotY: yaw + (hash2(seed, i) - 0.5) * jitter, tiltZ: slope });
     }
   };
   for (const s of [-1, 1]) {
-    run(['metal_fence'], s * 12.95, 67.2, s * 12.95, 100, { seg: 2.7, y: TOP + 0.95, seed: 2 + s });
-    run(['metal_fence_1'], s * 5.95, 58.3, s * 5.95, 66.8, { seg: 2.7, y: TOP + 0.95, seed: 4 + s });
-    run(['plk_closed', 'plk_full', 'plk_patched'], s * 14.35, 59.5, s * 14.35, 118, { seg: 3.05, y: TOP, broken: 'plk_broken', brokenP: 0.15, skip: 0.06, seed: 7 + s });
+    run(['metal_fence'], s * 12.3, 67.2, s * 12.3, 100, { seg: 2.7, y: TOP + 1.03, seed: 2 + s });
+    run(['metal_fence_1'], s * 5.3, 58.3, s * 5.3, 66.8, { seg: 2.7, y: TOP + 1.03, seed: 4 + s });
   }
 
   // ---- bâtiments
@@ -192,9 +236,9 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
     // le long de la côte (jusqu'au carrefour)
     let z = -16;
     while (z < 42) {
-      const w = Math.min(42 - z, 7 + hash2(seed, s) * 6);
-      const y0 = Math.min(gAt(s * 10, z), gAt(s * 10, z + w)) - 0.4;
-      building(b, { x0: s > 0 ? 10 : -17, x1: s > 0 ? 17 : -10, z0: z, z1: z + w, y0, h: 7 + hash2(s, seed) * 8, side: s, seed: seed++, escape: hash2(seed, 2) > 0.6 });
+      let w = Math.min(42 - z, 4 + hash2(seed, s) * 2.5); if (42 - z - w < 3) w = 42 - z;
+      const ya = gAt(s * FACADE, z), yb = gAt(s * FACADE, z + w), y0 = Math.min(ya, yb) - 0.3;
+      building(b, { x0: s > 0 ? FACADE : -FACADE - 7, x1: s > 0 ? FACADE + 7 : -FACADE, z0: z, z1: z + w, y0, h: 6.5 + hash2(s, seed) * 7, side: s, seed: seed++, shop: Math.abs(yb - ya) < 0.8 && hash2(seed, 5) > 0.35, escape: hash2(seed, 2) > 0.7 });
       z += w;
     }
     // après le carrefour, au-dessus du parking
@@ -208,48 +252,48 @@ export function buildLevel(scene, phys, dest, terrain, psx) {
   // fond de la rue transversale : barricades et épaves
   for (const s of [-1, 1]) {
     run(['metal_fence', 'metal_fence_1'], s * 16.4, 44.6, s * 16.1, 55.4, { seg: 2.7, seed: 11 + s, jitter: 0.05 });
-    b.colliders.push(psx.carStatic(root, s > 0 ? 'car7' : 'car4', s * 14.6, gAt(s * 14.6, 48.4), 48.4, { rotY: s * 0.75, roll: 0.05, sink: 0.08 }));
+    b.colliders.push(psx.carStatic(root, s > 0 ? 'car7' : 'car4', s * 13.6, 0, 48.4, { rotY: s * 0.6, roll: 0.04, sink: 0.08, ground: gAt }));
     barricade(b, s * 13.2, gAt(s * 13.2, 52.6), 52.6, Math.PI / 2 + s * 0.4);
   }
   // cul-de-sac derrière le départ
   run(['plk_closed', 'plk_full'], -9.5, -10.2, 9.5, -10.2, { seg: 3.05, broken: 'plk_slanted', brokenP: 0.2, seed: 21 });
-  b.colliders.push(psx.carStatic(root, 'car8', -2.4, gAt(-2.4, -7.2), -7.2, { rotY: 0.35, sink: 0.08, roll: -0.04 }));
-  b.colliders.push(psx.carStatic(root, 'car1', 3.4, gAt(3.4, -8), -8, { rotY: -0.5, sink: 0.1, roll: 0.06 }));
-  b.colliders.push([0, 1.5, -9.4, 9, 1.5, 0.5, 0]);
+  b.colliders.push(psx.carStatic(root, 'car8', -2.4, 0, -7.2, { rotY: 0.35, sink: 0.08, roll: -0.04, ground: gAt }));
+  b.colliders.push(psx.carStatic(root, 'car1', 3.4, 0, -8, { rotY: -0.5, sink: 0.1, roll: 0.06, ground: gAt }));
+  b.colliders.push([0, 1.5, -9.4, FACADE + 0.1, 1.5, 0.5, 0]);
 
   // ---- épaves garées le long de la côte (inclinées selon la pente)
-  const slopeAt = (z) => Math.atan((streetBase(z + 1) - streetBase(z - 1)) / 2);
-  for (const [xx, zz, m, yawOff, sink] of [[-3.8, 19, 'car3', 0.18, 0.1], [3.9, 23.6, 'car6', -0.12, 0], [-3.5, 31.2, 'car7', 0.32, 0.08], [3.7, 37.2, 'car2', -0.25, 0.1]]) {
-    // nez vers le haut de la côte (+Z), légèrement de travers ; tangage = pente
-    b.colliders.push(psx.carStatic(root, m, xx, gAt(xx, zz), zz, { rotY: -Math.PI / 2 + yawOff, pitch: -slopeAt(zz), sink, roll: sink ? 0.05 : 0 }));
+  for (const [xx, zz, m, yawOff, sink] of COAST_WRECKS) {
+    // nez vers le haut de la côte (+Z), légèrement de travers ; tangage et roulis pris sur le sol
+    b.colliders.push(psx.carStatic(root, m, xx, 0, zz, { rotY: -Math.PI / 2 + yawOff, sink, roll: sink ? 0.04 : 0, ground: gAt }));
   }
   // clôtures de jardin (départ) et murets de brique (côte), avec trous et pièces cassées
   for (const s of [-1, 1]) {
     run(['picket'], s * 9.8, -9, s * 9.8, 15.5, { seg: 2.39, skip: 0.15, broken: 'picket_open', brokenP: 0.15, jitter: 0.12, seed: 30 + s });
-    run(['brick_wall', 'brick_overhang'], s * 9.9, 16.5, s * 9.9, 41.5, { seg: 4.0, skip: 0.12, post: 'brick_pole', jitter: 0.04, seed: 40 + s });
+    run(['brick_wall_small'], s * 9.9, 16.5, s * 9.9, 41.5, { seg: 2.0, skip: 0.1, post: 'brick_pole', jitter: 0.03, seed: 40 + s, step: true });
   }
-  for (const [n, x, z, r] of [['wood_broken', -8.6, 4.5, 0.6], ['wood_broken2', 8.4, 11.2, -0.8], ['wood_pile', 7.8, 26, 1.1], ['plk_slab', 10.6, 71, 0.4], ['plk_slab', -10.8, 95.6, -0.9], ['wood_pile', -6.4, 64.2, 0.3], ['dry_wall', 6.6, 61, 0.7], ['dry_half', -7.4, 58.8, -0.5]]) put(n, x, z, { rotY: r });
+  for (const [n, x, z, r] of [['wood_broken', -7.6, 3.2, -0.3], ['wood_broken2', 8.4, 11.2, -0.8], ['wood_pile', 7.8, 26, 1.1], ['plk_slab', 10.6, 71, 0.4], ['plk_slab', -11.6, 97.5, Math.PI / 2], ['wood_pile', -6.4, 64.2, 0.3], ['dry_wall', 8.2, 61.5, 0.7], ['dry_half', -7.4, 58.8, -0.5]]) put(n, x, z, { rotY: r });
 
   // ---- mobilier, végétation
   for (const s of [-1, 1]) {
     for (let z = -12; z < 42; z += 13) lamp(b, s * 6.9, hAt(s * 6.9, z + (s > 0 ? 6 : 0)), z + (s > 0 ? 6 : 0), -s);
     for (let z = -10, i = 0; z < 41; z += 6.5 + hash2(i, s) * 3, i++) {
-      const xx = s * (8.6 + hash2(s, i) * 0.8), y = gAt(xx, z);
-      if (hash2(i, s + 4) > 0.82) deadTree(b, xx, y, z, 1.1, i); else tree(b, xx, y, z, 0.95 + hash2(i, 2) * 0.35, i + (s > 0 ? 50 : 0));
-      if (hash2(i, 8) > 0.5) bush(b, xx + s * 0.6, y, z + 2.6, i);
+      const xx = s * (8.0 + hash2(s, i) * 0.4), y = gAt(xx, z);
+      if (!clear(xx, z, 1.8)) continue;
+      if (hash2(i, s + 4) > 0.82) deadTree(b, xx, y, z, 1.1, i); else tree(b, xx, y, z, 0.9 + hash2(i, 2) * 0.3, i + (s > 0 ? 50 : 0));
+      if (hash2(i, 8) > 0.5 && clear(xx + s * 0.9, z + 2.6, 1.2)) bush(b, xx + s * 0.9, gAt(xx + s * 0.9, z + 2.6), z + 2.6, i);
     }
     trafficLight(b, s * 6.8, hAt(s * 6.8, s > 0 ? 44 : 56), s > 0 ? 44 : 56, -s);
     hydrant(b, s * 6.0, hAt(s * 6, 15 + s * 3), 15 + s * 3);
   }
-  bench(b, -6.6, hAt(-6.6, 12), 12, Math.PI / 2); bench(b, 6.6, hAt(6.6, 27), 27, -Math.PI / 2);
-  dumpster(b, -9.2, gAt(-9.2, 5), 5, Math.PI / 2); trashBags(b, -8.8, gAt(-8.8, 7.5), 7.5, 1);
-  dumpster(b, 9.4, gAt(9.4, 33), 33, Math.PI / 2, 0x5a4636); trashBags(b, 8.8, gAt(8.8, 30.5), 30.5, 2);
+  bench(b, -6.6, low(hAt, -6.6, 12, 0.8), 12, Math.PI / 2); bench(b, 6.6, low(hAt, 6.6, 27, 0.8), 27, -Math.PI / 2);
+  dumpster(b, -9.0, low(gAt, -9.0, 5, 1.0), 5, Math.PI / 2); trashBags(b, -8.7, low(gAt, -8.7, 7.5, 0.6), 7.5, 1);
+  dumpster(b, 9.0, low(gAt, 9.0, 34.5, 1.0), 34.5, Math.PI / 2, 0x5a4636); trashBags(b, 8.7, low(gAt, 8.7, 32, 0.6), 32, 2);
   tires(b, 11, PIT, 72); trashBags(b, -11.3, PIT, 69, 3); trashBags(b, 11.5, PIT, 92, 4);
-  dumpster(b, -11.3, dTop, 98.5, 0, 0x5a4636);
+  dumpster(b, -10.9, dTop, 98.5, 0, 0x5a4636);
   for (const [xx, zz] of [[-6.5, 75], [6.5, 86], [2.7, 109]]) lamp(b, xx, hAt(xx, zz), zz, xx < 0 ? 1 : -1);
-  for (const s of [-1, 1]) for (let z = 61; z < 116; z += 9) tree(b, s * 13.7, TOP, z + (s > 0 ? 4 : 0), 0.85, z + s * 3);
+  for (const s of [-1, 1]) for (let z = 61; z < 116; z += 9) tree(b, s * 13.5, TOP, z + (s > 0 ? 4 : 0), 0.7, z + s * 3);
   // butées de parking
-  for (const s of [-1, 1]) for (let z = 69.4; z <= 91; z += 2.75) b.box(s * 12.0, PIT + 0.06, z, 0.2, 0.12, 1.4, 0x8a8780);
+  for (const s of [-1, 1]) for (let z = 69.4; z <= 91; z += 2.75) b.box(s * 11.7, PIT + 0.06, z, 0.2, 0.12, 1.4, 0x8a8780);
 
   // ---- portail de sortie (retiré quand E2 est nettoyé)
   const [gx, gz, ghx, ghz, gh] = L.gate;

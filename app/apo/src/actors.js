@@ -402,7 +402,7 @@ export class Raider extends Enemy {
     if (this.flinch > 0) { this.flinch -= dt; if (this.flinch > 0) return; this.anim.play('U', this.state === 'hide' ? 'crouch' : 'aim', { fade: 0.12 }); }
     if (this.state === 'dormant') { if (dist < 15) this.wake(); return; }
     if (h.dead) { this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle'); return; }
-    if (dist > 17) { this.anim.play('L', 'crouch'); this.anim.play('U', 'crouch'); this.faceTo(yawOf(dx, dz), dt, 3); return; }
+    if (dist > RAIDER.range) { this.anim.play('L', 'crouch'); this.anim.play('U', 'crouch'); this.faceTo(yawOf(dx, dz), dt, 3); return; }
     this.t -= dt; this.shotCd -= dt;
     const exposed = !this.myCover() || dist < 4.5;
     if (exposed && this.state !== 'exposed') { this.state = 'exposed'; this.shotsLeft = 99; }
@@ -413,7 +413,7 @@ export class Raider extends Enemy {
     } else {
       this.faceTo(yawOf(dx, dz), dt, 10);
       this.anim.play('L', 'idle', { fade: 0.12 }); this.anim.play('U', 'aim', { fade: 0.1 });
-      if (this.shotCd <= 0 && this.shotsLeft > 0 && dist < 17) { this.shoot(dist); this.shotsLeft--; this.shotCd = RAIDER.shotDelay + rnd(0, 0.25) + (this.state === 'exposed' ? 0.35 : 0); }
+      if (this.shotCd <= 0 && this.shotsLeft > 0 && dist < RAIDER.range) { this.shoot(dist); this.shotsLeft--; this.shotCd = RAIDER.shotDelay + rnd(0, 0.25) + (this.state === 'exposed' ? 0.35 : 0); }
       if (this.state === 'peek' && (this.t <= 0 || this.shotsLeft <= 0) && this.shotCd < 0.1) { this.state = 'hide'; this.t = rnd(...RAIDER.hide); }
     }
   }

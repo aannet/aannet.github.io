@@ -25,7 +25,10 @@ export class PSXKit {
   _mat(m) {
     if (this.mats.has(m.uuid)) return this.mats.get(m.uuid);
     const blend = m.transparent || m.alphaTest > 0 || /fence/i.test(m.name);
-    if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; m.map.userData.psx = true; }
+    if (m.map) { // filtrage linéaire forcé (le pack impose NEAREST : gros pixels)
+      m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; m.map.userData.psx = true;
+      m.map.magFilter = THREE.LinearFilter; m.map.minFilter = THREE.LinearMipmapLinearFilter; m.map.generateMipmaps = true; m.map.needsUpdate = true;
+    }
     const l = new THREE.MeshLambertMaterial({ map: m.map, color: 0xffffff, side: m.side, alphaTest: blend ? 0.45 : 0, transparent: false });
     this.mats.set(m.uuid, l); return l;
   }
@@ -105,19 +108,28 @@ export class PSXKit {
     return { pieces, bb };
   }
 
-  // Voiture entière statique (épave de décor), posée au sol
-  carStatic(root, name, x, y, z, { rotY = 0, pitch = 0, roll = 0, tint = 0.78, sink = 0 } = {}) {
+  // Voiture entière statique (épave de décor). Avec ground(x, z), elle épouse le sol :
+  // hauteur moyenne sous les 4 roues, tangage le long de sa longueur, roulis sur sa largeur.
+  carStatic(root, name, x, y, z, { rotY = 0, pitch = 0, roll = 0, tint = 0.78, sink = 0, ground = null } = {}) {
     const P = this.lib[name]; const grp = new THREE.Group();
     for (const p of P.parts) {
       const m = p.mat.clone(); m.color.setScalar(tint);
       const mesh = new THREE.Mesh(p.geo, m); mesh.applyMatrix4(p.local); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh);
     }
+    const s = P.bb.getSize(new THREE.Vector3()).multiplyScalar(CAR_SCALE);
+    if (ground) {
+      const fx = Math.cos(rotY), fz = -Math.sin(rotY), lx = -Math.sin(rotY), lz = -Math.cos(rotY); // longueur, largeur (monde)
+      const hl = s.z * 0.36, hw = s.x * 0.36, h = (a, b) => ground(x + fx * a + lx * b, z + fz * a + lz * b);
+      const fl = h(hl, hw), fr = h(hl, -hw), bl = h(-hl, hw), br = h(-hl, -hw);
+      y = (fl + fr + bl + br) / 4;
+      pitch += -Math.atan2((fl + fr - bl - br) / 2, 2 * hl); // Rx positif baisse le nez (+Z modèle)
+      roll += Math.atan2((fl + bl - fr - br) / 2, 2 * hw);   // Rz positif lève le flanc +X modèle
+    }
     grp.scale.setScalar(CAR_SCALE);
-    // la voiture est modélisée le long de Z : on aligne sa longueur sur X local (convention des couverts), puis rotY
-    grp.rotation.set(roll, rotY + Math.PI / 2, pitch, 'YXZ');
+    // modèle le long de Z : ordre YXZ, X = tangage (axe latéral), Z = roulis (axe de la longueur), puis rotY + π/2
+    grp.rotation.set(pitch, rotY + Math.PI / 2, roll, 'YXZ');
     grp.position.set(x, y - sink, z);
     root.add(grp);
-    const s = P.bb.getSize(new THREE.Vector3()).multiplyScalar(CAR_SCALE);
     return [x, y + s.y * 0.4, z, s.z / 2, s.y * 0.4, s.x / 2, rotY]; // longueur (Z modèle) sur l'axe X local du collider
   }
 }

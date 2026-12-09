@@ -176,7 +176,7 @@ export class Game {
       }
       if (enc.started && !enc.wave2Done) {
         enc.t += dt;
-        if (enc.t > d.wave2.delay) { enc.wave2Done = true; this._spawnList(d.wave2.list, enc); this.hud.toast('Des renforts arrivent par la ruelle'); }
+        if (enc.t > d.wave2.delay) { enc.wave2Done = true; this._spawnList(d.wave2.list, enc); this.hud.toast('Des renforts descendent la rampe'); }
       }
     }
     const last = this.encounters[this.encounters.length - 1];
