@@ -10,7 +10,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const lerpAngle = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 const yawOf = (x, z) => Math.atan2(x, z);
 // vitesse au sol naturelle de chaque clip (m/s), mesurée sur la foulée : sert à caler la cadence des pas
-const LOCO = { walk: 1.05, crouchWalk: 0.85 };
+const LOCO = { walk: 1.05, jog: 3.2, crouchWalk: 0.85 };
 
 // Base commune : corps cinématique Rapier + contrôleur de personnage + modèle animé interpolé.
 class Actor {
@@ -125,8 +125,10 @@ export class Hero extends Actor {
     this.hidden = !aiming && !!low && (mag < 0.15 || this.crouchWalk);
     this.peeking = aiming && (!!low || Math.abs(this.leanTarget) > 0);
 
-    const speed = aiming ? HERO.aimSpeed : this.crouchWalk ? HERO.coverSpeed : HERO.speed;
-    const v = mag > 0.05 ? speed * Math.min(1, mag * 1.4) : 0;
+    // sprint en bout de stick (sans viser), sinon marche
+    this.sprinting = !aiming && !this.hidden && mag > 0.92 && this.reloading <= 0;
+    const speed = aiming ? HERO.aimSpeed : this.crouchWalk ? HERO.coverSpeed : this.sprinting ? HERO.sprintSpeed : HERO.speed;
+    const v = mag > 0.05 ? (this.sprinting ? speed : speed * Math.min(1, mag * 1.4)) : 0;
     if (v > 0) this.move(mx / mag * v * dt, mz / mag * v * dt);
     if (this.hidden) {
       if (this.crouchWalk) this.faceTo(yawOf(mx, mz), dt, 14);
@@ -143,11 +145,11 @@ export class Hero extends Actor {
       if (v > 0) {
         let rel = yawOf(mx, mz) - this.yaw; while (rel > Math.PI) rel -= 2 * Math.PI; while (rel < -Math.PI) rel += 2 * Math.PI;
         const back = Math.abs(rel) > 1.75; // au-delà de 100° : marche arrière en gardant la visée
-        const ts = Math.max(0.6, Math.min(2.0, v / LOCO.walk)) * (back ? -1 : 1);
-        this.anim.play('L', 'walk', { fade: 0.12, speed: ts });
+        if (this.sprinting) this.anim.play('L', 'jog', { fade: 0.15, speed: v / LOCO.jog });
+        else this.anim.play('L', 'walk', { fade: 0.12, speed: Math.max(0.6, Math.min(2.0, v / LOCO.walk)) * (back ? -1 : 1) });
       } else this.anim.play('L', 'idle', { fade: 0.15 });
-      const upper = this.reloading > 0 ? 'reload' : (aiming || v > 0 ? 'aim' : 'pistolIdle');
-      this.anim.play('U', upper, { fade: 0.12, speed: this.reloading > 0 ? 1.3 : 1 });
+      const upper = this.reloading > 0 ? 'reload' : this.sprinting ? 'jog' : (aiming || v > 0 ? 'aim' : 'pistolIdle');
+      this.anim.play('U', upper, { fade: 0.15, speed: this.reloading > 0 ? 1.3 : this.sprinting ? v / LOCO.jog : 1 });
     }
 
     const leanReady = Math.abs(this.lean - this.leanTarget) < 0.3; // on attend d'être penché pour tirer
@@ -304,7 +306,7 @@ class Enemy extends Actor {
   // recul physique appliqué pendant quelques frames
   applyKnock(dt) {
     const k = this.knock; if (!k || k.t <= 0) return false;
-    const n = Math.hypot(k.x, k.z) || 1, v = 2.4 * (k.t / 0.16);
+    const n = Math.hypot(k.x, k.z) || 1, v = 3.8 * (k.t / 0.16);
     this.move(k.x / n * v * dt, k.z / n * v * dt); k.t -= dt;
     return true;
   }
@@ -421,7 +423,7 @@ export class Raider extends Enemy {
     const origin = new THREE.Vector3(this.pos.x + f.x * 0.45, this.pos.y + 1.38, this.pos.z + f.z * 0.45);
     const target = h.targetPoint(new THREE.Vector3());
     const dir = target.clone().sub(origin); const td = dir.length(); dir.divideScalar(td);
-    const spread = RAIDER.spread * (h.slide ? 2.4 : h.hidden || Math.abs(h.lean) > 0.3 ? 1 : 1.4) * (1 + dist / 25);
+    const spread = RAIDER.spread * (h.slide ? 2.4 : h.sprinting ? 1.9 : h.hidden || Math.abs(h.lean) > 0.3 ? 1 : 1.4) * (1 + dist / 25);
     dir.x += rnd(-spread, spread); dir.y += rnd(-spread, spread) * 0.4; dir.z += rnd(-spread, spread); dir.normalize();
     const hit = g.phys.raycast(origin, dir, td + 6, groups(0xffff, G.STATIC | G.COVER | G.PROP | G.DEBRIS | G.GROUND));
     // le héros est touché si rien ne bloque avant lui et si la balle passe près de son axe

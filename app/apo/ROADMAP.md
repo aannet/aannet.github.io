@@ -32,6 +32,8 @@
 - [x] v0.3.2 : déplacement accroupi le long d'un couvert bas
 - [x] v0.4.0 : déplacement arme en joue, cadence des pas calée sur la vitesse, torsion bassin/buste pour les pas latéraux, héros plus rapide, pistolet correctement tenu
 - [x] v0.4.1 : marche au lieu de courir, torsion du buste retirée (bug d'accumulation), effets d'impact renforcés, ennemis qui accusent le coup
+- [x] v0.4.2 : sprint en bout de stick, impacts renforcés (lumière, gerbes, secousse, arrêt sur image aux kills)
+- [ ] Décor : intégrer les packs PSX de valsekamerplant (murs, clôtures, barrières) si le zip est fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade
 - [ ] Autres ambiances : nuit éclairée (lampadaires, lampe torche), crépuscule
 

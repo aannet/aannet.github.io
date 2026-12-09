@@ -104,7 +104,7 @@ export class Input {
     if (k.size) {
       const x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('KeyQ') || k.has('ArrowLeft') ? 1 : 0);
       const y = (k.has('KeyW') || k.has('KeyZ') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-      if (!this.sticks.L) { const n = Math.hypot(x, y) || 1; this.move.x = x / n; this.move.y = y / n; }
+      if (!this.sticks.L) { const n = (Math.hypot(x, y) || 1) / (k.has('ControlLeft') || k.has('KeyC') ? 1 : 0.85); this.move.x = x / n; this.move.y = y / n; } // clavier : marche, Ctrl ou C pour sprinter
     } else if (!this.sticks.L && !this.pad) { this.move.x = 0; this.move.y = 0; }
     this.pad = false;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];

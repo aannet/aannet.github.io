@@ -118,6 +118,7 @@ export class Game {
   // ---------- Boucle ----------
   frame(dt) {
     if (!this.phys) return;
+    if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.08; } // arrêt sur image bref à chaque élimination
     this.input.poll();
     if (this.state === 'play' || this.state === 'dead') {
       this.acc += Math.min(dt, 0.1);
@@ -214,8 +215,10 @@ export class Game {
     const o = hit.owner;
     if (o?.type === 'enemy') {
       this.fx.impact(hit.point, hit.normal, 'flesh'); this.audio.flesh();
-      if (shooter === this.hero) this.hero.hits++;
+      if (shooter === this.hero) { this.hero.hits++; this.fx.shake = Math.max(this.fx.shake, 0.06); }
+      const wasAlive = !o.actor.dead;
       o.actor.damage(dmg, dir);
+      if (wasAlive && o.actor.dead) { this.fx.kill(hit.point); this.hitStop = 0.05; this.fx.shake = Math.max(this.fx.shake, 0.14); }
       this.hud.hitMarker(o.actor.dead);
     } else if (o?.type === 'chunk') {
       this.fx.impact(hit.point, hit.normal, o.chunk.cover.type === 'crate' ? 'wood' : 'dust'); this.audio.impact();

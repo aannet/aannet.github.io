@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 
 export const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -13,7 +13,7 @@ export const groups = (member, filter) => (member << 16) | filter;
 export const ALL = 0xffff;
 
 export const HERO = {
-  hp: 100, speed: 2.1, rollDist: 4.2, rollTime: 0.78, coverSpeed: 1.3, aimSpeed: 1.9, radius: 0.32, halfHeight: 0.55,
+  hp: 100, speed: 2.1, sprintSpeed: 4.3, rollDist: 4.2, rollTime: 0.78, coverSpeed: 1.3, aimSpeed: 1.9, radius: 0.32, halfHeight: 0.55,
   mag: 12, reserve: 36, fireDelay: 0.2, damage: 35, reloadTime: 1.3,
   aimAssistDeg: 11, range: 40,
 };

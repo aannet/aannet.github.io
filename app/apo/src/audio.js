@@ -30,8 +30,8 @@ export class Audio {
   }
   shot() { this._noise(0.16, 2600, 0.7, 0.9); this._tone(180, 60, 0.12, 0.5, 'triangle'); }
   enemyShot(pan) { this._noise(0.2, 1500, 0.8, 0.45, 'lowpass', pan); }
-  impact() { this._noise(0.06, 3500, 1, 0.25, 'bandpass'); }
-  flesh() { this._noise(0.09, 600, 1.2, 0.35); }
+  impact() { this._noise(0.07, 3200, 0.9, 0.4, 'bandpass'); }
+  flesh() { this._noise(0.12, 520, 1.1, 0.55); this._tone(120, 60, 0.08, 0.3, 'sine'); }
   explosion() { this._noise(1.3, 380, 0.5, 1.2); this._tone(90, 28, 0.9, 0.9); }
   click() { this._tone(1200, 900, 0.04, 0.15, 'square'); }
   reload() { this._tone(700, 500, 0.06, 0.12, 'square'); setTimeout(() => this._tone(900, 1300, 0.05, 0.12, 'square'), 600); }

@@ -58,7 +58,7 @@ class ParticlePool {
 }
 
 const C = (h) => new THREE.Color(h);
-const COL = { spark: C(0xffc860), blood: C(0x7a0a0a), dust: C(0x8d8478), fire: C(0xff7a20), smoke: C(0x2c2a28), wood: C(0x7a5a38), flash: C(0xfff0b0) };
+const COL = { spark: C(0xffc860), blood: C(0x7a0a0a), bloodHi: C(0xb3140f), dust: C(0x8d8478), fire: C(0xff7a20), smoke: C(0x2c2a28), wood: C(0x7a5a38), flash: C(0xfff0b0) };
 const v = new THREE.Vector3(), rnd = (a, b) => a + Math.random() * (b - a);
 
 export class FX {
@@ -75,6 +75,7 @@ export class FX {
     // Flashs lumineux partagés
     this.flash = new THREE.PointLight(0xffb060, 0, 9, 2); scene.add(this.flash); this.flashT = 0;
     this.boom = new THREE.PointLight(0xff8030, 0, 22, 1.6); scene.add(this.boom); this.boomT = 0;
+    this.hit = new THREE.PointLight(0xffd090, 0, 4, 2); scene.add(this.hit); this.hitT = 0;
     // Décalques au sol (sang, brûlures)
     this.maxD = 70;
     const dg = new THREE.CircleGeometry(0.5, 10); dg.rotateX(-Math.PI / 2);
@@ -91,18 +92,24 @@ export class FX {
     for (let i = 0; i < 4; i++) this.add.emit(p, v.copy(dir).multiplyScalar(rnd(2, 5)).add(new THREE.Vector3(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1))), COL.flash, 0.12, 0.06, { grav: 0 });
   }
   impact(p, n, kind) {
-    // éclair d'impact bref, visible de loin
-    this.add.emit(p, v.set(0, 0, 0), kind === 'flesh' ? COL.blood : COL.flash, kind === 'flesh' ? 0.22 : 0.32, 0.07, { grav: 0, alpha: kind === 'flesh' ? 0.5 : 1 });
-    if (kind === 'flesh') {
-      for (let i = 0; i < 16; i++) this.norm.emit(p, v.set(n.x * rnd(0.5, 3.5) + rnd(-1.2, 1.2), rnd(0.3, 2.6), n.z * rnd(0.5, 3.5) + rnd(-1.2, 1.2)), COL.blood, rnd(0.05, 0.12), rnd(0.35, 0.8));
-      for (let i = 0; i < 3; i++) this.norm.emit(p, v.set(n.x * 0.6 + rnd(-0.3, 0.3), rnd(0, 0.4), n.z * 0.6 + rnd(-0.3, 0.3)), COL.blood, rnd(0.25, 0.4), rnd(0.25, 0.45), { grav: -0.5, grow: 2, alpha: 0.55 }); // brume
-      this.decal(p.x + n.x * rnd(0.4, 1.2) + rnd(-0.3, 0.3), p.z + n.z * rnd(0.4, 1.2) + rnd(-0.3, 0.3), rnd(0.25, 0.6), 0x4a0606);
+    const flesh = kind === 'flesh';
+    // éclair d'impact + petite lumière sur le décor
+    this.add.emit(p, v.set(0, 0, 0), flesh ? COL.bloodHi : COL.flash, flesh ? 0.5 : 0.6, 0.08, { grav: 0, alpha: flesh ? 0.7 : 1 });
+    if (!flesh) { this.hit.position.copy(p).addScaledVector(n, 0.3); this.hit.intensity = 4; this.hitT = 0.05; }
+    if (flesh) {
+      for (let i = 0; i < 26; i++) this.norm.emit(p, v.set(n.x * rnd(0.8, 4.5) + rnd(-1.5, 1.5), rnd(0.4, 3.2), n.z * rnd(0.8, 4.5) + rnd(-1.5, 1.5)), i % 3 ? COL.blood : COL.bloodHi, rnd(0.06, 0.14), rnd(0.35, 0.9));
+      for (let i = 0; i < 5; i++) this.norm.emit(p, v.set(n.x * rnd(0.4, 1.2) + rnd(-0.4, 0.4), rnd(0, 0.6), n.z * rnd(0.4, 1.2) + rnd(-0.4, 0.4)), COL.blood, rnd(0.3, 0.5), rnd(0.3, 0.55), { grav: -0.5, grow: 2.2, alpha: 0.6 });
+      this.decal(p.x + n.x * rnd(0.5, 1.6) + rnd(-0.3, 0.3), p.z + n.z * rnd(0.5, 1.6) + rnd(-0.3, 0.3), rnd(0.35, 0.8), 0x520707);
     } else {
       const c = kind === 'wood' ? COL.wood : COL.dust;
-      for (let i = 0; i < 10; i++) this.add.emit(p, v.set(n.x * rnd(1.5, 5) + rnd(-1.5, 1.5), n.y * rnd(1, 3) + rnd(0.5, 3), n.z * rnd(1.5, 5) + rnd(-1.5, 1.5)), COL.spark, rnd(0.04, 0.07), rnd(0.12, 0.3));
-      for (let i = 0; i < 6; i++) this.norm.emit(p, v.set(n.x * rnd(0.3, 1.2) + rnd(-0.4, 0.4), rnd(0.2, 1.1), n.z * rnd(0.3, 1.2) + rnd(-0.4, 0.4)), c, rnd(0.18, 0.35), rnd(0.5, 1.0), { grav: -0.8, grow: 2, alpha: 0.75 });
-      for (let i = 0; i < 4; i++) this.norm.emit(p, v.set(n.x * rnd(1, 3) + rnd(-1, 1), rnd(1, 3), n.z * rnd(1, 3) + rnd(-1, 1)), c, rnd(0.05, 0.08), rnd(0.5, 0.9)); // éclats
+      for (let i = 0; i < 16; i++) this.add.emit(p, v.set(n.x * rnd(2, 6) + rnd(-2, 2), n.y * rnd(1, 3) + rnd(0.5, 4), n.z * rnd(2, 6) + rnd(-2, 2)), COL.spark, rnd(0.05, 0.09), rnd(0.15, 0.35));
+      for (let i = 0; i < 8; i++) this.norm.emit(p, v.set(n.x * rnd(0.4, 1.5) + rnd(-0.5, 0.5), rnd(0.3, 1.3), n.z * rnd(0.4, 1.5) + rnd(-0.5, 0.5)), c, rnd(0.25, 0.45), rnd(0.6, 1.2), { grav: -0.8, grow: 2.5, alpha: 0.8 });
+      for (let i = 0; i < 6; i++) this.norm.emit(p, v.set(n.x * rnd(1, 4) + rnd(-1.5, 1.5), rnd(1, 4), n.z * rnd(1, 4) + rnd(-1.5, 1.5)), c, rnd(0.06, 0.1), rnd(0.5, 1.0));
     }
+  }
+  kill(p) { // gerbe supplémentaire quand un ennemi tombe
+    for (let i = 0; i < 30; i++) this.norm.emit(p, v.set(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), i % 2 ? COL.blood : COL.bloodHi, rnd(0.07, 0.15), rnd(0.5, 1.0));
+    this.decal(p.x + rnd(-0.4, 0.4), p.z + rnd(-0.4, 0.4), rnd(0.8, 1.3), 0x450606);
   }
   explosion(p) {
     this.boom.position.set(p.x, p.y + 1, p.z); this.boom.intensity = 40; this.boomT = 0.35;
@@ -131,6 +138,7 @@ export class FX {
     }
     this.tracers.geometry.attributes.position.needsUpdate = true;
     this.flashT -= dt; if (this.flashT <= 0) this.flash.intensity = 0;
+    this.hitT -= dt; if (this.hitT <= 0) this.hit.intensity = 0;
     this.boomT -= dt; this.boom.intensity = Math.max(0, this.boomT / 0.35) * 40;
     this.shake = Math.max(0, this.shake - dt * 1.8);
   }
