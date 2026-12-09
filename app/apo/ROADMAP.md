@@ -41,6 +41,7 @@
 - [x] v0.8.0 : décor texturé (béton, brique, enduit, tôle, toits), gerbes de sang dans le sens du tir, sang et impacts de balles persistants
 - [x] v0.8.1 : sang plus petit, sang sur les morts par explosion, intérieur sombre des voitures cassées
 - [x] v0.9.0 : voitures froissées par les explosions (tôle enfoncée, carrosserie brûlée, voiture soulevée, tôles arrachées, incendie)
+- [x] v0.9.1 : voitures de couvert d'un seul tenant, sections écrasées sur place au lieu de coques creuses qui s'envolent
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade

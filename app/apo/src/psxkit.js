@@ -6,6 +6,15 @@ import * as THREE from 'three';
 export const CAR_SCALE = 0.75;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
+// la carrosserie est une coque ouverte : faces arrière rendues sombres (intérieur) au lieu d'être invisibles
+function carMat(mat, tint) {
+  const m = mat.clone(); m.color.setScalar(tint);
+  m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.13, 0.12, 0.11);'); };
+  m.customProgramCacheKey = () => 'psx-car-inside';
+  return m;
+}
+
 export class PSXKit {
   constructor(libScene) {
     this.lib = {}; this.mats = new Map(); this.place_ = new Map(); this.wrecks = [];
@@ -98,18 +107,21 @@ export class PSXKit {
       pc.make = () => { // groupe centré sur sa boîte, matériaux propres (teinte de dégâts)
         const grp = new THREE.Group(), c = b.getCenter(new THREE.Vector3()), mats = [];
         for (const { g, mat } of pc.parts) {
-          const m = mat.clone(); m.color.setScalar(tint); mats.push(m);
-          // la carrosserie est une coque ouverte : faces arrière rendues sombres (intérieur) au lieu d'être invisibles
-          m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
-          m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.13, 0.12, 0.11);'); };
-          m.customProgramCacheKey = () => 'psx-car-inside';
+          const m = carMat(mat, tint); mats.push(m);
           const mesh = new THREE.Mesh(g.clone().translate(-c.x, -c.y, -c.z), m); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh);
         }
         grp.userData.mats = mats; grp.userData.tint = tint;
         return grp;
       };
     }
-    return { pieces, bb };
+    // voiture entière (couverts depuis v0.9.1) : repère du modèle, longueur sur X, sol à y = 0
+    const whole = () => {
+      const grp = new THREE.Group(), mats = [];
+      for (const { g, mat } of geos) { const m = carMat(mat, tint); mats.push(m); const mesh = new THREE.Mesh(g.clone(), m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.ownGeo = true; grp.add(mesh); }
+      grp.userData.mats = mats; grp.userData.tint = tint;
+      return grp;
+    };
+    return { pieces, bb, whole };
   }
 
   // Voiture entière statique (épave de décor). Avec ground(x, z), elle épouse le sol :
