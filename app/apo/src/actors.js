@@ -117,10 +117,13 @@ export class Hero extends Actor {
     this.nearCover = g.dest.findCover(this.pos, 0.95);
     const low = this.nearCover && this.nearCover.top < 1.35 ? this.nearCover : null;
     if (aiming && this.reloading <= 0) this.computeLean(); else this.leanTarget = 0;
-    this.hidden = !aiming && !!low && mag < 0.15;
+    // accroupi aussi en marchant le long du couvert (mouvement surtout parallèle à sa face)
+    const alongCover = !!low && mag > 0.15 && Math.abs((mx * low.normal.x + mz * low.normal.z) / mag) < 0.6;
+    this.crouchWalk = !aiming && alongCover && !this.slide;
+    this.hidden = !aiming && !!low && (mag < 0.15 || this.crouchWalk);
     this.peeking = aiming && (!!low || Math.abs(this.leanTarget) > 0);
 
-    const speed = aiming ? HERO.aimSpeed : HERO.speed;
+    const speed = aiming ? HERO.aimSpeed : this.crouchWalk ? HERO.coverSpeed : HERO.speed;
     if (mag > 0.05) this.move(mx / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4), mz / Math.max(1, mag) * speed * dt * Math.min(1, mag * 1.4));
     if (aiming) {
       this.faceTo(yawOf(this.aimDir.x, this.aimDir.z), dt, 18);
@@ -128,9 +131,11 @@ export class Hero extends Actor {
       this.anim.play('L', mag > 0.1 ? 'walk' : 'idle', { speed: back ? -1 : 1.1 });
       this.anim.play('U', this.reloading > 0 ? 'reload' : 'aim', { fade: 0.1, speed: this.reloading > 0 ? 1.3 : 1 });
     } else if (this.hidden) {
-      this.faceTo(yawOf(low.cx - this.pos.x, low.cz - this.pos.z), dt, 8);
-      this.anim.play('L', 'crouch', { fade: 0.15 });
-      this.anim.play('U', this.reloading > 0 ? 'reload' : 'crouch', { fade: 0.15, speed: this.reloading > 0 ? 1.3 : 1 });
+      if (this.crouchWalk) this.faceTo(yawOf(mx, mz), dt, 10);
+      else this.faceTo(yawOf(low.cx - this.pos.x, low.cz - this.pos.z), dt, 8);
+      const c = this.crouchWalk ? 'crouchWalk' : 'crouch';
+      this.anim.play('L', c, { fade: 0.15, speed: this.crouchWalk ? 1.15 : 1 });
+      this.anim.play('U', this.reloading > 0 ? 'reload' : c, { fade: 0.15, speed: this.reloading > 0 ? 1.3 : this.crouchWalk ? 1.15 : 1 });
     } else {
       if (mag > 0.1) this.faceTo(yawOf(mx, mz), dt, 12);
       const loco = mag < 0.1 ? 'idle' : mag < 0.55 ? 'walk' : 'jog';

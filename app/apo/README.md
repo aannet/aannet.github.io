@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.3.1** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.3.2** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
 
 ## Lancer
 
@@ -53,7 +53,7 @@ src/
 ## Fonctionnel
 
 - **Contrôles** : twin-stick tactile flottant (gauche = déplacement, droit = visée, tir au-delà de 45 % de débattement). Boutons « Glisser » (roulade) et « Recharger ». Clavier/souris (Espace ou E = roulade, R = recharge) et manette Bluetooth (A ou B = roulade, X = recharge, RT/RB = tir).
-- **Couvert = se pencher pour tirer** (v0.3.1, plus de bouton ni d'accroche) : à l'arrêt sans viser à moins de 0,95 m d'un couvert bas (< 1,35 m), le héros s'accroupit (badge « À couvert », point visé par les pillards à 0,85 m). En visée, il se relève et tire par-dessus. Si un obstacle haut (van, mur, angle de bâtiment, n'importe quel collider statique) bloque la ligne de tir à 1,38 m, `computeLean()` cherche par raycast le côté dégagé et le héros se penche de 0,6 m (décalage + inclinaison du buste, badge « Penché ») ; le tir part du point penché et n'est autorisé qu'une fois penché. Les pillards visent le point exposé (`targetPoint()`).
+- **Couvert = se pencher pour tirer** (v0.3.1, plus de bouton ni d'accroche) : sans viser, à moins de 0,95 m d'un couvert bas (< 1,35 m), le héros s'accroupit à l'arrêt et avance accroupi (2 m/s) quand il se déplace le long de la face (mouvement à moins de 53° de la face) ; il se relève s'il s'en éloigne ou dépasse le bout (badge « À couvert », point visé par les pillards à 0,85 m). En visée, il se relève et tire par-dessus. Si un obstacle haut (van, mur, angle de bâtiment, n'importe quel collider statique) bloque la ligne de tir à 1,38 m, `computeLean()` cherche par raycast le côté dégagé et le héros se penche de 0,6 m (décalage + inclinaison du buste, badge « Penché ») ; le tir part du point penché et n'est autorisé qu'une fois penché. Les pillards visent le point exposé (`targetPoint()`).
 - **Glissade** : roulade libre de 4,2 m en 0,78 s, bouton « Glisser » toujours visible. Direction : stick gauche, sinon devant soi. Appui mémorisé 0,35 s pour enchaîner. Les pillards visent 2,4 fois moins bien un héros en roulade.
 - **Vibration** : tir 12 ms, dégâts reçus 30 à 120 ms selon le coup, explosion proche en motif, arrivée en couvert, ramassage. Réglable sur l'écran titre (`haptics.js`, mémorisé en localStorage). Android uniquement.
 - **Tir** : pistolet, chargeur 12, réserve 36, assistance de visée dans un cône de 11° sur les ennemis et les barils (la cible la plus alignée gagne, la ligne de visée passe à l'orange quand elle est verrouillée). Raycast réel : un couvert bloque les balles ennemies. Le héros tire par-dessus son propre couvert (ses blocs sont ignorés par ses balles).
