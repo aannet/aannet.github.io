@@ -91,13 +91,17 @@ export class FX {
     for (let i = 0; i < 4; i++) this.add.emit(p, v.copy(dir).multiplyScalar(rnd(2, 5)).add(new THREE.Vector3(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1))), COL.flash, 0.12, 0.06, { grav: 0 });
   }
   impact(p, n, kind) {
+    // éclair d'impact bref, visible de loin
+    this.add.emit(p, v.set(0, 0, 0), kind === 'flesh' ? COL.blood : COL.flash, kind === 'flesh' ? 0.22 : 0.32, 0.07, { grav: 0, alpha: kind === 'flesh' ? 0.5 : 1 });
     if (kind === 'flesh') {
-      for (let i = 0; i < 9; i++) this.norm.emit(p, v.set(n.x * rnd(0.5, 2.5) + rnd(-1, 1), rnd(0.2, 2.2), n.z * rnd(0.5, 2.5) + rnd(-1, 1)), COL.blood, rnd(0.05, 0.1), rnd(0.35, 0.7));
-      if (Math.random() < 0.5) this.decal(p.x + rnd(-0.5, 0.5), p.z + rnd(-0.5, 0.5), rnd(0.3, 0.7), 0x4a0606);
+      for (let i = 0; i < 16; i++) this.norm.emit(p, v.set(n.x * rnd(0.5, 3.5) + rnd(-1.2, 1.2), rnd(0.3, 2.6), n.z * rnd(0.5, 3.5) + rnd(-1.2, 1.2)), COL.blood, rnd(0.05, 0.12), rnd(0.35, 0.8));
+      for (let i = 0; i < 3; i++) this.norm.emit(p, v.set(n.x * 0.6 + rnd(-0.3, 0.3), rnd(0, 0.4), n.z * 0.6 + rnd(-0.3, 0.3)), COL.blood, rnd(0.25, 0.4), rnd(0.25, 0.45), { grav: -0.5, grow: 2, alpha: 0.55 }); // brume
+      this.decal(p.x + n.x * rnd(0.4, 1.2) + rnd(-0.3, 0.3), p.z + n.z * rnd(0.4, 1.2) + rnd(-0.3, 0.3), rnd(0.25, 0.6), 0x4a0606);
     } else {
       const c = kind === 'wood' ? COL.wood : COL.dust;
-      for (let i = 0; i < 5; i++) this.add.emit(p, v.set(n.x * rnd(1, 4) + rnd(-1, 1), n.y * rnd(1, 3) + rnd(0, 2), n.z * rnd(1, 4) + rnd(-1, 1)), COL.spark, 0.04, rnd(0.1, 0.25));
-      for (let i = 0; i < 4; i++) this.norm.emit(p, v.set(n.x * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(0.2, 0.9), n.z * rnd(0.3, 1) + rnd(-0.3, 0.3)), c, rnd(0.12, 0.25), rnd(0.4, 0.9), { grav: -1, grow: 1.5, alpha: 0.7 });
+      for (let i = 0; i < 10; i++) this.add.emit(p, v.set(n.x * rnd(1.5, 5) + rnd(-1.5, 1.5), n.y * rnd(1, 3) + rnd(0.5, 3), n.z * rnd(1.5, 5) + rnd(-1.5, 1.5)), COL.spark, rnd(0.04, 0.07), rnd(0.12, 0.3));
+      for (let i = 0; i < 6; i++) this.norm.emit(p, v.set(n.x * rnd(0.3, 1.2) + rnd(-0.4, 0.4), rnd(0.2, 1.1), n.z * rnd(0.3, 1.2) + rnd(-0.4, 0.4)), c, rnd(0.18, 0.35), rnd(0.5, 1.0), { grav: -0.8, grow: 2, alpha: 0.75 });
+      for (let i = 0; i < 4; i++) this.norm.emit(p, v.set(n.x * rnd(1, 3) + rnd(-1, 1), rnd(1, 3), n.z * rnd(1, 3) + rnd(-1, 1)), c, rnd(0.05, 0.08), rnd(0.5, 0.9)); // éclats
     }
   }
   explosion(p) {

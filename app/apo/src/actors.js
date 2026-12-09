@@ -10,7 +10,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const lerpAngle = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 const yawOf = (x, z) => Math.atan2(x, z);
 // vitesse au sol naturelle de chaque clip (m/s), mesurée sur la foulée : sert à caler la cadence des pas
-const LOCO = { walk: 1.05, jog: 3.2, sprint: 4.6, crouchWalk: 0.85 };
+const LOCO = { walk: 1.05, crouchWalk: 0.85 };
 
 // Base commune : corps cinématique Rapier + contrôleur de personnage + modèle animé interpolé.
 class Actor {
@@ -66,7 +66,7 @@ export class Hero extends Actor {
     this.hp = HERO.hp; this.ammo = HERO.mag; this.reserve = HERO.reserve;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
     this.cover = null; this.peeking = false; this.hidden = false; this.nearCover = null;
-    this.lean = 0; this.leanTarget = 0; this.leanSide = 1; this.twist = 0; this.twistTarget = 0;
+    this.lean = 0; this.leanTarget = 0; this.leanSide = 1; this._leanInv = new THREE.Quaternion(); this._leanApplied = false;
     this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
@@ -128,7 +128,6 @@ export class Hero extends Actor {
     const speed = aiming ? HERO.aimSpeed : this.crouchWalk ? HERO.coverSpeed : HERO.speed;
     const v = mag > 0.05 ? speed * Math.min(1, mag * 1.4) : 0;
     if (v > 0) this.move(mx / mag * v * dt, mz / mag * v * dt);
-    this.twistTarget = 0;
     if (this.hidden) {
       if (this.crouchWalk) this.faceTo(yawOf(mx, mz), dt, 14);
       else this.faceTo(yawOf(low.cx - this.pos.x, low.cz - this.pos.z), dt, 10);
@@ -143,12 +142,9 @@ export class Hero extends Actor {
       this.faceTo(faceYaw, dt, aiming ? 22 : 16);
       if (v > 0) {
         let rel = yawOf(mx, mz) - this.yaw; while (rel > Math.PI) rel -= 2 * Math.PI; while (rel < -Math.PI) rel += 2 * Math.PI;
-        const back = Math.abs(rel) > 1.75; // au-delà de 100° : on recule en gardant la visée
-        let twist = back ? rel - Math.sign(rel) * Math.PI : rel;
-        this.twistTarget = Math.max(-1.0, Math.min(1.0, twist));
-        const clip = v < 1.8 ? 'walk' : 'jog';
-        const ts = Math.max(0.6, Math.min(1.8, v / LOCO[clip])) * (back ? -1 : 1);
-        this.anim.play('L', clip, { fade: 0.12, speed: ts });
+        const back = Math.abs(rel) > 1.75; // au-delà de 100° : marche arrière en gardant la visée
+        const ts = Math.max(0.6, Math.min(2.0, v / LOCO.walk)) * (back ? -1 : 1);
+        this.anim.play('L', 'walk', { fade: 0.12, speed: ts });
       } else this.anim.play('L', 'idle', { fade: 0.15 });
       const upper = this.reloading > 0 ? 'reload' : (aiming || v > 0 ? 'aim' : 'pistolIdle');
       this.anim.play('U', upper, { fade: 0.12, speed: this.reloading > 0 ? 1.3 : 1 });
@@ -209,23 +205,19 @@ export class Hero extends Actor {
     const spine = this.char.bones.spine_02; if (!spine) return;
     spine.parent.getWorldQuaternion(_q1);
     const axis = _d.set(this.aimDir.x, 0, this.aimDir.z).applyQuaternion(_q1.invert());
-    spine.quaternion.premultiply(_q2.setFromAxisAngle(axis.normalize(), this.lean * 0.38));
+    _q2.setFromAxisAngle(axis.normalize(), this.lean * 0.38);
+    spine.quaternion.premultiply(_q2);
+    this._leanInv.copy(_q2).invert(); this._leanApplied = true;
   }
 
-  // Le bassin tourne vers la marche, le buste compense pour garder la visée (pas latéraux sans clip dédié)
-  applyTwist(dt) {
-    this.twist += ((this.twistTarget || 0) - this.twist) * Math.min(1, dt * 10);
-    if (Math.abs(this.twist) < 0.01 || this.slide || this.hidden) return;
-    const pelvis = this.char.bones.pelvis, spine = this.char.bones.spine_01;
-    if (!pelvis || !spine) return;
-    pelvis.parent.getWorldQuaternion(_q1);
-    pelvis.quaternion.premultiply(_q2.setFromAxisAngle(_d.set(0, 1, 0).applyQuaternion(_q1.invert()), this.twist));
-    pelvis.updateMatrixWorld(true);
-    pelvis.getWorldQuaternion(_q1);
-    spine.quaternion.premultiply(_q2.setFromAxisAngle(_d.set(0, 1, 0).applyQuaternion(_q1.invert()), -this.twist));
+  updateVisual(dt) {
+    // on retire l'inclinaison de la frame précédente avant l'animation : un os sans piste dans le clip
+    // n'est pas réécrit par le mixer, l'offset s'accumulerait (buste qui tourne sur lui-même)
+    const spine = this.char.bones.spine_02;
+    if (spine && this._leanApplied) { spine.quaternion.premultiply(this._leanInv); this._leanApplied = false; }
+    super.updateVisual(dt);
+    if (!this.dead) this.applyLean(dt);
   }
-
-  updateVisual(dt) { super.updateVisual(dt); if (!this.dead) { this.applyTwist(dt); this.applyLean(dt); } }
 
   startReload() {
     if (this.reloading > 0 || this.reserve <= 0 || this.ammo >= HERO.mag) { if (this.ammo === 0 && this.fireCd <= 0) { this.game.audio.click(); this.fireCd = 0.4; } return; }
@@ -284,6 +276,7 @@ export class Hero extends Actor {
   damage(n, from) {
     if (this.dead) return;
     this.hp -= n; this.hitFlash(); this.hurtT = 0.4; vibrate(Math.min(120, 30 + n * 3));
+    if (!this.slide && this.reloading <= 0 && n >= 8) { this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.04, speed: 1.4 }); setTimeout(() => { if (!this.dead) this.anim.play('U', 'aim', { fade: 0.1 }); }, 220); }
     this.game.onHeroHurt(n, from);
     if (this.hp <= 0) { this.hp = 0; this.die(); }
   }
@@ -303,8 +296,17 @@ class Enemy extends Actor {
   }
   damage(n, dir, explosive = false) {
     if (this.dead) return;
-    this.hp -= n; this.hitFlash(); this.onHurt?.();
+    this.hp -= n; this.hitFlash();
+    if (dir) this.knock = { x: dir.x, z: dir.z, t: 0.16 }; // petit recul dans l'axe du tir
+    this.onHurt?.();
     if (this.hp <= 0) this.die(dir, explosive);
+  }
+  // recul physique appliqué pendant quelques frames
+  applyKnock(dt) {
+    const k = this.knock; if (!k || k.t <= 0) return false;
+    const n = Math.hypot(k.x, k.z) || 1, v = 2.4 * (k.t / 0.16);
+    this.move(k.x / n * v * dt, k.z / n * v * dt); k.t -= dt;
+    return true;
   }
   die(dir, explosive) {
     this.dead = true;
@@ -339,7 +341,10 @@ export class Walker extends Enemy {
     this.flow = new THREE.Vector3();
   }
   wake() { if (this.state === 'dormant') { this.state = 'chase'; this.anim.play('F', 'zWalk', { speed: this.speed / WALKER.speed }); } }
-  onHurt() { this.wake(); this.stun = 0.25; }
+  onHurt() {
+    this.wake(); this.stun = 0.3;
+    if (this.state !== 'attack') this.anim.play('F', 'hit', { once: true, restart: true, fade: 0.05, speed: 1.1 });
+  }
   aimHeight() { return 1.25; }
   update(dt) {
     if (this.dead) return this.updateDead(dt);
@@ -349,7 +354,11 @@ export class Walker extends Enemy {
     if (this.groanT < 0 && dist < 18) { this.groanT = rnd(3, 8); g.audio.groan(Math.max(-1, Math.min(1, -dx / 10)), 0.12 * (1 - dist / 20)); }
     if (this.state === 'dormant') { if (dist < 8) this.wake(); return; }
     if (h.dead) { this.anim.play('F', 'zIdle'); return; }
-    if (this.stun > 0) { this.stun -= dt; return; }
+    if (this.stun > 0) {
+      this.stun -= dt; this.applyKnock(dt);
+      if (this.stun <= 0 && this.state !== 'attack') this.anim.play('F', 'zWalk', { fade: 0.15, speed: this.speed / WALKER.speed });
+      return;
+    }
     if (this.state === 'attack') {
       this.atk += dt; this.faceTo(yawOf(dx, dz), dt, 6);
       if (!this.didHit && this.atk > WALKER.hitAt) { this.didHit = true; if (dist < WALKER.attackRange + 0.45) h.damage(WALKER.damage, this.pos); }
@@ -376,14 +385,19 @@ export class Raider extends Enemy {
     this.anim.play('L', 'crouch'); this.anim.play('U', 'crouch');
   }
   wake() { if (this.state === 'dormant') { this.state = 'hide'; this.t = rnd(0.3, 1.2); } }
-  onHurt() { this.wake(); if (this.state === 'peek' && Math.random() < 0.5) { this.state = 'hide'; this.t = rnd(...RAIDER.hide); } }
+  onHurt() {
+    this.wake(); this.flinch = 0.3;
+    this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.05, speed: 1.1 });
+    if (this.state === 'peek' && Math.random() < 0.5) { this.state = 'hide'; this.t = rnd(...RAIDER.hide); }
+  }
   myCover() { const c = this.game.dest.findCover(this.pos, 1.4); return c && c.top > 0.8 ? c : null; }
   aimHeight() { return this.state === 'hide' || this.state === 'dormant' ? 0.85 : 1.3; }
   update(dt) {
     if (this.dead) return this.updateDead(dt);
     const g = this.game, h = g.hero;
     const dx = h.pos.x - this.pos.x, dz = h.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
-    this.move(0, 0);
+    if (!this.applyKnock(dt)) this.move(0, 0);
+    if (this.flinch > 0) { this.flinch -= dt; if (this.flinch > 0) return; this.anim.play('U', this.state === 'hide' ? 'crouch' : 'aim', { fade: 0.12 }); }
     if (this.state === 'dormant') { if (dist < 15) this.wake(); return; }
     if (h.dead) { this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle'); return; }
     if (dist > 17) { this.anim.play('L', 'crouch'); this.anim.play('U', 'crouch'); this.faceTo(yawOf(dx, dz), dt, 3); return; }
