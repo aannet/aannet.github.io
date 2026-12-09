@@ -34,6 +34,10 @@
 - [x] v0.4.1 : marche au lieu de courir, torsion du buste retirée (bug d'accumulation), effets d'impact renforcés, ennemis qui accusent le coup
 - [x] v0.4.2 : sprint en bout de stick, impacts renforcés (lumière, gerbes, secousse, arrêt sur image aux kills)
 - [x] v0.5.0 : voitures PSX destructibles par pièces, murs et clôtures PSX, couverts orientés librement, level design de travers
+- [x] v0.5.1 : textures des voitures agrandies x4 (Real-ESRGAN)
+- [x] v0.5.2 : corrections de la revue level design (épaves sur la pente, mobilier posé, façades et jardinets, clôtures, filtrage PSX, ombres de contact peintes, portée des pillards)
+- [x] v0.6.0 : couverts texturés (atlas procédural sacs / caisses / béton / carton, blocs chanfreinés), éclairage contrasté (ombres plus denses et plus longues), voiture des années 30 retirée
+- [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : escalier de flanc sur le quai, fin de niveau (entrepôt, sortie vers la rue, dernière vague pendant l'ouverture du portail), départ en z −6, repère de sortie visible de loin, munitions moins abondantes, textures sur murs de soutènement et façades
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade
 - [ ] Autres ambiances : nuit éclairée (lampadaires, lampe torche), crépuscule

@@ -77,7 +77,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     }
     game.render();
     // qualité auto : bascule en économie si le téléphone n'arrive pas à suivre
-    if (game.state === 'play' && quality === 'high') {
+    if (game.state === 'play' && quality === 'high' && !window.__apoNoAutoQ) { // __apoNoAutoQ : tests headless
       slowT = hud.fps < 42 ? slowT + dt : Math.max(0, slowT - dt);
       if (slowT > 4) { quality = 'low'; applyQuality(); hud.toast('Qualité réduite pour garder la fluidité'); slowT = 0; }
     }

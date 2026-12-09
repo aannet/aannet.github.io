@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { G, groups, ALL, COVER_HP, PHYS_BUDGET, BARREL } from './config.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { coverAtlas, atlasMaterial, TILE } from './coverTex.js';
 
 // Couverts pré-fracturés en blocs (un seul InstancedMesh pour tous les blocs),
 // débris dynamiques, accessoires poussables et barils explosifs.
@@ -12,8 +14,12 @@ export class Destruction {
     this.phys = phys; this.heightAt = heightAt; this.scene = scene; this.psx = psx;
     this.carMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.root = new THREE.Group(); scene.add(this.root);
-    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-    this.box = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), 900);
+    // blocs légèrement chanfreinés, texturés par tuile d'atlas (sac, caisse, béton, carton)
+    const boxGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.09);
+    this.tiles = new THREE.InstancedBufferAttribute(new Float32Array(900).fill(TILE.plain), 1);
+    boxGeo.setAttribute('aTile', this.tiles);
+    this.atlas = coverAtlas();
+    this.box = new THREE.InstancedMesh(boxGeo, atlasMaterial(this.atlas), 900);
     this.box.count = 0; this.box.castShadow = true; this.box.receiveShadow = true; this.box.frustumCulled = false;
     const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
     this.cyl = new THREE.InstancedMesh(cylGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), 80);
@@ -24,8 +30,9 @@ export class Destruction {
     this.onExplode = null; this.onCoverChanged = null;
   }
 
-  _boxInstance(color, sx, sy, sz, pos, quat) {
+  _boxInstance(color, sx, sy, sz, pos, quat, tile = TILE.plain) {
     const i = this.box.count++;
+    this.tiles.setX(i, tile); this.tiles.needsUpdate = true;
     _m.compose(pos, quat || _q.identity(), _s.set(sx, sy, sz));
     this.box.setMatrixAt(i, _m); this.box.setColorAt(i, _c.set(color));
     return i;
@@ -40,10 +47,11 @@ export class Destruction {
     const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     const toWorld = (lx, lz) => [spec.x + lx * cover.cos + lz * cover.sin, spec.z - lx * cover.sin + lz * cover.cos];
     const register = (ch) => { this.phys.owner.set(ch.col.handle, { type: 'chunk', chunk: ch }); cover.chunks.push(ch); this.chunks.push(ch); cover.alive++; };
+    const tile = TILE[spec.type] ?? TILE.plain;
     const add = (lx, ly, lz, sx, sy, sz, color) => {
       const [wx, wz] = toWorld(lx, lz);
       const pos = new THREE.Vector3(wx, ly + baseY, wz);
-      const idx = this._boxInstance(color, sx, sy, sz, pos, quat);
+      const idx = this._boxInstance(color, sx, sy, sz, pos, quat, tile);
       const col = this.phys.addStaticBox(wx, ly + baseY, wz, sx / 2, sy / 2, sz / 2, yaw, G.COVER);
       register({ cover, idx, pos, quat, lpos: new THREE.Vector3(lx, ly, lz), lsize: new THREE.Vector3(sx, sy, sz), half: new THREE.Vector3(sx / 2, sy / 2, sz / 2), hp: COVER_HP[spec.type], hp0: COVER_HP[spec.type], color, col, state: 'fixed' });
     };
@@ -52,18 +60,18 @@ export class Destruction {
       const n = spec.len || 5, L = 0.62, H = 0.34, D = 0.5;
       for (let r = 0; r < 3; r++) for (let i = 0; i < n - (r === 2 ? 1 : 0); i++) {
         const off = r % 2 ? L / 2 : 0;
-        add((i - (n - 1) / 2) * L + off, H / 2 + r * H, 0, L * 0.97, H * 0.95, D - r * 0.05, jit(0x8f805d, 0.1));
+        add((i - (n - 1) / 2) * L + off, H / 2 + r * H, 0, L * 0.97, H * 0.95, D - r * 0.05, jit(0xc4b696, 0.1));
       }
     } else if (spec.type === 'crate') {
       const stack = spec.stack || 1;
       for (let s = 0; s < stack; s++) {
         const ox = (spec.dx || 0) * s;
         for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++)
-          add(ox + (a - 0.5) * 0.5, 0.25 + b * 0.5, (c - 0.5) * 0.5, 0.49, 0.49, 0.49, jit(0x7d5c38, 0.12));
+          add(ox + (a - 0.5) * 0.5, 0.25 + b * 0.5, (c - 0.5) * 0.5, 0.49, 0.49, 0.49, jit(0xd6ccbc, 0.12));
       }
     } else if (spec.type === 'concrete') {
       for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++)
-        add((i - 1.5) * 0.6, 0.27 + j * 0.52, 0, 0.59, 0.51 - j * 0.04, 0.6 - j * 0.12, jit(0x9a968e, 0.06));
+        add((i - 1.5) * 0.6, 0.27 + j * 0.52, 0, 0.59, 0.51 - j * 0.04, 0.6 - j * 0.12, jit(0xc6c2ba, 0.06));
     } else if (spec.type === 'car') {
       // voiture PSX découpée en 3 pièces (arrière, habitacle, avant), chacune destructible
       const model = this.psx.carPieces(spec.model || 'car1', spec.tint ?? 0.8);
