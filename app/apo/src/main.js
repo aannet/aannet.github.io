@@ -55,8 +55,8 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   const boot = async () => {
     try {
       await initPhysics(); await initTerrainSimplifier();
-      if (new URLSearchParams(location.search).get('tex') === 'photo') await loadPhotoTextures(renderer); // essai D-22 : sol en textures photo CC0
-      if (new URLSearchParams(location.search).get('tree') === 'fir') await loadFir(renderer).catch((e) => console.warn('sapins indisponibles', e)); // essai D-22 : sapins CC0
+      // assets photo CC0 (D-22, go) : sol, sapins, buissons ; ?assets=proc garde le rendu procédural d'avant (comparaison, secours)
+      if (new URLSearchParams(location.search).get('assets') !== 'proc') await Promise.all([loadPhotoTextures(renderer), loadFir(renderer).catch((e) => console.warn('sapins indisponibles', e))]);
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);
@@ -145,7 +145,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   boot();
 }
 
-// Textures photo du sol (Poly Haven, CC0), chargées seulement pour l'essai ?tex=photo
+// Textures photo du sol (Poly Haven, CC0)
 async function loadPhotoTextures(renderer) {
   const L = new THREE.TextureLoader(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const get = async (f) => { const t = await L.loadAsync('assets/tex/' + f); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.userData.shared = true; return t; };

@@ -16,7 +16,7 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   const b = new Builder(), root = new THREE.Group(); scene.add(root);
   const hAt = (x, z) => terrain.heightAt(x, z), gAt = (x, z) => terrain.groundAt(x, z);
   const foot = []; // empreintes au sol {x, z, yaw, hl, hw, a} : ombres de contact, dégagement de la végétation
-  const firs = []; // essai ?tree=fir : arbres du kit remplacés par des sapins instanciés
+  const firs = [], bushes = []; // essai ?tree=fir : arbres du kit remplacés par des sapins instanciés
   const night = def.ambiance?.night, lights = []; // nuit : lampadaires allumés (lumière peinte au sol + halos, sans vraie lumière)
   const ctx = {
     b, root, phys, dest, terrain, psx, hAt, gAt, foot, def,
@@ -52,6 +52,8 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
         const sc = d.scale ?? 1, seed = d.seed ?? 0;
         firs.push({ x: d.x, y, z: d.z, h: 6.2 * sc * (0.85 + 0.3 * hash2(seed, 9)), rot: hash2(seed, 4) * 6.28, v: seed });
         b.colliders.push([d.x, y + 1.3 * sc, d.z, 0.16 * sc, 1.3 * sc, 0.16 * sc, 0]);
+      } else if (d.k === 'bush' && FIR.ready) {
+        const seed = d.seed ?? 0; bushes.push({ x: d.x, y, z: d.z, h: (d.scale ?? 1) * (0.8 + 0.4 * hash2(seed, 5)), rot: hash2(seed, 6) * 6.28, v: seed });
       } else {
         if (d.k === 'lamp' && night) { d = { ...d, lit: true }; lights.push({ x: d.x + (d.dir ?? 1) * 1.35, y: y + 5.15, z: d.z }); }
         k.make(b, d.x, y, d.z, d);
@@ -88,6 +90,7 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   const decorMat = decorMaterial();
   for (const m of b.meshes(decorMat)) { m.castShadow = true; m.receiveShadow = true; root.add(m); } // tranches de 16 m, cullées
   for (const m of firMeshes(firs)) root.add(m);
+  for (const m of firMeshes(bushes, FIR.bushes)) root.add(m);
   const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
 

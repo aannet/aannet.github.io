@@ -52,6 +52,8 @@
 - [x] v0.13.0 : fin de la migration : étape 5 (noise.js, canvas.js, shader.js communs à coverTex, proctex, decals, terrain, psxkit, assets), étape 6 (décor du niveau 1 en données, registre de structures, empreintes à la place de FURNITURE, ombres de contact automatiques), étape 9 (registre des couverts, tuile jute des sacs de sable rétablie), cales de test retirées (tests pilotés par le directeur, `game.hasNext` déduit de `game.levels`)
 - [x] v0.13.3 : maquette de direction artistique crépuscule (v0.13.1, v0.13.2) retirée après no-go, journal produit et projet (`JOURNAL.md`), `CLAUDE.md`
 - [x] v0.13.4 : essai d'assets photo CC0 Poly Haven (`?tex=photo&tree=fir`) : asphalte et herbe photo, sapins allégés et instanciés
+- [x] v0.14.0 : assets photo CC0 par défaut (go D-22), buissons en cartes de rameaux, UV du sapin corrigés
+- [ ] Assets CC0 suivants : béton des trottoirs, façades (brique, enduit), tôle, toits ; version simplifiée des sapins lointains
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade

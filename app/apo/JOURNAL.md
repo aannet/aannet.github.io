@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.13.4 (essai CC0 sur `?tex=photo&tree=fir`, en attente de verdict), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.14.0 (assets photo CC0 par défaut), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -17,12 +17,12 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 **Prochaines actions proposées** (non arbitrées) :
 1. Banc de horde (30 / 60 / 100 zombies) mesuré sur S23, pour savoir où ça casse.
 2. Optimisations de foule : zombies lointains en maillage instancié avec animation précalculée (VAT), zombies sans contrôleur physique (champ de flux + séparation), pool de zombies, résolution dynamique.
-3. Direction artistique : à reprendre par un autre angle que l'heure du jour (voir D-21). Pistes restantes : ombres et occlusion précalculées, modules de façade, densité de détails.
+3. Direction artistique : poursuivre les assets photo CC0 (D-22, go) : béton des trottoirs, façades (brique, enduit), tôle, toits, dès qu'Alec fournit les packs ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
 4. Level design pour hordes : niveau 3 comme tranche verticale (couloir → arène → goulet, hauteur, positions de tenue).
 
 **Questions ouvertes** :
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
-- Assets : packs fournis par Alec, ou domaines Poly Haven et ambientCG autorisés dans la session ?
+- Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé à 60 fps (60 ? 100 ?).
 
 **Dette et restes connus** :
@@ -57,12 +57,23 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
-| D-22 | 2026-12-10 | Test d'assets photo CC0 Poly Haven fournis par Alec : asphalte, herbe, sapin (v0.13.4, `?tex=photo&tree=fir`) | Autre levier de réalisme que l'heure du jour | Essai en ligne, verdict attendu |
+| D-23 | 2026-12-10 | Assets photo CC0 par défaut (v0.14.0) ; buissons en cartes de rameaux du sapin ; extension au béton, aux façades, à la tôle et aux toits | Go d'Alec sur l'essai D-22 | Actée ; extension en attente des packs |
+| D-22 | 2026-12-10 | Test d'assets photo CC0 Poly Haven fournis par Alec : asphalte, herbe, sapin (v0.13.4, `?tex=photo&tree=fir`) | Autre levier de réalisme que l'heure du jour | Go (voir D-23) |
 | D-21 | 2026-12-10 | Maquette « crépuscule après la pluie » (v0.13.1, v0.13.2) : no-go, code retiré (v0.13.3) | Trop sombre en vue de jeu, même après renforcement du contraste | No-go ; essai conservé sous le tag git `essai-da-crepuscule` |
 
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.14.0 : go sur les assets photo CC0
+
+- **Décision** : D-23, go d'Alec. Sol photo et sapins deviennent le rendu par défaut ; `?assets=proc` garde l'ancien rendu pour comparer.
+- **Action** :
+  - buissons : genévriers de 26 cartes taillées dans l'atlas de rameaux du sapin (52 triangles, instanciés), à la place des boules low-poly ;
+  - correction : les UV du sapin étaient lus à l'envers (convention glTF, v depuis le haut). Les cartes échantillonnent maintenant les vrais rameaux : sapins nettement plus fournis, au même coût ;
+  - chargement des textures et du sapin en parallèle, retour au procédural en cas d'échec.
+- **Mesures** : identiques à l'essai (+80 à +100 k triangles par frame par rapport au procédural, buissons négligeables) ; parcours du niveau 1 au vert, métriques de parité inchangées.
+- **Suite** : packs à fournir pour le béton, les façades, la tôle et les toits ; version simplifiée des sapins lointains si la marge manque pour les hordes.
 
 ### 2026-12-10 — v0.13.4 : essai d'assets photo CC0
 
