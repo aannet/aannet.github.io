@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.19.0** (les zombies attaquent aussi les pillards, butin des humains tués, escalier monumental et relief au niveau 3 ; niveau 3 « La Traversée » : 450 m, cinq zones, décor photo Poly Haven ; banc de horde sur l'appareil `?bench=1`, assets photo CC0 Poly Haven par défaut : sol, trottoirs en dalles, façades en brique, en enduit et rez-de-chaussée en pierre, béton, tôle rouillée, sapins, buissons ; `?assets=proc` pour l'ancien rendu, M0 + M1, glissade, terrain en relief, niveau 1 redessiné, architecture multi-niveaux achevée (décor en données, registres de structures et de couverts), niveau 2 de nuit, campagne, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`. Journal produit et projet (décisions, no-go, cap) : `JOURNAL.md`. Consignes de reprise : `CLAUDE.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.19.1** (ombres gardées en qualité automatique, halle au toit troué, plantes posées sur la surface ; les zombies attaquent aussi les pillards, butin des humains tués, escalier monumental et relief au niveau 3 ; niveau 3 « La Traversée » : 450 m, cinq zones, décor photo Poly Haven ; banc de horde sur l'appareil `?bench=1`, assets photo CC0 Poly Haven par défaut : sol, trottoirs en dalles, façades en brique, en enduit et rez-de-chaussée en pierre, béton, tôle rouillée, sapins, buissons ; `?assets=proc` pour l'ancien rendu, M0 + M1, glissade, terrain en relief, niveau 1 redessiné, architecture multi-niveaux achevée (décor en données, registres de structures et de couverts), niveau 2 de nuit, campagne, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`. Journal produit et projet (décisions, no-go, cap) : `JOURNAL.md`. Consignes de reprise : `CLAUDE.md`.
 
 ## Lancer
 
@@ -82,6 +82,10 @@ Un marcheur prend pour proie le vivant le plus proche : le héros, ou un pillard
 ### Relief du niveau 3 (v0.19.0)
 
 La halle est sur un plateau 4,8 m plus haut : escalier monumental de deux volées avec palier (structure `stairsZ`, marches visuelles posées sur la pente du terrain, qui porte la marche du contrôleur), murs de terrasse en pierre et garde-corps de part et d'autre ; l'avenue redescend en pente douce vers la gare, en contrebas. Façades en retrait par endroits (jardinets envahis, murets en ruine), relief général plus marqué. Test : `tools/tests/stairs-l3.py`.
+
+### Qualité automatique (v0.19.1)
+
+Trois réglages : haute (résolution ×1,5, ombres), auto (résolution ×1, ombres gardées) et économie (×1, sans ombres portées, choix manuel seulement). Sous 42 fps pendant 4 s, la haute passe en auto ; au-dessus de 58 fps pendant 12 s, retour en haute, sauf après deux décrochages dans la session. Avant la v0.19.1, le décrochage coupait les ombres pour toute la session.
 
 ### Banc de horde (`?bench=1`)
 

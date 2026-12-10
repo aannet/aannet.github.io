@@ -39,7 +39,7 @@ function lambert(m, an) {
   out.userData.shared = true; MATS.set(m, out); return out;
 }
 
-// Pose : renvoie { meshes, colliders } ; gAt(x, z) donne la hauteur du sol
+// Pose : renvoie { meshes, colliders } ; gAt(x, z) donne la hauteur de la surface (trottoir compris)
 export function propMeshes(list, gAt) {
   const buckets = new Map(), colliders = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const d of list) {

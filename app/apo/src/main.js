@@ -27,11 +27,13 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   $('view').appendChild(renderer.domElement);
 
   const applyQuality = () => {
+    // haute : résolution ×1,5 ; auto : résolution ×1, ombres gardées (palier automatique) ; économie : ×1 sans ombres portées
+    const shadows = quality !== 'low';
     renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
-    renderer.shadowMap.enabled = quality === 'high';
+    renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    if (game) { game.fx.setPixelRatio(renderer.getPixelRatio()); game.sun.castShadow = quality === 'high'; game.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
-    $('btnQuality').textContent = quality === 'high' ? 'Qualité : haute' : 'Qualité : économie';
+    if (game) { game.fx.setPixelRatio(renderer.getPixelRatio()); game.sun.castShadow = shadows; game.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+    $('btnQuality').textContent = quality === 'low' ? 'Qualité : économie' : 'Qualité : haute';
   };
 
   const audio = new Audio();
@@ -84,7 +86,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   };
 
   const FWD = new THREE.Vector3(0, 0, 1);
-  let last = performance.now(), slowT = 0;
+  let last = performance.now(), slowT = 0, drops = 0;
   const loop = (now) => {
     requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -104,9 +106,11 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     }
     game.render();
     // qualité auto : bascule en économie si le téléphone n'arrive pas à suivre
-    if (game.state === 'play' && quality === 'high' && !window.__apoNoAutoQ) { // __apoNoAutoQ : tests headless
-      slowT = hud.fps < 42 ? slowT + dt : Math.max(0, slowT - dt);
-      if (slowT > 4) { quality = 'low'; applyQuality(); hud.toast('Qualité réduite pour garder la fluidité'); slowT = 0; }
+    // qualité auto : un palier « auto » (résolution réduite, ombres gardées) quand le téléphone décroche, retour à la haute quand il respire.
+    // Jamais de coupure automatique des ombres (elles disparaissaient pour toute la session après une grosse horde).
+    if (game.state === 'play' && quality !== 'low' && !window.__apoNoAutoQ) { // __apoNoAutoQ : tests headless
+      if (quality === 'high') { slowT = hud.fps < 42 ? slowT + dt : Math.max(0, slowT - dt); if (slowT > 4) { quality = 'auto'; drops++; applyQuality(); slowT = 0; } }
+      else if (drops < 2) { slowT = hud.fps > 58 ? slowT + dt : 0; if (slowT > 12) { quality = 'high'; applyQuality(); slowT = 0; } } // deux décrochages : on reste en auto
     }
   };
 
@@ -128,7 +132,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     cur++; game.start(LEVELS[cur]); game.state = 'menu'; renderLevels(); play();
   });
   $('btnQuality').addEventListener('click', () => {
-    quality = quality === 'high' ? 'low' : 'high';
+    quality = quality === 'low' ? 'high' : 'low';
     try { localStorage.setItem('apo.quality', quality); } catch { /* stockage indisponible */ }
     applyQuality();
   });

@@ -35,14 +35,15 @@ const onWalk = (x, z) => SIDEWALKS.some((r) => x >= r.x0 && x < r.x1 && z >= r.z
 
 // ---------- générateurs de décor (hash déterministes) ----------
 const pick = (arr, i, j) => arr[Math.floor(hash2(i, j) * arr.length) % arr.length];
-const SMALL = [['grass_medium_02', 0.35, 0.6], ['weed_plant_02', 0.4, 0.8], ['nettle_plant', 0.6, 1.1], ['fern_02', 0.55, 0.9], ['shrub_03', 0.8, 1.2], ['grass_medium_02', 0.4, 0.7]];
+// [asset, hauteur min, max, variantes entières] : les variantes réduites à une feuille isolée sont écartées (elles flottaient une fois agrandies)
+const SMALL = [['grass_medium_02', 0.35, 0.6, [2, 3, 4]], ['weed_plant_02', 0.3, 0.45, [3, 4]], ['nettle_plant', 0.6, 1.1, [0, 4, 5]], ['fern_02', 0.4, 0.6, [0, 1, 2, 3]], ['shrub_03', 0.8, 1.2, [0, 1, 2, 3]], ['grass_medium_02', 0.4, 0.7, [3, 4]]];
 // végétation au pied des façades et le long des bordures : une touffe tous les ~1,3 m
 function edgeGrowth(x, z0, z1, seed, dens = 1) {
   const out = [];
   for (let z = z0, i = 0; z < z1; z += 0.8 / dens, i++) {
     if (hash2(i, seed) < 0.15) continue;
-    const [p, h0, h1] = pick(SMALL, i, seed + 1);
-    out.push({ p, x: x + (hash2(i, seed + 2) - 0.5) * 0.9, z: z + hash2(i, seed + 3) * 0.8, v: Math.floor(hash2(i, seed + 4) * 6), h: (h0 + hash2(i, seed + 5) * (h1 - h0)) * 1.25, yaw: hash2(i, seed + 6) * 6.28, shadow: false });
+    const [p, h0, h1, vs] = pick(SMALL, i, seed + 1);
+    out.push({ p, x: x + (hash2(i, seed + 2) - 0.5) * 0.9, z: z + hash2(i, seed + 3) * 0.8, v: vs[Math.floor(hash2(i, seed + 4) * vs.length)], h: (h0 + hash2(i, seed + 5) * (h1 - h0)) * 1.25, yaw: hash2(i, seed + 6) * 6.28, shadow: h1 > 0.7 }); // les grandes touffes portent ombre : elles tiennent au sol à l'œil
   }
   return out;
 }
@@ -51,7 +52,7 @@ function cracks(x0, x1, z0, z1, n, seed) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const x = x0 + hash2(i, seed) * (x1 - x0), z = z0 + hash2(seed, i) * (z1 - z0);
-    out.push({ p: hash2(i, seed + 9) < 0.7 ? 'grass_medium_02' : 'weed_plant_02', x, z, v: i % 5, h: 0.25 + hash2(i, seed + 3) * 0.35, yaw: i, shadow: false });
+    out.push({ p: hash2(i, seed + 9) < 0.7 ? 'grass_medium_02' : 'weed_plant_02', x, z, v: hash2(i, seed + 9) < 0.7 ? 2 + (i % 3) : 3 + (i % 2), h: 0.25 + hash2(i, seed + 3) * 0.35, yaw: i, shadow: false });
   }
   return out;
 }
@@ -60,7 +61,7 @@ function thicket(x, z, r, seed) {
   const out = [{ p: 'shrub_02', x, z, v: seed % 4, s: 0.9 + hash2(seed, 1) * 0.4, yaw: seed, solid: false }];
   for (let i = 0; i < 6; i++) {
     const a = hash2(i, seed) * 6.28, d = r * (0.4 + hash2(seed, i) * 0.6);
-    out.push({ p: i % 3 ? 'fern_02' : 'shrub_03', x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, v: i, h: 0.6 + hash2(i, seed + 2) * 0.5, yaw: a, shadow: i % 3 === 0 });
+    out.push({ p: i % 3 ? 'fern_02' : 'shrub_03', x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, v: i % 4, h: i % 3 ? 0.45 + hash2(i, seed + 2) * 0.25 : 0.7 + hash2(i, seed + 2) * 0.4, yaw: a, shadow: true });
   }
   return out;
 }
@@ -88,7 +89,6 @@ const SCENERY = [
   ...thicket(-11.8, 326, 1.4, 68), ...thicket(11.4, 306, 1.4, 69), ...thicket(11.5, 313, 1.2, 70),
   // escalier : jardinières envahies sur les terrasses, végétation dans les joints
   ...[-1, 1].flatMap((s) => [...thicket(s * 12.5, 184, 1.8, 71 + s), ...thicket(s * 16, 190, 2, 73 + s)]),
-  ...cracks(-8.5, 8.5, 180.5, 195.5, 40, 75),
   // Zone 2 : barrage militaire tombé (place élargie, chicane de blocs béton, campement)
   ...[-1, 1].flatMap((s) => edgeGrowth(s * 13.6, 101, 179, 50 + s, 0.8)),
   ...cracks(-13, 13, 101, 179, 200, 52),
@@ -210,7 +210,7 @@ export default {
     ]),
     // halle : piliers en fonte, charpente et toit de tôle (ombre sur le marché)
     ...[-9, -3, 3, 9].flatMap((x) => [198, 208, 218, 228, 238, 248, 254].map((z) => ({ k: 'box', x, y: ground(x, z) + 3.1, z, sx: 0.36, sy: 6.4, sz: 0.36, color: 0x3b4240, collide: true, mat: 4 }))),
-    { k: 'shadowRoof', x: 0, y: HALL + 7.4, z: 226, sx: 22, sz: 60 }, // toit : ombre sur le marché, transparent pour la caméra
+    ...[...Array(36)].flatMap((_, i) => { const cx = -8.25 + (i % 4) * 5.5, cz = 198 + Math.floor(i / 4) * 6.2 + 3; return hash2(i, 77) < 0.28 ? [] : [{ k: 'shadowRoof', x: cx, y: HALL + 7.4, z: cz, sx: 5.5, sz: 6 }]; }), // toit troué : ombre du marché, taches de soleil où les plaques manquent, transparent pour la caméra
     ...[-9, -3, 3, 9].map((x) => ({ k: 'box', x, y: HALL + 6.5, z: 226, sx: 0.12, sy: 0.14, sz: 58, color: 0x59605c, mat: 4 })), // pannes fines (la caméra passe au travers)
     // grille entre la place et l'avenue : murs de part et d'autre
     { k: 'box', x: -6.8, y: GATE + 1.4, z: 279.5, sx: 7.4, sy: 2.8, sz: 0.4, color: 0x8b877e, collide: true, mat: 1 }, { k: 'box', x: 6.8, y: GATE + 1.4, z: 279.5, sx: 7.4, sy: 2.8, sz: 0.4, color: 0x8b877e, collide: true, mat: 1 },

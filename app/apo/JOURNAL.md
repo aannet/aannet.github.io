@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.19.0 (factions, butin, escalier et relief au niveau 3), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.19.1 (correctifs ombres et plantes), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -70,6 +70,19 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.19.1 : ombres et plantes
+
+- **Retour d'Alec** : l'escalier et les combats entre camps fonctionnent. Après plusieurs niveaux, les ombres semblent disparaître, surtout dans la halle ; certaines plantes ne tiennent pas au sol.
+- **Causes** :
+  - la qualité automatique coupait les ombres portées pour toute la session dès que le téléphone passait sous 42 fps 4 s de suite (la horde de la halle suffit) ;
+  - dans la halle, le toit plein mettait tout le marché à l'ombre : plus aucune ombre de personnage lisible ;
+  - plantes : certaines variantes Poly Haven sont une feuille isolée qui, agrandie, se lisait comme posée en l'air ; les plantes des trottoirs étaient posées 15 cm sous la bordure ; les petites touffes ne portaient pas d'ombre.
+- **Action** :
+  - palier « auto » qui baisse la résolution sans toucher aux ombres, retour en haute quand le téléphone respire (deux décrochages au plus) ; l'économie sans ombres reste un choix manuel ;
+  - toit de la halle en plaques avec des manques : taches de soleil au sol, ombres des personnages à nouveau visibles ;
+  - plantes posées sur la surface réelle (bordure de trottoir comprise), variantes « feuille isolée » écartées, fougères et herbes réduites, ombre portée pour les touffes de plus de 70 cm.
+- **Mesure** : décor du niveau 3 entre 94 et 167 draw calls, 260 à 525 k triangles selon la zone (ombres des plantes comprises).
 
 ### 2026-12-10 — v0.19.0 : factions, butin, escalier
 
