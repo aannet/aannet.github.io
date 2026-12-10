@@ -114,12 +114,23 @@ export class Terrain {
     this.spec.paintMaterials(matC.getContext('2d'), toPx(2));
     this.spec.paintMarks(mk.getContext('2d'), toPx(8));
     const matTex = new THREE.CanvasTexture(matC); matTex.flipY = false; matTex.colorSpace = THREE.NoColorSpace;
+    // carte de lumière peinte (nuit) : flaques des lampadaires, ajoutées après l'éclairage. Coût fixe, quel que soit leur nombre
+    const gl = document.createElement('canvas'); gl.width = this.spec.glow ? W * 2 : 1; gl.height = this.spec.glow ? D * 2 : 1;
+    if (this.spec.glow) {
+      const g = gl.getContext('2d'), P = toPx(2); g.fillStyle = '#000'; g.fillRect(0, 0, gl.width, gl.height); g.globalCompositeOperation = 'lighter';
+      for (const l of this.spec.glow) {
+        const c = l.color.map((v) => Math.round(v * 255)).join(','), gr = g.createRadialGradient(P.x(l.x), P.z(l.z), 0, P.x(l.x), P.z(l.z), P.s(l.r));
+        gr.addColorStop(0, `rgba(${c},${l.a})`); gr.addColorStop(0.45, `rgba(${c},${l.a * 0.45})`); gr.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = gr; g.fillRect(P.x(l.x - l.r), P.z(l.z - l.r), P.s(l.r * 2), P.s(l.r * 2));
+      }
+    }
+    const glTex = new THREE.CanvasTexture(gl); glTex.flipY = false; glTex.colorSpace = THREE.SRGBColorSpace;
     const mkTex = new THREE.CanvasTexture(mk); mkTex.flipY = false; mkTex.colorSpace = THREE.SRGBColorSpace; mkTex.anisotropy = 4;
     const tx = TERRAIN_TEX ||= { a: TEX.asphalt(), c: TEX.concrete(), g: TEX.grass() }; // textures de session
     for (const t of Object.values(tx)) t.userData.shared = true;
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const u = {
-      uMat: { value: matTex }, uMarks: { value: mkTex }, uA: { value: tx.a }, uC: { value: tx.c }, uG: { value: tx.g },
+      uMat: { value: matTex }, uMarks: { value: mkTex }, uGlow: { value: glTex }, uA: { value: tx.a }, uC: { value: tx.c }, uG: { value: tx.g },
       uOrigin: { value: new THREE.Vector2(this.x0, this.z0) }, uSize: { value: new THREE.Vector2(W, D) },
     };
     mat.onBeforeCompile = (s) => {
@@ -127,14 +138,15 @@ export class Terrain {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG; uniform vec2 uOrigin, uSize;`)
+varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2 uOrigin, uSize;`)
         .replace('#include <map_fragment>', `
   vec2 mu = (vW.xz - uOrigin) / uSize;
   vec3 w = texture2D(uMat, mu).rgb; w /= max(.001, w.r + w.g + w.b);
   vec3 c = texture2D(uA, vW.xz * .22).rgb * w.r + texture2D(uC, vW.xz * .5).rgb * w.g + texture2D(uG, vW.xz * .3).rgb * w.b;
   c *= .9 + .2 * texture2D(uA, vW.xz * .031).r;
   vec4 m = texture2D(uMarks, mu);
-  diffuseColor.rgb = mix(c, m.rgb, m.a);`);
+  diffuseColor.rgb = mix(c, m.rgb, m.a);`)
+        .replace('#include <opaque_fragment>', 'outgoingLight += texture2D(uGlow, (vW.xz - uOrigin) / uSize).rgb * diffuseColor.rgb * 2.2;\n#include <opaque_fragment>');
     };
     mat.customProgramCacheKey = () => 'apo-terrain';
     mat.userData.u = u;

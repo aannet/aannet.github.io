@@ -41,8 +41,6 @@ export class PSXKit {
     const l = new THREE.MeshLambertMaterial({ map: m.map, color: 0xffffff, side: m.side, alphaTest: blend ? 0.45 : 0, transparent: false });
     this.mats.set(m.uuid, l); return l;
   }
-  has(name) { return !!this.lib[name]; }
-  size(name, scale = 1) { return this.lib[name].bb.getSize(new THREE.Vector3()).multiplyScalar(scale); }
 
   // Placement d'une pièce statique ; renvoie le collider en coordonnées monde (boîte tournée en Y)
   place(name, x, y, z, { rotY = 0, scale = 1, tiltX = 0, tiltZ = 0, collide = true, minThick = 0.18 } = {}) {
@@ -82,42 +80,19 @@ export class PSXKit {
     });
     const bb = new THREE.Box3(); for (const { g } of geos) { g.computeBoundingBox(); bb.union(g.boundingBox); }
     const L = bb.max.x - bb.min.x, cuts = [bb.min.x + L * 0.33, bb.min.x + L * 0.66];
-    const pieces = [0, 1, 2].map(() => ({ parts: [] }));
-    for (const { g, mat } of geos) {
-      const pos = g.attributes.position, n = pos.count / 3;
-      const buckets = [[], [], []];
-      for (let t = 0; t < n; t++) {
-        const cx = (pos.getX(t * 3) + pos.getX(t * 3 + 1) + pos.getX(t * 3 + 2)) / 3;
-        buckets[cx < cuts[0] ? 0 : cx < cuts[1] ? 1 : 2].push(t);
+    // 3 sections le long de la longueur : seules leurs boîtes servent (colliders, écrasement)
+    const pieces = [0, 1, 2].map(() => ({ bb: new THREE.Box3() }));
+    for (const { g } of geos) {
+      const pos = g.attributes.position;
+      for (let t = 0; t < pos.count; t += 3) {
+        const cx = (pos.getX(t) + pos.getX(t + 1) + pos.getX(t + 2)) / 3, pb = pieces[cx < cuts[0] ? 0 : cx < cuts[1] ? 1 : 2].bb;
+        for (let v = 0; v < 3; v++) pb.expandByPoint(_v.fromBufferAttribute(pos, t + v));
       }
-      buckets.forEach((tris, k) => {
-        if (!tris.length) return;
-        const ng = new THREE.BufferGeometry();
-        for (const key of Object.keys(g.attributes)) {
-          const a = g.attributes[key], sz = a.itemSize, arr = new Float32Array(tris.length * 3 * sz);
-          tris.forEach((t, i) => { for (let v = 0; v < 3; v++) for (let c = 0; c < sz; c++) arr[(i * 3 + v) * sz + c] = a.array[(t * 3 + v) * sz + c]; });
-          ng.setAttribute(key, new THREE.BufferAttribute(arr, sz));
-        }
-        pieces[k].parts.push({ g: ng, mat });
-      });
-    }
-    for (const pc of pieces) {
-      const b = new THREE.Box3(); for (const { g } of pc.parts) { g.computeBoundingBox(); b.union(g.boundingBox); }
-      pc.bb = b;
-      pc.make = () => { // groupe centré sur sa boîte, matériaux propres (teinte de dégâts)
-        const grp = new THREE.Group(), c = b.getCenter(new THREE.Vector3()), mats = [];
-        for (const { g, mat } of pc.parts) {
-          const m = carMat(mat, tint); mats.push(m);
-          const mesh = new THREE.Mesh(g.clone().translate(-c.x, -c.y, -c.z), m); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh);
-        }
-        grp.userData.mats = mats; grp.userData.tint = tint;
-        return grp;
-      };
     }
     // voiture entière (couverts depuis v0.9.1) : repère du modèle, longueur sur X, sol à y = 0
     const whole = () => {
       const grp = new THREE.Group(), mats = [];
-      for (const { g, mat } of geos) { const m = carMat(mat, tint); mats.push(m); const mesh = new THREE.Mesh(g.clone(), m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.ownGeo = true; grp.add(mesh); }
+      for (const { g, mat } of geos) { const m = carMat(mat, tint); mats.push(m); const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.ownGeo = true; grp.add(mesh); }
       grp.userData.mats = mats; grp.userData.tint = tint;
       return grp;
     };

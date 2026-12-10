@@ -541,6 +541,6 @@ export class Raider extends Enemy {
     g.fx.tracer(origin, end); g.fx.muzzle(origin, dir);
     g.audio.enemyShot(Math.max(-1, Math.min(1, -(this.pos.x - h.pos.x) / 10)));
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2, once: true });
-    setTimeout(() => { if (!this.dead && this.state !== 'hide') this.anim.play('U', 'aim', { fade: 0.1 }); }, 150);
+    this.game.after(0.15, () => { if (!this.dead && this.state !== 'hide') this.anim.play('U', 'aim', { fade: 0.1 }); });
   }
 }

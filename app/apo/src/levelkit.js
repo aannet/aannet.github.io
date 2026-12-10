@@ -1,0 +1,134 @@
+import * as THREE from 'three';
+import { decorMaterial } from './proctex.js';
+import { hash2 } from './terrain.js';
+import { Builder, building, KIT } from './kit.js';
+import { NavGrid } from './navgrid.js';
+import { buildPickups } from './pickups.js';
+
+// Chargeur générique : construit un niveau à partir de sa définition (données + build() optionnel).
+// Ordre : décor (code du niveau puis données) → terrain (les empreintes nourrissent les ombres de contact)
+// → couverts, barils, accessoires → fusion du décor → portes → ramassables → grille de navigation.
+export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
+  psx.wrecks = []; // la bibliothèque PSX survit aux niveaux, pas la liste des épaves
+  const b = new Builder(), root = new THREE.Group(); scene.add(root);
+  const hAt = (x, z) => terrain.heightAt(x, z), gAt = (x, z) => terrain.groundAt(x, z);
+  const foot = []; // empreintes au sol {x, z, yaw, hl, hw, a} : ombres de contact, dégagement de la végétation
+  const night = def.ambiance?.night, lights = []; // nuit : lampadaires allumés (lumière peinte au sol + halos, sans vraie lumière)
+  const ctx = {
+    b, root, phys, dest, terrain, psx, hAt, gAt, foot, def,
+    // point bas du sol sous un objet de rayon r (aucun coin ne flotte)
+    low: (f, x, z, r) => Math.min(f(x - r, z - r), f(x + r, z - r), f(x - r, z + r), f(x + r, z + r), f(x, z)) - 0.04,
+    clear: (x, z, r) => foot.every((o) => Math.hypot(o.x - x, o.z - z) > r + 1.0),
+    put(name, x, z, opts = {}) { const c = psx.place(name, x, (opts.y ?? gAt(x, z)) - (opts.sink || 0), z, opts); if (c) b.colliders.push(c); },
+    // pièces PSX le long d'un segment : suit la pente (ou redans si step), trous, casse, petits écarts d'angle
+    run(names, x0, z0, x1, z1, { seg, skip = 0, jitter = 0, post = null, y = null, broken = null, brokenP = 0, seed = 0, step = false } = {}) {
+      const L2 = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L2 / seg)), yaw = Math.atan2(-(z1 - z0), x1 - x0);
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 1) / n, ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2, r = hash2(i + seed, seed * 3 + 1);
+        if (post) ctx.put(post, ax, az, { y: y ?? gAt(ax, az), rotY: yaw });
+        if (r < skip) continue;
+        const ya = y ?? gAt(ax, az), yb = y ?? gAt(bx, bz), slope = Math.atan2(yb - ya, L2 / n);
+        const name = broken && r < skip + brokenP ? broken : names[(i + seed) % names.length];
+        ctx.put(name, mx, mz, step ? { y: Math.min(ya, yb) - 0.08, rotY: yaw + (hash2(seed, i) - 0.5) * jitter } : { y: (ya + yb) / 2, rotY: yaw + (hash2(seed, i) - 0.5) * jitter, tiltZ: slope });
+      }
+    },
+    // épave PSX statique posée sur le sol (tangage, roulis), froissable par les explosions
+    wreck({ model, x, z, yaw = 0, sink = 0, roll = 0, tint, shadow = true }) {
+      b.colliders.push(psx.carStatic(root, model, x, 0, z, { rotY: yaw, sink, roll, tint, ground: gAt }));
+      if (shadow) foot.push({ x, z, yaw, hl: 2.9, hw: 1.35, a: 0.68 });
+    },
+    // objet du kit procédural : { k: 'lamp', x, z, yaw, ... } ; y = sol (ou point bas avec low: r)
+    decor(d) {
+      if (d.clear && !ctx.clear(d.x, d.z, d.clear)) return;
+      const k = KIT[d.k], f = d.walk ? hAt : gAt, y = d.y ?? (d.low ? ctx.low(f, d.x, d.z, d.low) : f(d.x, d.z));
+      if (d.k === 'lamp' && night) { d = { ...d, lit: true }; lights.push({ x: d.x + (d.dir ?? 1) * 1.35, y: y + 5.15, z: d.z }); }
+      k.make(b, d.x, y, d.z, d);
+      if (k.foot) foot.push({ x: d.x, z: d.z, yaw: d.yaw || 0, ...k.foot });
+    },
+  };
+
+  def.build?.(ctx);
+  for (const d of def.decor || []) ctx.decor(d);
+  for (const w of def.wrecks || []) ctx.wreck(w);
+  for (const [names, x0, z0, x1, z1, o] of def.runs || []) ctx.run(names, x0, z0, x1, z1, o);
+  for (const r of def.streetRows || []) streetRow(b, gAt, r);
+
+  // terrain : peinture du niveau + ombres de contact automatiques (empreintes, couverts, barils)
+  const T = def.terrain;
+  if (T.autoContact) {
+    const marks = T.paintMarks;
+    terrain.spec.paintMarks = (x, P) => { marks?.(x, P); paintContact(x, P, contactList(def, foot)); };
+  }
+  if (night) terrain.spec.glow = lights.map((l) => ({ x: l.x, z: l.z, r: night.poolRadius ?? 5, color: night.lamp ?? [1, 0.78, 0.48], a: night.poolStrength ?? 0.9 }));
+  root.add(terrain.build(scene, phys));
+
+  for (const c of def.covers || []) dest.addCover(c);
+  for (const [x, z] of def.barrels || []) dest.addProp('barrel', x, z);
+  for (const [k, x, z] of def.props || []) dest.addProp(k, x, z, hash2(x, z) * 3);
+  dest.finalize();
+  const fires = (def.fires || []).map(([x, z]) => ({ p: new THREE.Vector3(x, hAt(x, z) + 0.95, z) }));
+  for (const f of fires) b.cyl(f.p.x, f.p.y - 0.5, f.p.z, 0.3, 0.9, 0x3a2a22, { collide: true });
+  psx.build(root);
+  const decorMat = decorMaterial();
+  for (const m of b.meshes(decorMat)) { m.castShadow = true; m.receiveShadow = true; root.add(m); } // tranches de 16 m, cullées
+  const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
+  for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
+
+  // portes : maillage à part (il coulisse), collider retiré à l'ouverture, cellules de grille étiquetées
+  const doors = {};
+  for (const [id, d] of Object.entries(def.doors || {})) {
+    const gb = new Builder();
+    KIT[d.kit || 'slidingGate'].make(gb, d.x, d.y, d.z, d);
+    const mesh = gb.mesh(decorMaterial()); mesh.castShadow = true; root.add(mesh);
+    doors[id] = { mesh, col: phys.addStaticBox(d.x, d.y + d.h / 2, d.z, d.hx, d.h / 2, d.hz), slide: d.slide, rect: [d.x - d.hx, d.z - d.hz, d.x + d.hx, d.z + d.hz] };
+  }
+
+  const pickups = buildPickups(def.pickups || [], root, hAt);
+
+  // grille : tout bloqué, on ouvre les zones praticables, on referme sur les colliders statiques et les portes
+  const N = def.nav, grid = new NavGrid(...N.bounds, N.cell || 1);
+  grid.block.fill(1);
+  for (const r of N.walkable) grid.unblockRect(...r);
+  for (const [x, , z, hx0, , hz0, ry] of b.colliders) {
+    const c = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0)), hx = hx0 * c + hz0 * sn, hz = hx0 * sn + hz0 * c;
+    grid.blockRect(x - hx, z - hz, x + hx, z + hz);
+  }
+  for (const r of N.blocked || []) grid.blockRect(...r);
+  for (const [id, d] of Object.entries(doors)) grid.blockRect(...d.rect, id);
+
+  return { root, pickups, fires, doors, grid, lights };
+}
+
+// Rangée de façades le long d'une rue (côté side, façade en x), modules de largeur tirée au sort.
+export function streetRow(b, gAt, { side, x, depth = 7, z0, z1, w = [5, 4], h = [7, 7], shop = 0.5, escape = 0.4, seed = 1 }) {
+  let z = z0;
+  while (z < z1) {
+    let wd = Math.min(z1 - z, w[0] + hash2(seed, side) * w[1]); if (z1 - z - wd < 3) wd = z1 - z;
+    const ya = gAt(side * x, z), yb = gAt(side * x, z + wd);
+    building(b, { x0: side > 0 ? x : -x - depth, x1: side > 0 ? x + depth : -x, z0: z, z1: z + wd, y0: Math.min(ya, yb) - 0.3, h: h[0] + hash2(side, seed) * h[1], side, seed: seed++, shop: Math.abs(yb - ya) < 0.8 && hash2(seed, 5) < shop, escape: hash2(seed, 2) < escape });
+    z += wd;
+  }
+}
+
+function contactList(def, foot) {
+  const out = [...foot];
+  for (const c of def.covers || []) {
+    const yaw = c.yaw ?? 0;
+    if (c.type === 'car') out.push({ x: c.x, z: c.z, yaw, hl: 2.9, hw: 1.35, a: 0.68 });
+    else if (c.type === 'sandbags') out.push({ x: c.x, z: c.z, yaw, hl: (c.len || 5) * 0.31 + 0.5, hw: 0.65, a: 0.45 });
+    else if (c.type === 'concrete') out.push({ x: c.x, z: c.z, yaw, hl: 1.6, hw: 0.7, a: 0.45 });
+    else if (c.type === 'crate') out.push({ x: c.x + (c.dx || 0) * 0.5 * Math.cos(yaw), z: c.z - (c.dx || 0) * 0.5 * Math.sin(yaw), yaw, hl: 1.4, hw: 0.85, a: 0.42 });
+  }
+  for (const [x, z] of def.barrels || []) out.push({ x, z, yaw: 0, hl: 0.55, hw: 0.55, a: 0.4 });
+  return out;
+}
+// ombre de contact : ellipse douce peinte dans la carte de marquages (tient lieu d'ombre en qualité économie)
+export function paintContact(x, P, list) {
+  for (const { x: cx, z: cz, yaw, hl, hw, a } of list) {
+    x.save(); x.translate(P.x(cx), P.z(cz)); x.rotate(-yaw); x.scale(P.s(hl), P.s(hw));
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(12,11,10,${a})`); g.addColorStop(0.55, `rgba(12,11,10,${a * 0.8})`); g.addColorStop(1, 'rgba(12,11,10,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
+  }
+}

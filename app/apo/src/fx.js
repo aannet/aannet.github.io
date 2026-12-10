@@ -169,4 +169,4 @@ export class FX {
   }
   reset() { this.add.clear(); this.norm.clear(); this.decals.reset(); this.tPos.fill(0); }
 }
-const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _w = new THREE.Vector3();
+const _c = new THREE.Color(), _w = new THREE.Vector3();

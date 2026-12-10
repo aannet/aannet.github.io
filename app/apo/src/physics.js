@@ -9,8 +9,8 @@ export async function initPhysics() { await RAPIER.init(); }
 export class Physics {
   constructor() {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-    this.world.numSolverIterations = 6; // articulations des ragdolls plus tenues (4 par défaut)
     this.world.timestep = 1 / 60;
+    this.world.numSolverIterations = 6; // articulations des ragdolls tenues (4 par défaut)
     this.owner = new Map(); // collider.handle -> entité
     this.tracked = new Set(); // corps dynamiques interpolés
     this.staticBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -82,12 +82,6 @@ export class Physics {
       normal: new THREE.Vector3(hit.normal.x, hit.normal.y, hit.normal.z),
       owner: this.owner.get(hit.collider.handle),
     };
-  }
-
-  // Colliders dans une sphère (pour les explosions)
-  overlapSphere(center, radius, cb) {
-    const shape = new RAPIER.Ball(radius);
-    this.world.intersectionsWithShape(center, { x: 0, y: 0, z: 0, w: 1 }, shape, (c) => { cb(c); return true; });
   }
 
   free() { this.world.free(); }

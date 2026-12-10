@@ -24,6 +24,8 @@ body.menu #ui{visibility:hidden}
 #ui{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .cond{font-family:'Saira Extra Condensed',Impact,sans-serif;letter-spacing:.02em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#levels{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:4px 0 10px}#levels button{font-size:13px;padding:8px 12px}#levels button.sel{border-color:#e0592a;color:#fff}#levels button:disabled{opacity:.35}
+#end .ghost{margin-top:10px}
 </style>
 </head>
 <body class="menu">
@@ -117,6 +119,7 @@ body.menu #ui{visibility:hidden}
   <p class="tag">Une rue. Des morts qui marchent. Des vivants qui tirent. Reste à couvert, garde tes balles.</p>
   <div class="load"><div id="loadbar"></div></div>
   <div id="loadtxt">Initialisation du moteur physique…</div>
+  <div id="levels"></div>
   <button class="cta" id="btnPlay" disabled>Jouer</button>
   <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="btnQuality">Qualité : haute</button><button class="ghost" id="btnVibe">Vibration : oui</button></div>
   <p class="keys">Modèles CC0 : Quaternius, GGBotNet, valsekamerplant.</p>
@@ -126,7 +129,8 @@ body.menu #ui{visibility:hidden}
 <div id="end" class="screen">
   <h2 id="endTitle"></h2>
   <div id="endStats"></div>
-  <button class="cta" id="btnRestart">Recommencer</button>
+  <button class="cta" id="btnNext" style="display:none">Niveau suivant</button>
+  <button class="ghost" id="btnRestart">Recommencer</button>
 </div>
 <script src="game.js"></script>
 </body>

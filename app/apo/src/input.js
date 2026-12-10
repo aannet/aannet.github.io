@@ -5,7 +5,6 @@ export class Input {
     this.move = { x: 0, y: 0 };
     this.aim = { x: 0, y: 0, active: false };
     this.fireHeld = false;
-    this.coverTap = false;
     this.reloadTap = false; this.switchTap = false;
     this.mouseAim = null; // {x,y} en pixels quand la souris vise
     this.usingMouse = false;
@@ -138,5 +137,5 @@ export class Input {
     this.fireHeld = mag > 0.45 || !!this.padFire || (this.usingMouse && !!this.mouseDown);
   }
 
-  consume() { this.coverTap = false; this.reloadTap = false; this.slideTap = false; this.switchTap = false; this.switchTo = null; }
+  consume() { this.reloadTap = false; this.slideTap = false; this.switchTap = false; this.switchTo = null; }
 }

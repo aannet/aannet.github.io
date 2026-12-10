@@ -10,7 +10,6 @@ export class HUD {
     this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
     this.$('ver').textContent = 'v' + VERSION;
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.banT = 0; this.dbgT = 0;
-    this.onRestart = null;
   }
   objective(t) { this.obj.textContent = t; }
   banner(t) { this.ban.textContent = t; this.ban.classList.remove('show'); void this.ban.offsetWidth; this.ban.classList.add('show'); }
@@ -56,7 +55,8 @@ export class HUD {
   }
   showEnd(won, g) {
     const el = this.$('end');
-    this.$('endTitle').textContent = won ? 'Tu as quitté la rue' : 'Tu es tombé';
+    this.$('endTitle').textContent = won ? (g.def?.endText || 'Tu as quitté la rue') : 'Tu es tombé';
+    this.$('btnNext').style.display = won && g.hasNext ? '' : 'none';
     const h = g.hero; const acc = h.shots ? Math.round((h.hits / h.shots) * 100) : 0;
     const t = Math.round(g.time); const mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
     this.$('endStats').textContent = `${g.kills} éliminés · précision ${acc} % · ${mm}:${ss}`;

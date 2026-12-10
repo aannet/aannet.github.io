@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.11.0** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.12.0** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné, architecture multi-niveaux, niveau 2 de nuit, campagne, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
 
 ## Lancer
 
@@ -32,24 +32,43 @@ Les chemins absolus de `tools/*.mjs` pointent vers l'atelier d'origine : les ada
 
 ## Architecture (par domaine)
 
+Depuis la v0.12.0, le moteur ne connaît plus aucun niveau : un niveau est un module de données (`src/levels/*.js`) lu par un chargeur générique, et son déroulé est un script déclaratif joué par un directeur. Ajouter un niveau = écrire un fichier dans `levels/` et l'ajouter à `levels/index.js`.
+
 ```
 src/
-  config.js       tuning gameplay, groupes de collision, budgets physiques
-  physics.js      monde Rapier, registre collider → entité, interpolation rendu, raycast
-  level.js        niveau 1 décrit en données (LEVEL : relief, peinture du sol, couverts, rencontres, ambiance), construction, NavGrid
-  terrain.js      heightfield Rapier + sol peint (carte de matières 2 px/m, marquages 8 px/m), trottoirs surélevés, heightAt()
-  psxkit.js       pièces PSX (murs, clôtures, voitures) : instanciation du décor statique, découpe des voitures en 3 pièces destructibles, épaves inclinées
-  kit.js          kit de décor procédural : voitures en 3 pièces (berline, police, van), arbres, mobilier, façades et toits
-  destruction.js  couverts pré-fracturés en blocs, débris, accessoires, barils explosifs
-  actors.js       Hero, Walker, Raider (character controller Rapier + animation 2 couches)
-  ragdoll.js      ragdoll 8 corps, morts par explosion uniquement, plafonné à 4
-  combat          → game.js : resolveHit(), explode()
-  game.js         orchestration : boucle à pas fixe, rencontres, caméra, porte de sortie
-  assets.js       chargement GLB, fabrique de personnages, vêtements par shader, Animator
-  fx.js           particules (2 pools Points), traceurs, décalques sol, flashs
-  haptics.js      vibration (navigator.vibrate), anti-bourdonnement
-  hud.js / input.js / audio.js / main.js
+  levels/
+    index.js      ordre de la campagne (LEVELS)
+    l1.js         « La côte Marceau » : données + build(ctx) pour le décor encore procédural (fosse, quai, entrepôt, façades)
+    l2.js         « Les Halles, de nuit » : données seules (aucune fonction de construction)
+  director.js     script de niveau : événements { id, when, do } ; conditions start | zone | after (+delay) | cleared | doorOpen | doorElapsed | all ;
+                  actions objective | banner | toast | sfx | spawn (+group, dormant) | engage | openDoor (time, countdown) | win | call ;
+                  encounter({ id, triggerZ, label, idle, raiders, spawn, wave2 }) génère les événements d'une rencontre type
+  levelkit.js     chargeur générique buildLevel(def, ctx) : build() du niveau, decor (KIT), wrecks, runs PSX, streetRows, terrain peint
+                  (+ ombres de contact automatiques depuis les empreintes), couverts, barils, accessoires, fusion du décor en tranches,
+                  portes (maillage + collider qui coulissent), ramassables, NavGrid ; nuit : lampadaires allumés et flaques de lumière
+  navgrid.js      grille 1 m + champ de flux BFS, cellules étiquetées (openTag à l'ouverture d'une porte)
+  pickups.js      ramassables (maillages, anneaux)
+  kit.js          Builder (fusion, aMat, colliders, meshes() en tranches) + kit procédural (arbres, mobilier, façades…) + registre KIT
+  psxkit.js       pièces PSX, voitures de couvert d'un seul tenant, épaves
+  terrain.js      heightfield Rapier + sol peint (matières 2 px/m, marquages 8 px/m, lumière peinte 2 px/m la nuit), tranches simplifiées
+  destruction.js  couverts destructibles, débris, accessoires, barils, voitures froissées
+  actors.js       Hero, Walker, Raider ; ragdoll.js ragdoll articulé
+  game.js         monde courant : start(def), boucle à pas fixe, caméra, combat (resolveHit, hitEnemy, explode), minuteurs after(s, fn),
+                  ambiance (dont heroLight, toujours présente et éteinte le jour : le nombre de lumières ne change jamais)
+  config.js / physics.js / assets.js / fx.js / decals.js / proctex.js / coverTex.js / hud.js / input.js / audio.js / haptics.js / main.js
 ```
+
+### Écrire un niveau
+
+Format (voir `levels/l2.js`, 90 lignes) : `id, name, endText, start {x, z, yaw}, ambiance {bg, fog, hemi, sun, exposure, night?}`, `terrain {x0, x1, z0, z1, res, curb, ground(x, z), sidewalk, sidewalks, paintMaterials, paintMarks, autoContact}`, `nav {bounds, walkable, blocked}`, `streetRows, runs, wrecks, decor, covers, barrels, props, pickups, fires, doors, emitters, script`, et `build(ctx)` facultatif. `ambiance.night` : `{ lamp: [r, g, b], poolRadius, poolStrength, halo, heroLight: { intensity, distance, color } }` allume les lampadaires du `decor`, peint leurs flaques de lumière dans le sol (coût fixe) et allume la lumière qui suit le héros.
+
+### Campagne
+
+`main.js` : boutons de niveaux sur l'écran titre (débloqués en gagnant, `localStorage['apo.progress']`), « Niveau suivant » sur l'écran de victoire, `?level=n` pour forcer un niveau (tests). Le niveau du menu sert de décor et « Jouer » le lance sans le reconstruire.
+
+### Tests de non-régression (`/home/claude/tools/tests/`, serveur `tools/srv.sh` sur 8765)
+
+`flow3.py` (dans `tools/`) parcours complet du niveau 1 (compteurs d'ennemis 19, 17, 3, 9, 8, 0), `flow-l2.py` niveau 2 jusqu'à la victoire, `campaign.py` enchaînement l1 → l2 et progression, `smoke-destruction.py`, `switch.py 8765` (mémoire GPU stable en alternant les niveaux), `parity.py` (colliders 399, cellules bloquées 2 983 pour l1), `measure.py 8765`. Les champs `game.encounters`, `gateT`, `gateOpen` sont des cales pour flow3.
 
 ## Fonctionnel
 

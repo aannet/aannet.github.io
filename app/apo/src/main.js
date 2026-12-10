@@ -3,6 +3,7 @@ import { initTerrainSimplifier } from './terrain.js';
 import { initPhysics } from './physics.js';
 import { loadAssets } from './assets.js';
 import { Game } from './game.js';
+import { LEVELS } from './levels/index.js';
 import { Input } from './input.js';
 import { HUD } from './hud.js';
 import { Audio } from './audio.js';
@@ -33,6 +34,21 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   const hud = new HUD(document.body);
   const input = new Input($('touch'), $('ui'));
   let game = null;
+  // Campagne : niveaux débloqués en gagnant (localStorage apo.progress = index du dernier niveau ouvert) ; ?level=n pour les tests
+  const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* indisponible */ } } };
+  const forced = +new URLSearchParams(location.search).get('level') || 0;
+  let unlocked = Math.min(LEVELS.length - 1, Math.max(+store.get('apo.progress', 0) || 0, forced ? forced - 1 : 0));
+  let cur = forced ? Math.min(LEVELS.length - 1, forced - 1) : unlocked;
+  const level = LEVELS[cur];
+  const renderLevels = () => {
+    const box = $('levels'); box.innerHTML = '';
+    LEVELS.forEach((L, i) => {
+      const bt = document.createElement('button'); bt.className = 'ghost' + (i === cur ? ' sel' : ''); bt.disabled = i > unlocked;
+      bt.textContent = `${i + 1}. ${L.name}`;
+      bt.addEventListener('click', () => { if (i === cur || !game) return; cur = i; game.start(LEVELS[cur]); game.state = 'menu'; game.hasNext = cur < LEVELS.length - 1; renderLevels(); });
+      box.appendChild(bt);
+    });
+  };
   applyQuality();
 
   const boot = async () => {
@@ -50,7 +66,10 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       loadTxt.textContent = 'Prêt';
       $('btnPlay').disabled = false;
       // Une première partie en arrière-plan sert de décor au menu
-      game.start(); game.state = 'menu';
+      game.start(level); game.state = 'menu'; window.__L2 = LEVELS[1]; // test : bascule de niveau
+      game.hasNext = cur < LEVELS.length - 1;
+      game.onWin = () => { if (cur + 1 > unlocked && cur + 1 < LEVELS.length) { unlocked = cur + 1; store.set('apo.progress', unlocked); renderLevels(); } };
+      renderLevels();
       requestAnimationFrame(loop);
     } catch (e) {
       loadTxt.textContent = 'Erreur de chargement : ' + e.message;
@@ -95,9 +114,13 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   $('btnPlay').addEventListener('click', play);
   input.onMenuConfirm = () => { // manette : A lance ou relance la partie depuis l'écran affiché
     if (!$('title').classList.contains('hide') && !$('btnPlay').disabled) play();
-    else if ($('end').classList.contains('show')) play();
+    else if ($('end').classList.contains('show')) ($('btnNext').style.display === 'none' ? play : () => $('btnNext').click())();
   };
   $('btnRestart').addEventListener('click', play);
+  $('btnNext').addEventListener('click', () => { // niveau suivant : construit puis joué tout de suite
+    if (cur + 1 >= LEVELS.length) return;
+    cur++; game.start(LEVELS[cur]); game.state = 'menu'; game.hasNext = cur < LEVELS.length - 1; renderLevels(); play();
+  });
   $('btnQuality').addEventListener('click', () => {
     quality = quality === 'high' ? 'low' : 'high';
     try { localStorage.setItem('apo.quality', quality); } catch { /* stockage indisponible */ }

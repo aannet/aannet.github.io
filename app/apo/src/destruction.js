@@ -14,7 +14,6 @@ const hash3 = (x, y, z) => { const s = Math.sin(Math.round(x * 40) * 12.9898 + M
 export class Destruction {
   constructor(scene, phys, heightAt = () => 0, psx = null) {
     this.phys = phys; this.heightAt = heightAt; this.scene = scene; this.psx = psx;
-    this.carMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.root = new THREE.Group(); scene.add(this.root);
     // blocs légèrement chanfreinés, texturés par tuile d'atlas (sac, caisse, béton, carton)
     const boxGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.09);
@@ -48,10 +47,10 @@ export class Destruction {
   addCover(spec) {
     const baseY = this.heightAt(spec.x, spec.z);
     const yaw = spec.yaw ?? (spec.rot ? Math.PI / 2 : 0);
-    const cover = { type: spec.type, chunks: [], x: spec.x, z: spec.z, alive: 0, baseY, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw) };
+    const cover = { type: spec.type, chunks: [], x: spec.x, z: spec.z, baseY, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw) };
     const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     const toWorld = (lx, lz) => [spec.x + lx * cover.cos + lz * cover.sin, spec.z - lx * cover.sin + lz * cover.cos];
-    const register = (ch) => { this.phys.owner.set(ch.col.handle, { type: 'chunk', chunk: ch }); cover.chunks.push(ch); this.chunks.push(ch); cover.alive++; };
+    const register = (ch) => { this.phys.owner.set(ch.col.handle, { type: 'chunk', chunk: ch }); cover.chunks.push(ch); this.chunks.push(ch); };
     const tile = TILE[spec.type] ?? TILE.plain;
     const add = (lx, ly, lz, sx, sy, sz, color) => {
       const [wx, wz] = toWorld(lx, lz);
@@ -84,13 +83,13 @@ export class Destruction {
       const car = model.whole(); car.position.set(spec.x, baseY, spec.z); car.quaternion.copy(quat); this.root.add(car);
       cover.car = car;
       for (const pc of model.pieces) {
-        if (!pc.parts.length) continue;
+        if (pc.bb.isEmpty()) continue;
         const c = pc.bb.getCenter(new THREE.Vector3()), size = pc.bb.getSize(new THREE.Vector3());
         const [wx, wz] = toWorld(c.x, c.z);
         const pos = new THREE.Vector3(wx, baseY + c.y, wz);
         const half = size.clone().multiplyScalar(0.5);
         const col = this.phys.addStaticBox(wx, pos.y, wz, half.x, half.y, half.z, yaw, G.COVER);
-        register({ cover, idx: -1, mesh: null, car, sec: [pc.bb.min.x, pc.bb.max.x], pos, quat, lpos: c, lsize: size, half, hp: COVER_HP.car, hp0: COVER_HP.car, color: 0xffffff, col, state: 'fixed' });
+        register({ cover, idx: -1, car, sec: [pc.bb.min.x, pc.bb.max.x], pos, quat, lpos: c, lsize: size, half, hp: COVER_HP.car, hp0: COVER_HP.car, color: 0xffffff, col, state: 'fixed' });
       }
     }
     this.covers.push(cover);
@@ -157,7 +156,6 @@ export class Destruction {
     ch.hp -= dmg;
     const k = Math.max(0.35, ch.hp / ch.hp0);
     if (ch.car) { const u = ch.car.userData; let kk = 1; for (const o of ch.cover.chunks) if (o.state === 'fixed') kk = Math.min(kk, Math.max(0.35, o.hp / o.hp0)); u.wear = kk; for (const m of u.mats) m.color.setScalar(u.tint * (0.5 + 0.5 * kk) * (1 - 0.7 * (u.burn || 0))); }
-    else if (ch.mesh) { const u = ch.mesh.userData; for (const m of u.mats) m.color.setScalar(u.tint * (0.5 + 0.5 * k) * (1 - 0.7 * (u.burn || 0))); }
     else { this.box.setColorAt(ch.idx, _c.set(ch.color).multiplyScalar(0.55 + 0.45 * k)); this.box.instanceColor.needsUpdate = true; }
     if (ch.hp <= 0) this.release(ch, dir, 1);
   }
@@ -168,11 +166,10 @@ export class Destruction {
     ch.state = 'debris';
     if (ch.holes) { for (const h of ch.holes) this.decals?.hide(h); ch.holes = null; } // impacts et sang collés au bloc
     this.phys.removeCollider(ch.col);
-    ch.cover.alive--;
     // ce qui reposait dessus tombe aussi
     const top = ch.lpos.y + ch.lsize.y / 2;
     for (const o of ch.cover.chunks) {
-      if (o.state !== 'fixed' || o.mesh) continue;
+      if (o.state !== 'fixed') continue;
       const bottom = o.lpos.y - o.lsize.y / 2;
       if (Math.abs(bottom - top) < 0.08 && Math.abs(o.lpos.x - ch.lpos.x) < (o.lsize.x + ch.lsize.x) / 2 - 0.05 && Math.abs(o.lpos.z - ch.lpos.z) < (o.lsize.z + ch.lsize.z) / 2 - 0.05)
         queueMicrotask(() => this.release(o, dir, power * 0.4));
@@ -193,7 +190,6 @@ export class Destruction {
     const item = {
       body, ch, age: 0, scale: 1,
       apply: (p, q) => {
-        if (ch.mesh) { ch.mesh.position.copy(p); ch.mesh.quaternion.copy(q); ch.mesh.scale.setScalar(Math.max(0.001, item.scale)); return; }
         _m.compose(p, q, _s.copy(s).multiplyScalar(item.scale)); this.box.setMatrixAt(ch.idx, _m);
       },
     };
@@ -201,7 +197,7 @@ export class Destruction {
   }
   _killDebris(it) {
     this.phys.untrack(it); this.phys.removeBody(it.body);
-    if (it.ch.mesh) it.ch.mesh.visible = false; else this.box.setMatrixAt(it.ch.idx, ZERO);
+    this.box.setMatrixAt(it.ch.idx, ZERO);
     if (it.ch.panel) this.freeBox.push(it.ch.idx);
     it.ch.state = 'gone';
     this.debris.splice(this.debris.indexOf(it), 1);
@@ -247,7 +243,7 @@ export class Destruction {
       b.mesh.setMatrixAt(b.idx, ZERO);
       this.onExplode?.(p);
     };
-    delay ? setTimeout(go, delay * 1000) : go();
+    delay ? (this.after ? this.after(delay, go) : setTimeout(go, delay * 1000)) : go(); // minuteur du jeu : purgé au redémarrage
   }
 
   // Dégâts de zone sur les blocs + impulsion sur tout ce qui est dynamique
@@ -288,7 +284,6 @@ export class Destruction {
     const hy = Math.max(0.28, ch.half.y * 0.5);
     ch.col = this.phys.addStaticBox(ch.pos.x, cv.baseY + hy, ch.pos.z, ch.half.x, hy, ch.half.z, cv.yaw, G.COVER);
     this.phys.owner.set(ch.col.handle, { type: 'chunk', chunk: ch });
-    cv.alive--;
     const d = dir || _v.set(0, 0, 0), ldx = d.x * cv.cos - d.z * cv.sin, ldz = d.x * cv.sin + d.z * cv.cos; // direction du coup, repère local
     const [x0, x1] = ch.sec, sm = (t) => Math.max(0, Math.min(1, t));
     for (const mesh of ch.car.children) {
@@ -315,7 +310,6 @@ export class Destruction {
   // carrosserie noircie, voiture soulevée puis retombée de travers, incendie, panneaux arrachés.
   crumpleCars(center, radius) {
     const R = radius * 1.15;
-    const groupsHit = [];
     for (const cover of this.covers) {
       if (cover.type !== 'car') continue;
       const live = cover.chunks.filter((ch) => ch.state === 'fixed' || ch.state === 'crushed');
@@ -328,7 +322,6 @@ export class Destruction {
       for (const ch of cover.chunks) if (ch.holes) { ch.holes.forEach((h) => this.decals?.hide(h)); ch.holes = null; }
       if (!cover.burnt && k > 0.25) { cover.burnt = true; const c = live[(live.length / 2) | 0].pos; this.onBurn?.(c, 6 + 6 * k); }
       if (k > 0.35) for (let i = 0; i < 1 + (k > 0.7 ? 1 : 0); i++) this._panel(live[(Math.random() * live.length) | 0], center, k);
-      groupsHit.push(cover);
     }
     for (const g of this.psx?.wrecks || []) {
       const d = g.position.distanceTo(center);
@@ -338,7 +331,6 @@ export class Destruction {
       this._hop(g, { h: 0.2 + 0.4 * k, rx: (Math.random() - 0.5) * 0.1 * k, rz: (Math.random() - 0.5) * 0.1 * k });
       if (!g.userData.burnt && k > 0.3) { g.userData.burnt = true; this.onBurn?.(g.position.clone().setY(g.position.y + 0.6), 5 + 5 * k); }
     }
-    return groupsHit;
   }
   _dent(grp, center, R, k) {
     grp.updateMatrixWorld(true);
@@ -366,9 +358,9 @@ export class Destruction {
     u.burn = Math.min(1, (u.burn || 0) + 0.25 + 0.5 * k);
     for (const m of u.mats) m.color.setRGB(1, 0.96, 0.92).multiplyScalar(u.tint * (0.5 + 0.5 * (u.wear ?? 1)) * (1 - 0.7 * u.burn));
   }
-  _hop(grp, { h, rx, rz }, ch = null) {
+  _hop(grp, { h, rx, rz }) {
     if (!grp.userData.base) grp.userData.base = { y: grp.position.y, q: grp.quaternion.clone() };
-    this.hops.push({ grp, ch, t: 0, h, rx, rz, q0: grp.quaternion.clone() });
+    this.hops.push({ grp, t: 0, h, rx, rz, q0: grp.quaternion.clone() });
   }
   _panel(ch, center, k) { // tôle arrachée (portière, capot) : débris plat aux couleurs sombres de la voiture
     const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3));
@@ -377,14 +369,13 @@ export class Destruction {
     const col = new THREE.Color().setRGB(0.05, 0.05, 0.055); // linéaire : tôle sombre
     const idx = this._boxInstance(col.getHex(), lsize.x, lsize.y, lsize.z, pos, quat, TILE.plain);
     if (idx < 0) return;
-    const fake = { cover: ch.cover, idx, pos, quat, lsize, half: lsize.clone().multiplyScalar(0.5), state: 'debris', mesh: null, panel: true };
+    const fake = { cover: ch.cover, idx, pos, quat, lsize, half: lsize.clone().multiplyScalar(0.5), state: 'debris', panel: true };
     this._spawnDebris(fake, _v.subVectors(pos, center).setY(0).normalize().clone(), 0.8 + k);
   }
 
   update(dt) {
     for (let i = this.hops.length - 1; i >= 0; i--) {
       const o = this.hops[i], T = 0.55;
-      if (o.ch && o.ch.state !== 'fixed') { this.hops.splice(i, 1); continue; } // devenue débris : la physique la pilote
       o.t += dt; const t = Math.min(o.t, T), b = o.grp.userData.base;
       o.grp.position.y = b.y + o.h * 4 * t * (T - t) / (T * T) - (o.t >= T ? 0.03 : 0);
       o.grp.quaternion.copy(o.q0).multiply(_q.setFromEuler(_e.set(o.rx * t / T, 0, o.rz * t / T)));
