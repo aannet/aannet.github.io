@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.21.1 (herbe repoussée, prairies), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.22.0 (bibliothèque des assets), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -21,7 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
-- Premier lot de gameplay inspiré de The Last of Us à lancer (D-30, analyse dans `docs/analyse-gameplay-tlou.md`).
+- Premier lot de gameplay à lancer (D-33, analyse `docs/analyse-gameplay-dl-dr-sod.md`) : lot 1 « La horde répond » recommandé, lot 2 « Tout est une arme » en alternative.
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -58,9 +58,11 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-34 | 2026-12-10 | Bibliothèque des textures et modèles accessible depuis l'accueil, marqueur « utilisé » calculé depuis les données des niveaux, chargée à la demande | Demande d'Alec | Actée, livrée (v0.22.0) |
+| D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Proposée, choix du premier lot attendu (lot 1 recommandé) |
 | D-32 | 2026-12-10 | Herbe repoussée par touffes sur les trois niveaux : brins 3D légers sans ombre + tache d'herbe peinte au sol ; budget plafonné à environ +100 k triangles au niveau 3 | Demande d'Alec, pack `grass_medium_02` fourni | Actée, livrée (v0.21.0) |
 | D-31 | 2026-12-10 | Démembrement aux articulations avant le lot « bruit » ; pas de zombie rampant (aucune animation de reptation disponible) | Demande d'Alec (go) | Actée, livrée (v0.20.0) |
-| D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Proposée, choix du premier lot attendu |
+| D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Remplacée par D-33 (lots A, B, C, D repris ou redistribués ; E gardé) |
 | D-29 | 2026-12-10 | Niveau 3 moins plat et moins rectangulaire : plateau de la halle et escalier monumental, avenue en pente, façades en retrait | Retour d'Alec : level design « simple, rectangulaire et plat », demande d'une zone sur escalier | Actée, livrée (v0.19.0) |
 | D-28 | 2026-12-10 | Les zombies attaquent aussi les humains (pillards) ; les humains tués lâchent arme et munitions | Demande d'Alec | Actée, livrée (v0.19.0) |
 | D-27 | 2026-12-10 | Niveau 3 : 12 à 15 min sur 450 m, cinq zones (rue envahie, barrage, halle, rue de la gare, parvis), jour gris, poids 20 à 40 Mo accepté ; assets Poly Haven téléchargés et allégés par Claude | Choix d'Alec sur la proposition D-26 ; domaines autorisés | Actée, première passe livrée |
@@ -74,6 +76,15 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.22.0 : bibliothèque des assets ; analyse DL, DR, SoD
+
+Deux traitements menés en parallèle par sous-agents, à la demande d'Alec.
+
+- **Bibliothèque** (D-34) : bouton sur l'accueil, textures et modèles 3D, marqueur utilisé / non utilisé et niveaux concernés, aperçu en orbite. Second bundle chargé au clic, rien au démarrage. Inventaire : 23 textures (20 utilisées) et 97 modèles (76 utilisés). Non utilisés : `trunk_a` (variante a du sapin, jamais chargée), béton et brique procéduraux (remplacés par les photos) ; props `periwinkle_plant`, `shrub_04`, `street_lamp_01` ; 14 pièces du kit PSX et `car7` ; `tree`, `deadTree`, `bush` du kit procédural.
+- **Analyse** (D-33) : Alec juge que TLOU n'est pas la bonne référence, sauf pour l'ambiance et le lore, et propose Dying Light, Dead Rising et State of Decay. Le document compare boucles, mécaniques, infectés, tension et critiques, puis transpose 30 idées à APO avec coût et risque perf, et propose six lots. Recommandation : lot 1 « La horde répond » (3 à 4 jours), commun aux trois références, il exploite la horde de 100 et ne coûte rien en rendu. Écartés : parkour vertical, grappin, véhicule conduit, horloge globale, coop, monde ouvert.
+- **Point à vérifier** : aucune animation de frappe pour le héros dans `anims.glb` ; le lot 2 dépend des bibliothèques Quaternius.
+- **Vérification** : test `library.py` en paysage et portrait (ouverture, filtres, aperçus, retour, réouverture, partie lancée, cas sans `.glb`), parité inchangée, trois parcours gagnés, destruction et changement de niveau au vert. Pas encore mesuré sur S23 (défilement tactile, pincement).
 
 ### 2026-12-10 — v0.21.1 : prairies dans les endroits dégagés
 

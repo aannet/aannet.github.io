@@ -30,6 +30,12 @@ export async function loadProps(ids, renderer) {
 }
 
 const MATS = new Map();
+// libère tout (GPU et mémoire) : utilisé par la bibliothèque, qui charge ses propres props à la demande
+export function disposeProps() {
+  for (const vars of PROPS.values()) for (const V of vars) for (const { geo } of V.parts) geo.dispose();
+  for (const m of MATS.values()) { m.map?.dispose(); m.dispose(); }
+  PROPS.clear(); MATS.clear();
+}
 function lambert(m, an) {
   if (MATS.has(m)) return MATS.get(m);
   if (m.map) { m.map.anisotropy = an; m.map.userData.shared = true; }

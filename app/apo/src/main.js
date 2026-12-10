@@ -40,6 +40,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   const hud = new HUD(document.body);
   const input = new Input($('touch'), $('ui'));
   let game = null;
+  let libOpen = false; // bibliothèque ouverte : la boucle du jeu ne rend plus rien
   // Campagne : niveaux débloqués en gagnant (localStorage apo.progress = index du dernier niveau ouvert) ; ?level=n pour les tests
   const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* indisponible */ } } };
   const forced = +new URLSearchParams(location.search).get('level') || 0;
@@ -73,7 +74,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       const aimLine = new THREE.Mesh(aimGeo, new THREE.MeshBasicMaterial({ color: 0xff4a2a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
       game.scene.add(aimLine); game.aimLine = aimLine;
       loadTxt.textContent = 'Prêt';
-      $('btnPlay').disabled = false;
+      $('btnPlay').disabled = false; $('btnLib').disabled = false;
       // Une première partie en arrière-plan sert de décor au menu
       game.levels = LEVELS; game.start(level); game.state = 'menu';
       if (new URLSearchParams(location.search).get('bench')) installBench(game, { restart: () => { cur = 0; game.start(LEVELS[0]); game.state = 'menu'; renderLevels(); play(); } }); // banc de horde (?bench=1)
@@ -90,6 +91,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   let last = performance.now(), slowT = 0, drops = 0;
   const loop = (now) => {
     requestAnimationFrame(loop);
+    if (libOpen) { last = now; return; } // bibliothèque plein écran par-dessus : rien à calculer ni à rendre
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     hud.tickFps(dt);
     game.frame(dt);
@@ -124,10 +126,26 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   };
   $('btnPlay').addEventListener('click', play);
   input.onMenuConfirm = () => { // manette : A lance ou relance la partie depuis l'écran affiché
+    if (libOpen) return;
     if (!$('title').classList.contains('hide') && !$('btnPlay').disabled) play();
     else if ($('end').classList.contains('show')) ($('btnNext').style.display === 'none' ? play : () => $('btnNext').click())();
   };
   $('btnRestart').addEventListener('click', play);
+  // Bibliothèque des textures et modèles : bundle séparé (library.js), chargé au premier clic seulement ; rien au démarrage
+  const openLibrary = () => {
+    if (libOpen) return;
+    libOpen = true; $('title').classList.add('hide');
+    const back = (msg) => { libOpen = false; $('title').classList.remove('hide'); if (msg) loadTxt.textContent = msg; };
+    const go = () => { try { window.APO_LIBRARY.open({ onClose: () => back() }); } catch (e) { console.warn(e); back('Bibliothèque indisponible'); } };
+    if (window.APO_LIBRARY) return go();
+    const s = document.createElement('script'), r = window.__THREE__;
+    delete window.__THREE__; // le bundle embarque son propre Three.js : pas d'avertissement « Multiple instances »
+    s.src = 'library.js';
+    s.onload = () => { window.__THREE__ = r; go(); };
+    s.onerror = () => { window.__THREE__ = r; s.remove(); back('Bibliothèque indisponible ici (library.js non servi)'); };
+    document.head.appendChild(s);
+  };
+  $('btnLib').addEventListener('click', openLibrary);
   $('btnNext').addEventListener('click', () => { // niveau suivant : construit puis joué tout de suite
     if (cur + 1 >= LEVELS.length) return;
     cur++; game.start(LEVELS[cur]); game.state = 'menu'; renderLevels(); play();

@@ -15,62 +15,9 @@ import { buildPickups } from './pickups.js';
 export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   psx.wrecks = []; // la bibliothèque PSX survit aux niveaux, pas la liste des épaves
   const b = new Builder(), root = new THREE.Group(); scene.add(root);
-  const hAt = (x, z) => terrain.heightAt(x, z), gAt = (x, z) => terrain.groundAt(x, z);
-  const foot = []; // empreintes au sol {x, z, yaw, hl, hw, a} : ombres de contact, dégagement de la végétation
-  const firs = [], bushes = []; // essai ?tree=fir : arbres du kit remplacés par des sapins instanciés
-  const night = def.ambiance?.night, lights = []; // nuit : lampadaires allumés (lumière peinte au sol + halos, sans vraie lumière)
-  const ctx = {
-    b, root, phys, dest, terrain, psx, hAt, gAt, foot, def,
-    // point bas du sol sous un objet de rayon r (aucun coin ne flotte)
-    low: (f, x, z, r) => Math.min(f(x - r, z - r), f(x + r, z - r), f(x - r, z + r), f(x + r, z + r), f(x, z)) - 0.04,
-    clear: (x, z, r) => foot.every((o) => Math.hypot(o.x - x, o.z - z) > r + 1.0),
-    put(name, x, z, opts = {}) { const c = psx.place(name, x, (opts.y ?? gAt(x, z)) - (opts.sink || 0), z, opts); if (c) b.colliders.push(c); },
-    // pièces PSX le long d'un segment : suit la pente (ou redans si step), trous, casse, petits écarts d'angle
-    run(names, x0, z0, x1, z1, { seg, skip = 0, jitter = 0, post = null, y = null, broken = null, brokenP = 0, seed = 0, step = false } = {}) {
-      const L2 = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L2 / seg)), yaw = Math.atan2(-(z1 - z0), x1 - x0);
-      for (let i = 0; i < n; i++) {
-        const t0 = i / n, t1 = (i + 1) / n, ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
-        const mx = (ax + bx) / 2, mz = (az + bz) / 2, r = hash2(i + seed, seed * 3 + 1);
-        if (post) ctx.put(post, ax, az, { y: y ?? gAt(ax, az), rotY: yaw });
-        if (r < skip) continue;
-        const ya = y ?? gAt(ax, az), yb = y ?? gAt(bx, bz), slope = Math.atan2(yb - ya, L2 / n);
-        const name = broken && r < skip + brokenP ? broken : names[(i + seed) % names.length];
-        ctx.put(name, mx, mz, step ? { y: Math.min(ya, yb) - 0.08, rotY: yaw + (hash2(seed, i) - 0.5) * jitter } : { y: (ya + yb) / 2, rotY: yaw + (hash2(seed, i) - 0.5) * jitter, tiltZ: slope });
-      }
-    },
-    // épave PSX statique posée sur le sol (tangage, roulis), froissable par les explosions
-    wreck({ model, x, z, yaw = 0, sink = 0, roll = 0, tint, shadow = true }) {
-      b.colliders.push(psx.carStatic(root, model, x, 0, z, { rotY: yaw, sink, roll, tint, ground: gAt }));
-      if (shadow) foot.push({ x, z, yaw, hl: 2.9, hw: 1.35, a: 0.68 });
-    },
-    // objet du kit procédural : { k: 'lamp', x, z, yaw, ... } ; y = sol (ou point bas avec low: r)
-    // ou pièce PSX : { psx: 'wood_pile', x, z, yaw }. foot: empreinte (a: 0 = dégagement sans ombre), then: posé seulement si celui-ci l'est
-    decor(d) {
-      if (d.clear && !ctx.clear(d.x, d.z, d.clear)) return;
-      const k = d.psx ? null : KIT[d.k], f = d.walk ? hAt : gAt, y = d.y ?? (d.low ? ctx.low(f, d.x, d.z, d.low) : f(d.x, d.z));
-      if (d.psx) ctx.put(d.psx, d.x, d.z, { rotY: d.yaw || 0, y });
-      else if (d.k === 'tree' && FIR.ready) {
-        const sc = d.scale ?? 1, seed = d.seed ?? 0;
-        firs.push({ x: d.x, y, z: d.z, h: 6.2 * sc * (0.85 + 0.3 * hash2(seed, 9)), rot: hash2(seed, 4) * 6.28, v: seed });
-        b.colliders.push([d.x, y + 1.3 * sc, d.z, 0.16 * sc, 1.3 * sc, 0.16 * sc, 0]);
-      } else if (d.k === 'bush' && FIR.ready) {
-        const seed = d.seed ?? 0; bushes.push({ x: d.x, y, z: d.z, h: (d.scale ?? 1) * (0.8 + 0.4 * hash2(seed, 5)), rot: hash2(seed, 6) * 6.28, v: seed });
-      } else {
-        if (d.k === 'lamp' && night) { d = { ...d, lit: true }; lights.push({ x: d.x + (d.dir ?? 1) * 1.35, y: y + 5.15, z: d.z }); }
-        k.make(b, d.x, y, d.z, d);
-      }
-      const fp = d.foot ?? k?.foot;
-      if (fp) foot.push({ x: d.x, z: d.z, yaw: d.yaw || 0, ...fp });
-      if (d.then) ctx.decor(d.then);
-    },
-  };
-
-  def.build?.(ctx);
-  for (const st of def.structures || []) STRUCT[st.k](b, st, ctx);
-  for (const d of def.decor || []) ctx.decor(d);
-  for (const w of def.wrecks || []) ctx.wreck(w);
-  for (const [names, x0, z0, x1, z1, o] of def.runs || []) ctx.run(names, x0, z0, x1, z1, o);
-  for (const r of def.streetRows || []) streetRow(b, gAt, r);
+  const ctx = levelContext(def, { b, root, phys, dest, terrain, psx });
+  const { foot, firs, bushes, lights } = ctx, night = def.ambiance?.night;
+  placeDecor(def, ctx);
 
   // terrain : peinture du niveau + ombres de contact automatiques (empreintes, couverts, barils)
   const T = def.terrain;
@@ -99,14 +46,14 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   for (const [x, z] of def.barrels || []) dest.addProp('barrel', x, z);
   for (const [k, x, z] of def.props || []) dest.addProp(k, x, z, hash2(x, z) * 3);
   dest.finalize();
-  const fires = (def.fires || []).map(([x, z]) => ({ p: new THREE.Vector3(x, hAt(x, z) + 0.95, z) }));
+  const fires = (def.fires || []).map(([x, z]) => ({ p: new THREE.Vector3(x, ctx.hAt(x, z) + 0.95, z) }));
   for (const f of fires) b.cyl(f.p.x, f.p.y - 0.5, f.p.z, 0.3, 0.9, 0x3a2a22, { collide: true });
   psx.build(root);
   const decorMat = decorMaterial();
   for (const m of b.meshes(decorMat)) { m.castShadow = true; m.receiveShadow = true; root.add(m); } // tranches de 16 m, cullées
   for (const m of firMeshes(firs)) root.add(m);
   const scenery = [...(def.scenery || []), ...grass];
-  if (scenery.length) { const P = propMeshes(scenery, hAt); for (const m of P.meshes) root.add(m); b.colliders.push(...P.colliders); } // props photo CC0
+  if (scenery.length) { const P = propMeshes(scenery, ctx.hAt); for (const m of P.meshes) root.add(m); b.colliders.push(...P.colliders); } // props photo CC0
   for (const m of firMeshes(bushes, FIR.bushes)) root.add(m);
   const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
@@ -120,7 +67,7 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
     doors[id] = { mesh, col: phys.addStaticBox(d.x, d.y + d.h / 2, d.z, d.hx, d.h / 2, d.hz), slide: d.slide, rect: [d.x - d.hx, d.z - d.hz, d.x + d.hx, d.z + d.hz] };
   }
 
-  const pickups = buildPickups(def.pickups || [], root, hAt);
+  const pickups = buildPickups(def.pickups || [], root, ctx.hAt);
 
   // grille : tout bloqué, on ouvre les zones praticables, on referme sur les colliders statiques et les portes
   const N = def.nav, grid = new NavGrid(...N.bounds, N.cell || 1);
@@ -134,6 +81,74 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   for (const [id, d] of Object.entries(doors)) grid.blockRect(...d.rect, id);
 
   return { root, pickups, fires, doors, grid, lights };
+}
+
+// Décor d'un niveau dans l'ordre du chargeur : build() du niveau, structures, decor, épaves, runs PSX, rangées de façades.
+// La bibliothèque (src/library.js) le rejoue à blanc pour savoir ce que chaque niveau utilise.
+export function placeDecor(def, ctx) {
+  const { b, gAt } = ctx;
+  def.build?.(ctx);
+  for (const st of def.structures || []) STRUCT[st.k](b, st, ctx);
+  for (const d of def.decor || []) ctx.decor(d);
+  for (const w of def.wrecks || []) ctx.wreck(w);
+  for (const [names, x0, z0, x1, z1, o] of def.runs || []) ctx.run(names, x0, z0, x1, z1, o);
+  for (const r of def.streetRows || []) streetRow(b, gAt, r);
+}
+
+// Contexte de construction passé au build() du niveau et aux structures. fir : sapins et buissons photo chargés ;
+// onKit(k) : appelé pour chaque objet du kit procédural posé (traçage de la bibliothèque).
+export function levelContext(def, { b, root, phys, dest, terrain, psx, fir = FIR.ready, onKit = null }) {
+  const hAt = (x, z) => terrain.heightAt(x, z), gAt = (x, z) => terrain.groundAt(x, z);
+  const foot = []; // empreintes au sol {x, z, yaw, hl, hw, a} : ombres de contact, dégagement de la végétation
+  const firs = [], bushes = []; // arbres et buissons du kit remplacés par des sapins et des genévriers instanciés
+  const night = def.ambiance?.night, lights = []; // nuit : lampadaires allumés (lumière peinte au sol + halos, sans vraie lumière)
+  const ctx = {
+    b, root, phys, dest, terrain, psx, hAt, gAt, foot, def, firs, bushes, lights,
+    // point bas du sol sous un objet de rayon r (aucun coin ne flotte)
+    low: (f, x, z, r) => Math.min(f(x - r, z - r), f(x + r, z - r), f(x - r, z + r), f(x + r, z + r), f(x, z)) - 0.04,
+    clear: (x, z, r) => foot.every((o) => Math.hypot(o.x - x, o.z - z) > r + 1.0),
+    put(name, x, z, opts = {}) { const c = psx.place(name, x, (opts.y ?? gAt(x, z)) - (opts.sink || 0), z, opts); if (c) b.colliders.push(c); },
+    // pièces PSX le long d'un segment : suit la pente (ou redans si step), trous, casse, petits écarts d'angle
+    run(names, x0, z0, x1, z1, { seg, skip = 0, jitter = 0, post = null, y = null, broken = null, brokenP = 0, seed = 0, step = false } = {}) {
+      const L2 = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L2 / seg)), yaw = Math.atan2(-(z1 - z0), x1 - x0);
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 1) / n, ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2, r = hash2(i + seed, seed * 3 + 1);
+        if (post) ctx.put(post, ax, az, { y: y ?? gAt(ax, az), rotY: yaw });
+        if (r < skip) continue;
+        const ya = y ?? gAt(ax, az), yb = y ?? gAt(bx, bz), slope = Math.atan2(yb - ya, L2 / n);
+        const name = broken && r < skip + brokenP ? broken : names[(i + seed) % names.length];
+        ctx.put(name, mx, mz, step ? { y: Math.min(ya, yb) - 0.08, rotY: yaw + (hash2(seed, i) - 0.5) * jitter } : { y: (ya + yb) / 2, rotY: yaw + (hash2(seed, i) - 0.5) * jitter, tiltZ: slope });
+      }
+    },
+    // épave PSX statique posée sur le sol (tangage, roulis), froissable par les explosions
+    wreck({ model, x, z, yaw = 0, sink = 0, roll = 0, tint, shadow = true }) {
+      b.colliders.push(psx.carStatic(root, model, x, 0, z, { rotY: yaw, sink, roll, tint, ground: gAt }));
+      if (shadow) foot.push({ x, z, yaw, hl: 2.9, hw: 1.35, a: 0.68 });
+    },
+    // objet du kit procédural : { k: 'lamp', x, z, yaw, ... } ; y = sol (ou point bas avec low: r)
+    // ou pièce PSX : { psx: 'wood_pile', x, z, yaw }. foot: empreinte (a: 0 = dégagement sans ombre), then: posé seulement si celui-ci l'est
+    decor(d) {
+      if (d.clear && !ctx.clear(d.x, d.z, d.clear)) return;
+      const k = d.psx ? null : KIT[d.k], f = d.walk ? hAt : gAt, y = d.y ?? (d.low ? ctx.low(f, d.x, d.z, d.low) : f(d.x, d.z));
+      if (d.psx) ctx.put(d.psx, d.x, d.z, { rotY: d.yaw || 0, y });
+      else if (d.k === 'tree' && fir) {
+        const sc = d.scale ?? 1, seed = d.seed ?? 0;
+        firs.push({ x: d.x, y, z: d.z, h: 6.2 * sc * (0.85 + 0.3 * hash2(seed, 9)), rot: hash2(seed, 4) * 6.28, v: seed });
+        b.colliders.push([d.x, y + 1.3 * sc, d.z, 0.16 * sc, 1.3 * sc, 0.16 * sc, 0]);
+      } else if (d.k === 'bush' && fir) {
+        const seed = d.seed ?? 0; bushes.push({ x: d.x, y, z: d.z, h: (d.scale ?? 1) * (0.8 + 0.4 * hash2(seed, 5)), rot: hash2(seed, 6) * 6.28, v: seed });
+      } else {
+        if (d.k === 'lamp' && night) { d = { ...d, lit: true }; lights.push({ x: d.x + (d.dir ?? 1) * 1.35, y: y + 5.15, z: d.z }); }
+        k.make(b, d.x, y, d.z, d); onKit?.(d.k);
+      }
+      const fp = d.foot ?? k?.foot;
+      if (fp) foot.push({ x: d.x, z: d.z, yaw: d.yaw || 0, ...fp });
+      if (d.then) ctx.decor(d.then);
+    },
+  };
+
+  return ctx;
 }
 
 // Rangée de façades le long d'une rue (côté side, façade en x), modules de largeur tirée au sort.
