@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildPickups } from './pickups.js';
+import { Dismember } from './dismember.js';
 import { Physics } from './physics.js';
 import { Destruction } from './destruction.js';
 import { Ragdolls } from './ragdoll.js';
@@ -80,6 +81,7 @@ export class Game {
     this.dest.onCoverChanged = () => { this.navDirty = true; };
     this.dest.after = (s, fn) => this.after(s, fn);
     this.ragdolls = new Ragdolls(this.phys); this.ragdolls.heightAt = hAt;
+    (this.dismember ||= new Dismember(this)).reset(); // membres détachés du niveau précédent : leurs corps physiques partent avec le monde
     const lvl = buildLevel(def, { scene: this.scene, phys: this.phys, dest: this.dest, terrain: this.terrain, psx: this.psx });
     this.applyAmbiance(def.ambiance);
     this.level = lvl; this.pickups = lvl.pickups; this.grid = lvl.grid; this.fires = lvl.fires;
@@ -163,6 +165,7 @@ export class Game {
     this.hero.updateVisual(dt);
     for (const e of this.enemies) if (!e.gone) e.updateVisual(dt);
     this.ragdolls.pose();
+    this.dismember.update(dt);
     this.fx.update(dt);
     this.dest.update(dt);
     for (const em of this.emitters) { em.acc += dt * em.rate; while (em.acc >= 1) { em.acc--; this.fx[em.fx](em.p); } }
@@ -223,6 +226,7 @@ export class Game {
     if (back && Math.abs(back.normal.y) < 0.6) { const hb = this.fx.wallBlood(back.point, back.normal, dir); if (back.owner?.type === 'chunk') (back.owner.chunk.holes ||= []).push(hb); }
     if (fromHero) this.fx.shake = Math.max(this.fx.shake, 0.06 + power * 0.06);
     const wasAlive = !actor.dead;
+    actor._lastHit = point; actor._lastHitT = this.time; // point d'impact : membre touché (démembrement)
     actor.damage(dmg, dir, false, power);
     if (wasAlive && actor.dead && !fromHero) this.fx.kill(point, dir);
     else if (wasAlive && actor.dead) { this.fx.kill(point, dir); this.hitStop = power > 0 ? 0 : 0.05; /* pas d'arrêt sur image sur une salve : le corps part dans la même frame */ this.fx.shake = Math.max(this.fx.shake, 0.14 + power * 0.08); }

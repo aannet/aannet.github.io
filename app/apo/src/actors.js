@@ -55,6 +55,7 @@ class Actor {
       dt = this._animAcc; this._animAcc = 0;
     }
     this.anim.update(dt);
+    this.game.dismember?.enforce(this); // os coupés : l'animation ne doit pas les faire réapparaître
   }
   removePhysics() {
     const phys = this.game.phys;
@@ -374,6 +375,9 @@ class Enemy extends Actor {
     this.hp -= n; this.hitFlash(); this.power = power;
     if (dir) this.knock = { x: dir.x, z: dir.z, t: 0.16 + power * 0.14, v: 3.8 + power * 5 }; // recul dans l'axe du tir
     this.onHurt?.();
+    const recent = this._lastHit && this.game.time - this._lastHitT < 0.05;
+    this.game.dismember?.consider(this, { point: recent ? this._lastHit : null, dir, power, explosive, killed: this.hp <= 0 });
+    this._lastHit = null;
     if (this.hp <= 0) this.die(dir, explosive, power);
   }
   // recul physique appliqué pendant quelques frames
@@ -427,6 +431,7 @@ export class Walker extends Enemy {
     this.anim.cur.F.time = Math.random() * 1.3;
     this.flow = new THREE.Vector3();
   }
+  onLimbLost(limb) { if (limb.startsWith('arm')) this.armsLost = (this.armsLost || 0) + 1; } // sans bras : il frappe moins fort, il avance toujours
   wake() { if (this.state === 'dormant') { this.state = 'chase'; this.anim.play('F', 'zWalk', { speed: this.speed / WALKER.speed }); } }
   onHurt() {
     const pw = this.power || 0;
@@ -465,7 +470,7 @@ export class Walker extends Enemy {
       this.atk += dt; this.faceTo(yawOf(dx, dz), dt, 6);
       if (!this.didHit && this.atk > WALKER.hitAt) {
         this.didHit = true;
-        if (dist < WALKER.attackRange + 0.45) { if (onHero) h.damage(WALKER.damage, this.pos); else T.damage(WALKER.damage, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); }
+        if (dist < WALKER.attackRange + 0.45) { const dmg = WALKER.damage * (1 - 0.35 * (this.armsLost || 0)); if (onHero) h.damage(dmg, this.pos); else T.damage(dmg, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); }
       }
       if (this.atk > WALKER.attackTime * 0.85) { this.state = 'chase'; this.anim.play('F', 'zWalk', { speed: this.speed / WALKER.speed }); }
       return;

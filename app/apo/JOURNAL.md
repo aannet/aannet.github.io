@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.19.1 (correctifs ombres et plantes), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.20.0 (démembrement), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -58,6 +58,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-31 | 2026-12-10 | Démembrement aux articulations avant le lot « bruit » ; pas de zombie rampant (aucune animation de reptation disponible) | Demande d'Alec (go) | Actée, livrée (v0.20.0) |
 | D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Proposée, choix du premier lot attendu |
 | D-29 | 2026-12-10 | Niveau 3 moins plat et moins rectangulaire : plateau de la halle et escalier monumental, avenue en pente, façades en retrait | Retour d'Alec : level design « simple, rectangulaire et plat », demande d'une zone sur escalier | Actée, livrée (v0.19.0) |
 | D-28 | 2026-12-10 | Les zombies attaquent aussi les humains (pillards) ; les humains tués lâchent arme et munitions | Demande d'Alec | Actée, livrée (v0.19.0) |
@@ -72,6 +73,15 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.20.0 : démembrement
+
+- **Décision** : D-31. Alec veut le démembrement avant le lot « bruit ».
+- **Vérification préalable** : les deux bibliothèques Quaternius (UAL 1 et 2) ne contiennent aucune animation de reptation. Une jambe ne part donc qu'à la mort, pas de zombie rampant.
+- **Technique** : découpe aux articulations par os dominant, calculée une fois par géométrie ; os écrasé pour faire disparaître le membre ; double figé dans la pose, éjecté dans la physique ; moignon ; sang. Pas de découpe libre (trop coûteuse sur téléphone).
+- **Règles** : le fusil arrache un avant-bras même sans tuer, la tête ou une jambe sur un coup qui tue ; le pistolet décapite sur un tir précis qui achève (35 %) ; une explosion arrache un à trois membres. Un zombie sans bras frappe moins fort.
+- **Vérification** : membres détachés à la main sur des marcheurs figés (moignons visibles, membres qui volent), tir de fusil sur un avant-bras, explosion (10 membres sur 5 zombies) ; parcours des trois niveaux, parité, destruction, mémoire GPU au vert.
+- **Limites** : moignons en boule sombre, sans tranche de chair détaillée ; un membre détaché garde la teinte du vêtement mais pas le clignotement d'impact.
 
 ### 2026-12-10 — Analyse des composantes de gameplay de The Last of Us
 
