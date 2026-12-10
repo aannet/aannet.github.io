@@ -110,6 +110,7 @@ export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true
   const wm = hash2(seed, 77) > 0.45 ? 2 : 3; // brique ou enduit
   b.box(cx, y0 + h / 2, cz, x1 - x0, h, W - 0.1, col, { collide: true, mat: wm });
   b.box(cx, y0 + 0.45, cz, x1 - x0 + 0.06, 0.9, W - 0.04, new THREE.Color(col).multiplyScalar(0.62).getHex(), { mat: 1 }); // soubassement sombre
+  if (wm === 3 && shop) b.box(cx, y0 + 0.9 + 1.4, cz, x1 - x0 + 0.05, 2.8, W - 0.06, 0xd8cfbe, { mat: 7 }); // rez-de-chaussée commerçant en pierre de taille sous l'enduit
   // toit : gravier, acrotère, équipements
   const top = y0 + h;
   b.box(cx, top + 0.02, cz, x1 - x0 - 0.5, 0.04, W - 0.6, 0x6c6a64, { mat: 6 });

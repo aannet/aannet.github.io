@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.15.0 (assets photo CC0 par défaut, façades et trottoirs compris), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.16.0 (assets photo CC0 sur tout le décor sauf les toits), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -17,7 +17,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 **Prochaines actions proposées** (non arbitrées) :
 1. Banc de horde (30 / 60 / 100 zombies) mesuré sur S23, pour savoir où ça casse.
 2. Optimisations de foule : zombies lointains en maillage instancié avec animation précalculée (VAT), zombies sans contrôleur physique (champ de flux + séparation), pool de zombies, résolution dynamique.
-3. Direction artistique : finir les assets photo CC0 : enduit des façades, tôle, toits (packs à fournir) ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
+3. Direction artistique : assets photo CC0 en place sur tout le décor sauf les toits ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
 4. Level design pour hordes : niveau 3 comme tranche verticale (couloir → arène → goulet, hauteur, positions de tenue).
 
 **Questions ouvertes** :
@@ -64,6 +64,16 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.16.0 : enduit, tôle, pierre
+
+- **Packs fournis par Alec** (Poly Haven, CC0) : plastered_wall, rusty_metal_04, stone_tile_wall.
+- **Action** :
+  - enduit des façades : photo multipliée à moitié par l'enduit procédural, qui garde ses taches et ses fissures (l'enduit photo seul était trop propre pour une ville abandonnée) ;
+  - tôle de l'entrepôt, des conteneurs et des rideaux de fer : rouille photo (chroma à 55 %) multipliée par les ondulations procédurales ;
+  - pierre de taille : nouveau matériau `MAT.stone`, posé en rez-de-chaussée commerçant des immeubles enduits (bande de 2,8 m), à la française.
+- **Mesures** : triangles et draw calls identiques à la v0.15.0 (+300 sommets pour les bandes de pierre) ; +0,4 Mo de téléchargement ; 3 textures de plus en mémoire, stables en alternant les niveaux ; parcours, destruction au vert.
+- **Suite** : retour au cap horde (banc de mesure sur S23), toits seulement si le manque se voit.
 
 ### 2026-12-10 — v0.15.0 : trottoirs, béton et brique en photo
 

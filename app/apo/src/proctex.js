@@ -87,25 +87,29 @@ export function roofTex(S = 512) { // 4 m par tuile : gravier, plaques de bitume
 
 // Matériau du décor fusionné : couleur de sommet × texture choisie par l'attribut aMat,
 // projetée en coordonnées monde selon la normale (dessus / faces X / faces Z).
-export const MAT = { generic: 0, concrete: 1, brick: 2, plaster: 3, metal: 4, none: 5, roof: 6 };
+export const MAT = { generic: 0, concrete: 1, brick: 2, plaster: 3, metal: 4, none: 5, roof: 6, stone: 7 };
 // textures générées une fois par session (marquées partagées : le nettoyage de partie ne les libère pas)
 let SESSION = null;
 import { PHOTO, PHOTO_MEAN } from './photo.js';
 export function shared(t) { t.userData.shared = true; return t; }
 export function decorMaterial() {
   const photo = !!(PHOTO.brick && PHOTO.concrete); // béton et brique photo (CC0), normalisés par leur moyenne : la teinte reste celle du sommet
-  const T = SESSION ||= { tC: shared(photo ? PHOTO.concrete : concreteTex()), tB: shared(photo ? PHOTO.brick : brickTex()), tP: shared(plasterTex()), tM: shared(metalTex()), tR: shared(roofTex()) };
+  const P2 = photo && PHOTO.plaster && PHOTO.rust && PHOTO.stone;
+  // tP / tM restent procéduraux (taches, fissures, ondulations, coulures) ; en photo, ils modulent l'enduit, la rouille et la pierre
+  const T = SESSION ||= { tC: shared(photo ? PHOTO.concrete : concreteTex()), tB: shared(photo ? PHOTO.brick : brickTex()), tP: shared(plasterTex()), tM: shared(metalTex()), tR: shared(roofTex()),
+    tPp: P2 ? PHOTO.plaster : null, tMp: P2 ? PHOTO.rust : null, tS: P2 ? PHOTO.stone : null };
+  for (const k of Object.keys(T)) if (!T[k]) delete T[k];
   const u = Object.fromEntries(Object.entries(T).map(([k, t]) => [k, { value: t }]));
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  if (photo) { const v = (a) => `vec3(${a.join(',')})`; m.defines = { APO_PHOTO: '', LUMW: 'vec3(.2126, .7152, .0722)', CMEAN: v(PHOTO_MEAN.concrete), BMEAN: v(PHOTO_MEAN.brick) }; }
-  return patchShader(m, photo ? 'apo-decor-photo' : 'apo-decor', {
+  if (photo) { const v = (a) => `vec3(${a.join(',')})`; m.defines = { APO_PHOTO: '', LUMW: 'vec3(.2126, .7152, .0722)', CMEAN: v(PHOTO_MEAN.concrete), BMEAN: v(PHOTO_MEAN.brick) }; if (P2) Object.assign(m.defines, { APO_PHOTO2: '', PMEAN: v(PHOTO_MEAN.plaster), MMEAN: v(PHOTO_MEAN.rust), SMEAN: v(PHOTO_MEAN.stone) }); }
+  return patchShader(m, P2 ? 'apo-decor-photo2' : photo ? 'apo-decor-photo' : 'apo-decor', {
     uniforms: u,
     vertex: [
       ['#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vWP; varying vec3 vWN;'],
       ['#include <begin_vertex>', '#include <begin_vertex>\n  vMat = aMat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);'],
     ],
     fragment: [
-      ['#include <common>', '#include <common>\nuniform sampler2D tC, tB, tP, tM, tR; varying float vMat; varying vec3 vWP; varying vec3 vWN;'],
+      ['#include <common>', '#include <common>\nuniform sampler2D tC, tB, tP, tM, tR;\n#ifdef APO_PHOTO2\nuniform sampler2D tPp, tMp, tS;\n#endif\nvarying float vMat; varying vec3 vWP; varying vec3 vWN;'],
       ['#include <color_fragment>', `#include <color_fragment>
   {
     vec3 an = abs(normalize(vWN));
@@ -122,8 +126,16 @@ export function decorMaterial() {
     else if (mt < 1.5) d = texture2D(tC, uv * 0.25).rgb * 1.13;
     else if (mt < 2.5) d = top ? texture2D(tR, uv * 0.25).rgb * 1.12 : texture2D(tB, uv * 0.5).rgb * 1.16;
 #endif
+#ifdef APO_PHOTO2
+    // enduit photo × taches procédurales à moitié ; tôle : rouille photo (chroma à 55 %) × ondulations procédurales ; pierre de taille (rez-de-chaussée)
+    else if (mt < 3.5) { if (top) d = texture2D(tR, uv * 0.25).rgb * 1.12; else { vec3 pp = texture2D(tPp, uv * 0.33).rgb; d = mix(vec3(dot(pp, LUMW)), pp, .5) / dot(PMEAN, LUMW) * mix(vec3(1.), texture2D(tP, uv * 0.25).rgb * 1.12, .55); } }
+    else if (mt < 4.5) { vec3 mm = texture2D(tMp, uv * 0.5).rgb; d = mix(vec3(dot(mm, LUMW)), mm, .55) / dot(MMEAN, LUMW) * .8 * mix(vec3(1.), texture2D(tM, uv * 0.5).rgb * 1.12, .6); }
+    else if (mt > 6.5) { vec3 ss = texture2D(tS, uv * 0.28).rgb; d = mix(vec3(dot(ss, LUMW)), ss, .6) / dot(SMEAN, LUMW); }
+#else
     else if (mt < 3.5) d = top ? texture2D(tR, uv * 0.25).rgb * 1.12 : texture2D(tP, uv * 0.25).rgb * 1.12;
     else if (mt < 4.5) d = texture2D(tM, (top ? uv : vec2(uv.x, uv.y)) * 0.5).rgb * 1.12;
+    else if (mt > 6.5) d = texture2D(tP, uv * 0.25).rgb * 1.12;
+#endif
     else if (mt > 5.5) d = texture2D(tR, uv * 0.25).rgb * 1.12;
     diffuseColor.rgb *= d;
   }`],

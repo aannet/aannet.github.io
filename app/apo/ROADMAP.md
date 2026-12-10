@@ -54,7 +54,8 @@
 - [x] v0.13.4 : essai d'assets photo CC0 Poly Haven (`?tex=photo&tree=fir`) : asphalte et herbe photo, sapins allégés et instanciés
 - [x] v0.14.0 : assets photo CC0 par défaut (go D-22), buissons en cartes de rameaux, UV du sapin corrigés
 - [x] v0.15.0 : trottoirs en dalles photo, béton photo (sol et décor), façades en brique photo
-- [ ] Assets CC0 suivants : enduit des façades, tôle (entrepôt, conteneurs, rideaux), toits ; version simplifiée des sapins lointains
+- [x] v0.16.0 : enduit, tôle rouillée et rez-de-chaussée en pierre de taille en photo
+- [ ] Toits en photo (gravier) si besoin ; version simplifiée des sapins lointains
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade
