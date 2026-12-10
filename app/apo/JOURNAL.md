@@ -57,6 +57,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-22 | 2026-12-10 | Test de textures photo CC0 (Poly Haven, ambientCG) sur le sol et les façades du niveau 1 | Autre levier de réalisme que l'heure du jour | Demandé ; bloqué tant que les domaines ne sont pas autorisés dans la session |
 | D-21 | 2026-12-10 | Maquette « crépuscule après la pluie » (v0.13.1, v0.13.2) : no-go, code retiré (v0.13.3) | Trop sombre en vue de jeu, même après renforcement du contraste | No-go ; essai conservé sous le tag git `essai-da-crepuscule` |
 
 ---
