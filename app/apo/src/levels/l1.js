@@ -68,11 +68,11 @@ const LEVEL1 = {
   // brume chaude, chaussée mouillée, lampadaires et fenêtres allumés, étalonnage désaturé froid/chaud
   variants: {
     dusk: {
-      bg: 0x8c7a74, sky: [0x3e4660, 0x8a7c84, 0xd09a76], fog: [0x8c7a74, 20, 64], hemi: [0x8a9abc, 0x3e3834, 2.4],
-      sun: { color: 0xffa565, intensity: 3.0, offset: [-12, 9, 12], shadow: 0.9 }, exposure: 1.25,
-      night: { lamp: [1, 0.74, 0.42], poolRadius: 4.2, poolStrength: 0.45, halo: 1.8 },
+      bg: 0x8c7a74, sky: [0x3e4660, 0x8a7c84, 0xd09a76], fog: [0x8c7a74, 24, 70], hemi: [0x8a9abc, 0x3a3028, 2.1],
+      sun: { color: 0xffad6e, intensity: 4.8, offset: [-11, 11, 12], shadow: 0.95 }, exposure: 1.45,
+      night: { lamp: [1, 0.74, 0.42], poolRadius: 4.2, poolStrength: 0.5, halo: 1.8 },
       wet: 1, windows: 0.32,
-      grade: { sat: 0.78, shadow: [0.9, 0.97, 1.1], high: [1.06, 1.0, 0.9], contrast: 0.22, lift: 0.015 },
+      grade: { sat: 0.84, shadow: [0.86, 0.95, 1.12], high: [1.08, 1.0, 0.88], contrast: 0.4, lift: 0 },
     },
   },
   terrain: {

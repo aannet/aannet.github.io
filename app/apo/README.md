@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.13.1** (maquette de direction artistique « crépuscule après la pluie » sur `?da=dusk`, M0 + M1, glissade, terrain en relief, niveau 1 redessiné, architecture multi-niveaux achevée (décor en données, registres de structures et de couverts), niveau 2 de nuit, campagne, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.13.2** (maquette de direction artistique « crépuscule après la pluie » sur `?da=dusk`, contraste renforcé, M0 + M1, glissade, terrain en relief, niveau 1 redessiné, architecture multi-niveaux achevée (décor en données, registres de structures et de couverts), niveau 2 de nuit, campagne, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
 
 ## Lancer
 

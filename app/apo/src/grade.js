@@ -15,7 +15,8 @@ export function installGrade({ sat = 1, shadow = [1, 1, 1], high = [1, 1, 1], co
     gc = mix( vec3( gl ), gc, ${sat.toFixed(3)} );
     gc *= mix( ${v(shadow)}, ${v(high)}, smoothstep( .0, .55, gl ) );
     gc = clamp( gc + ${lift.toFixed(3)} * ( 1. - gc ), 0., 1. );
+    gc = sqrt( gc ); // courbe en espace perceptif (≈ sRGB) : pivot au gris moyen, pas au gris linéaire 0,5 qui assombrirait tout
     gc = mix( gc, gc * gc * ( 3. - 2. * gc ), ${contrast.toFixed(3)} );
-    gl_FragColor.rgb = gc;
+    gl_FragColor.rgb = gc * gc;
   }`;
 }

@@ -141,7 +141,7 @@ float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   float pud = 0.;
   if (uWet > 0.) { // flaques sur la chaussée : bruit de valeur à 2 octaves, bords francs
     pud = uWet * w.r * smoothstep(.7, .78, apoN(vW.xz * .21) * .55 + apoN(vW.xz * .7) * .3 + apoN(vW.xz * 2.1) * .15);
-    diffuseColor.rgb *= mix(1., .72, uWet * w.r) * (1. - .6 * pud); // asphalte mouillé plus sombre, eau encore plus
+    diffuseColor.rgb *= mix(1., .82, uWet * w.r) * (1. - .55 * pud); // asphalte mouillé plus sombre, eau encore plus
   }`],
         ['#include <opaque_fragment>', `vec3 glo = texture2D(uGlow, (vW.xz - uOrigin) / uSize).rgb;
   outgoingLight += glo * diffuseColor.rgb * 2.2;
