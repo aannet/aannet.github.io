@@ -15,7 +15,7 @@ Shooter zombie à couverture, 3e personne, jouable sur téléphone dans une page
 - **Journal obligatoire** : à chaque version publiée ou décision (gameplay, DA, périmètre, priorité, no-go, dette acceptée), ajouter une entrée en tête des « Entrées » de `JOURNAL.md`, compléter le registre des décisions et mettre à jour « État et cap ». Une proposition non arbitrée y figure comme « Proposée ».
 - **Version** : semver dans `src/config.js` (`VERSION`), reprise dans `README.md` et `ROADMAP.md`.
 - **Niveaux** : un niveau est un fichier de données dans `src/levels/` ; le moteur ne connaît aucun niveau. Nouvelle structure : `src/structures.js` ; nouveau couvert : `src/covers.js`.
-- **Performance** : 60 fps visés sur S23. Tout ajout de rendu est mesuré (draw calls, triangles) ; pas de passe plein écran sans mesure.
+- **Performance** : 60 fps visés sur S23. Tout ajout de rendu est mesuré (draw calls, triangles) ; pas de passe plein écran sans mesure. Sur l'appareil, le banc de horde `?bench=1` donne les chiffres de référence.
 - **Avant publication** : build (`node tools/build.mjs`), puis tests de `tools/tests/` (parity, flow4, flow-l2, campaign, smoke-destruction, switch), serveur local sur le port 8765.
 - **Publication** : copie vers le dépôt `aannet.github.io` (`app/apo/`), commit avec les lignes d'attribution, push ; republier l'artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a` (index.html + game.js).
 - **Essais rejetés** : retirés du code par revert et conservés sous un tag git (ex. `essai-da-crepuscule`), avec l'entrée correspondante dans le journal.

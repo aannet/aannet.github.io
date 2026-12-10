@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { initTerrainSimplifier } from './terrain.js';
 import { loadPhotoTextures } from './photo.js';
+import { installBench } from './bench.js';
 import { loadFir } from './fir.js';
 import { initPhysics } from './physics.js';
 import { loadAssets } from './assets.js';
@@ -71,6 +72,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       $('btnPlay').disabled = false;
       // Une première partie en arrière-plan sert de décor au menu
       game.levels = LEVELS; game.start(level); game.state = 'menu';
+      if (new URLSearchParams(location.search).get('bench')) installBench(game, { restart: () => { cur = 0; game.start(LEVELS[0]); game.state = 'menu'; renderLevels(); play(); } }); // banc de horde (?bench=1)
       game.onWin = () => { if (cur + 1 > unlocked && cur + 1 < LEVELS.length) { unlocked = cur + 1; store.set('apo.progress', unlocked); renderLevels(); } };
       renderLevels();
       requestAnimationFrame(loop);

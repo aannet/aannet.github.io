@@ -8,14 +8,14 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.16.0 (assets photo CC0 sur tout le décor sauf les toits), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.17.0 (banc de horde `?bench=1`), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
 **Cap demandé par Alec** : plus de zombies à l'écran, un level design et une direction artistique plus réalistes.
 
 **Prochaines actions proposées** (non arbitrées) :
-1. Banc de horde (30 / 60 / 100 zombies) mesuré sur S23, pour savoir où ça casse.
+1. Banc de horde (30 / 60 / 100 zombies) : outil en ligne (v0.17.0), mesures S23 attendues d'Alec.
 2. Optimisations de foule : zombies lointains en maillage instancié avec animation précalculée (VAT), zombies sans contrôleur physique (champ de flux + séparation), pool de zombies, résolution dynamique.
 3. Direction artistique : assets photo CC0 en place sur tout le décor sauf les toits ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
 4. Level design pour hordes : niveau 3 comme tranche verticale (couloir → arène → goulet, hauteur, positions de tenue).
@@ -57,6 +57,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-24 | 2026-12-10 | Retour au cap horde : mesurer avant d'optimiser, avec un banc sur l'appareil | Ne pas deviner où ça casse sur S23 | Actée ; mesures attendues |
 | D-23 | 2026-12-10 | Assets photo CC0 par défaut (v0.14.0) ; buissons en cartes de rameaux du sapin ; extension au béton, aux façades, à la tôle et aux toits | Go d'Alec sur l'essai D-22 | Actée ; extension en attente des packs |
 | D-22 | 2026-12-10 | Test d'assets photo CC0 Poly Haven fournis par Alec : asphalte, herbe, sapin (v0.13.4, `?tex=photo&tree=fir`) | Autre levier de réalisme que l'heure du jour | Go (voir D-23) |
 | D-21 | 2026-12-10 | Maquette « crépuscule après la pluie » (v0.13.1, v0.13.2) : no-go, code retiré (v0.13.3) | Trop sombre en vue de jeu, même après renforcement du contraste | No-go ; essai conservé sous le tag git `essai-da-crepuscule` |
@@ -64,6 +65,13 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.17.0 : banc de horde
+
+- **Décision** : D-24, retour au cap horde, en commençant par mesurer.
+- **Action** : `?bench=1` ajoute un panneau repliable (30, 60, 100, Auto, Copier). Chaque mesure relance le niveau 1, suspend le script, rend le héros invulnérable au carrefour et fait apparaître N marcheurs entre 12 et 26 m. 3 s de chauffe, 8 s de mesure : fps, p95, frames lentes, CPU logique et rendu, physique, draw calls, triangles, coût d'apparition et pic de frame.
+- **Vérification** : test headless `tools/tests/bench.py` (fonctionnel ; chiffres SwiftShader sans valeur). Repère indicatif en headless pour N=30 : logique 6 ms, rendu CPU 8 ms, 172 draws, 453 k triangles, pic d'apparition 560 ms.
+- **Suite** : Alec lance « Auto » sur S23 et colle le texte ; on choisit les optimisations de foule d'après les chiffres.
 
 ### 2026-12-10 — v0.16.0 : enduit, tôle, pierre
 
