@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.14.0 (assets photo CC0 par défaut), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.15.0 (assets photo CC0 par défaut, façades et trottoirs compris), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -17,7 +17,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 **Prochaines actions proposées** (non arbitrées) :
 1. Banc de horde (30 / 60 / 100 zombies) mesuré sur S23, pour savoir où ça casse.
 2. Optimisations de foule : zombies lointains en maillage instancié avec animation précalculée (VAT), zombies sans contrôleur physique (champ de flux + séparation), pool de zombies, résolution dynamique.
-3. Direction artistique : poursuivre les assets photo CC0 (D-22, go) : béton des trottoirs, façades (brique, enduit), tôle, toits, dès qu'Alec fournit les packs ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
+3. Direction artistique : finir les assets photo CC0 : enduit des façades, tôle, toits (packs à fournir) ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
 4. Level design pour hordes : niveau 3 comme tranche verticale (couloir → arène → goulet, hauteur, positions de tenue).
 
 **Questions ouvertes** :
@@ -64,6 +64,18 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.15.0 : trottoirs, béton et brique en photo
+
+- **Packs fournis par Alec** (Poly Haven, CC0) : concrete_wall_005, large_square_pattern_01, concrete_pavement_03, red_brick.
+- **Action** :
+  - trottoirs : dalles de 60 cm (large_square_pattern_01) ;
+  - béton du sol (quai, escalier, terre battue) et du décor (murs de soutènement, soubassements, quai, structures) : concrete_wall_005 ;
+  - façades en brique : red_brick. Première version normalisée canal par canal : les joints viraient au bleu. Normalisation par la luminance moyenne à la place, chroma de la photo gardée à 60 %, la couleur de chaque façade reste la teinte ;
+  - textures regroupées dans `src/photo.js`, échantillonnées seulement dans la branche du matériau qui les utilise.
+- **Non utilisé** : concrete_pavement_03 (pavés bruns sombres, sans place évidente dans le niveau 1 ; candidat pour un sol de cour ou d'entrepôt).
+- **Mesures** : triangles et draw calls identiques à la v0.14.0 ; +0,4 Mo de téléchargement ; mémoire GPU stable en alternant les niveaux ; parcours, campagne et destruction au vert.
+- **Suite** : enduit, tôle et toits (packs à fournir), puis retour aux hordes.
 
 ### 2026-12-10 — v0.14.0 : go sur les assets photo CC0
 

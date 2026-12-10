@@ -2,6 +2,7 @@ import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
 import { canvas, canvasTexture } from './canvas.js';
 import { patchShader } from './shader.js';
+import { PHOTO } from './photo.js';
 import { RAPIER } from './physics.js';
 import { G, groups } from './config.js';
 
@@ -14,8 +15,6 @@ const grain = (x, s, base, amp, n, sz = 2) => {
   for (let i = 0; i < n; i++) { const v = base + (Math.random() - 0.5) * amp | 0; x.fillStyle = `rgb(${v},${v},${v - 2})`; x.fillRect(Math.random() * s, Math.random() * s, sz, sz); }
 };
 let TERRAIN_TEX = null;
-// textures photo du sol (CC0, ?tex=photo) : { asphalt, grass } posées par main.js avant le premier niveau
-export const PHOTO = { asphalt: null, grass: null };
 const _n = new THREE.Vector3();
 // Simplification du terrain (meshoptimizer, chargé au démarrage par main.js) : erreur absolue en mètres
 function simplifyTerrain(geo, err) {
@@ -118,7 +117,7 @@ export class Terrain {
     const mkTex = new THREE.CanvasTexture(mk); mkTex.flipY = false; mkTex.colorSpace = THREE.SRGBColorSpace; mkTex.anisotropy = 4;
     const photo = !!PHOTO.asphalt;
     TERRAIN_TEX ||= { a: TEX.asphalt(), c: TEX.concrete(), g: TEX.grass() }; // textures de session
-    const tx = photo ? { a: PHOTO.asphalt, c: TERRAIN_TEX.c, g: PHOTO.grass || TERRAIN_TEX.g } : TERRAIN_TEX;
+    const tx = photo ? { a: PHOTO.asphalt, c: PHOTO.concrete || TERRAIN_TEX.c, g: PHOTO.grass || TERRAIN_TEX.g } : TERRAIN_TEX;
     for (const t of Object.values(tx)) t.userData.shared = true;
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     if (photo) mat.defines = { APO_PHOTO: '' };
@@ -146,7 +145,7 @@ float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   vec3 ca = mix(texture2D(uA, p * .45).rgb, texture2D(uA, vec2(p.y, -p.x) * .45 + .37).rgb, an);
   vec3 cg = mix(texture2D(uG, p * .4).rgb, texture2D(uG, vec2(-p.y, p.x) * .4 + .61).rgb, an);
   cg = mix(vec3(dot(cg, vec3(.3, .55, .15))), cg, .75) * vec3(.9, 1.04, 1.); // herbe sèche moins orangée
-  vec3 c = ca * .88 * w.r + texture2D(uC, p * .5).rgb * w.g + cg * w.b;
+  vec3 c = ca * .88 * w.r + texture2D(uC, p * .33).rgb * 2.2 * w.g + cg * w.b; // béton photo sombre (moyenne 0,4) remonté
   c *= .86 + .28 * apoN(p * .045);
 #else
   vec3 c = texture2D(uA, vW.xz * .22).rgb * w.r + texture2D(uC, vW.xz * .5).rgb * w.g + texture2D(uG, vW.xz * .3).rgb * w.b;
@@ -160,12 +159,12 @@ float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     for (const geo of geos) { const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; root.add(mesh); }
 
     // ---- trottoirs : dalle qui suit le terrain + bordure verticale
-    root.add(this._sidewalks(tx.c));
+    root.add(this._sidewalks(photo && PHOTO.slabs ? PHOTO.slabs : tx.c, photo && !!PHOTO.slabs));
     scene.add(root);
     return root;
   }
 
-  _sidewalks(concreteTex) {
+  _sidewalks(concreteTex, slabs = false) {
     const spec = this.spec, curb = spec.curb, step = 0.5;
     const pos = [], col = [], idx = [];
     const add = (x, y, z, k) => { pos.push(x, y, z); col.push(k, k, k * 0.98); return pos.length / 3 - 1; };
@@ -193,10 +192,11 @@ float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    patchShader(m, 'apo-sidewalk', {
+    patchShader(m, slabs ? 'apo-sidewalk-slabs' : 'apo-sidewalk', {
       uniforms: { uC: { value: concreteTex } },
       vertex: [['#include <common>', '#include <common>\nvarying vec3 vW2;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvW2 = (modelMatrix * vec4(position, 1.0)).xyz;']],
-      fragment: [['#include <common>', '#include <common>\nvarying vec3 vW2; uniform sampler2D uC;'], ['#include <map_fragment>', 'diffuseColor.rgb *= texture2D(uC, vW2.xz * .5 + vW2.y * .5).rgb * 1.15;']],
+      // dalles photo : 3 × 3 dalles de 60 cm par tuile de 1,8 m ; sinon béton procédural (2 m)
+      fragment: [['#include <common>', '#include <common>\nvarying vec3 vW2; uniform sampler2D uC;'], ['#include <map_fragment>', slabs ? 'diffuseColor.rgb *= texture2D(uC, vW2.xz * .555 + vW2.y * .555).rgb * 1.9;' : 'diffuseColor.rgb *= texture2D(uC, vW2.xz * .5 + vW2.y * .5).rgb * 1.15;']],
     });
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = false;
     return mesh;

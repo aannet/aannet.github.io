@@ -53,7 +53,8 @@
 - [x] v0.13.3 : maquette de direction artistique crépuscule (v0.13.1, v0.13.2) retirée après no-go, journal produit et projet (`JOURNAL.md`), `CLAUDE.md`
 - [x] v0.13.4 : essai d'assets photo CC0 Poly Haven (`?tex=photo&tree=fir`) : asphalte et herbe photo, sapins allégés et instanciés
 - [x] v0.14.0 : assets photo CC0 par défaut (go D-22), buissons en cartes de rameaux, UV du sapin corrigés
-- [ ] Assets CC0 suivants : béton des trottoirs, façades (brique, enduit), tôle, toits ; version simplifiée des sapins lointains
+- [x] v0.15.0 : trottoirs en dalles photo, béton photo (sol et décor), façades en brique photo
+- [ ] Assets CC0 suivants : enduit des façades, tôle (entrepôt, conteneurs, rideaux), toits ; version simplifiée des sapins lointains
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade

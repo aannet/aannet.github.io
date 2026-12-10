@@ -90,11 +90,15 @@ export function roofTex(S = 512) { // 4 m par tuile : gravier, plaques de bitume
 export const MAT = { generic: 0, concrete: 1, brick: 2, plaster: 3, metal: 4, none: 5, roof: 6 };
 // textures générées une fois par session (marquées partagées : le nettoyage de partie ne les libère pas)
 let SESSION = null;
+import { PHOTO, PHOTO_MEAN } from './photo.js';
 export function shared(t) { t.userData.shared = true; return t; }
 export function decorMaterial() {
-  const T = SESSION ||= { tC: shared(concreteTex()), tB: shared(brickTex()), tP: shared(plasterTex()), tM: shared(metalTex()), tR: shared(roofTex()) };
+  const photo = !!(PHOTO.brick && PHOTO.concrete); // béton et brique photo (CC0), normalisés par leur moyenne : la teinte reste celle du sommet
+  const T = SESSION ||= { tC: shared(photo ? PHOTO.concrete : concreteTex()), tB: shared(photo ? PHOTO.brick : brickTex()), tP: shared(plasterTex()), tM: shared(metalTex()), tR: shared(roofTex()) };
   const u = Object.fromEntries(Object.entries(T).map(([k, t]) => [k, { value: t }]));
-  return patchShader(new THREE.MeshLambertMaterial({ vertexColors: true }), 'apo-decor', {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (photo) { const v = (a) => `vec3(${a.join(',')})`; m.defines = { APO_PHOTO: '', LUMW: 'vec3(.2126, .7152, .0722)', CMEAN: v(PHOTO_MEAN.concrete), BMEAN: v(PHOTO_MEAN.brick) }; }
+  return patchShader(m, photo ? 'apo-decor-photo' : 'apo-decor', {
     uniforms: u,
     vertex: [
       ['#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vWP; varying vec3 vWN;'],
@@ -109,9 +113,15 @@ export function decorMaterial() {
     vec2 uv = top ? vWP.xz : (an.x > an.z ? vec2(vWP.z, vWP.y) : vec2(vWP.x, vWP.y));
     float mt = floor(vMat + 0.5);
     vec3 d = vec3(1.0);
+#ifdef APO_PHOTO
+    // béton tuilé tous les 3 m, brique tous les 2,4 m (32 rangs) ; normalisés par la luminance moyenne, chroma de la photo gardée en partie
+    if (mt < 1.5) { vec3 cc = texture2D(tC, uv * 0.33).rgb; cc = mix(vec3(dot(cc, LUMW)), cc, .5) / dot(CMEAN, LUMW) * 0.95; d = mt < 0.5 ? mix(vec3(1.0), cc, 0.5) : cc; }
+    else if (mt < 2.5) { if (top) d = texture2D(tR, uv * 0.25).rgb * 1.12; else { vec3 bb = texture2D(tB, uv * 0.42).rgb; d = mix(vec3(dot(bb, LUMW)), bb, .6) / dot(BMEAN, LUMW) * 0.85; } }
+#else
     if (mt < 0.5) d = mix(vec3(1.0), texture2D(tC, uv * 0.25).rgb * 1.13, 0.5);
     else if (mt < 1.5) d = texture2D(tC, uv * 0.25).rgb * 1.13;
     else if (mt < 2.5) d = top ? texture2D(tR, uv * 0.25).rgb * 1.12 : texture2D(tB, uv * 0.5).rgb * 1.16;
+#endif
     else if (mt < 3.5) d = top ? texture2D(tR, uv * 0.25).rgb * 1.12 : texture2D(tP, uv * 0.25).rgb * 1.12;
     else if (mt < 4.5) d = texture2D(tM, (top ? uv : vec2(uv.x, uv.y)) * 0.5).rgb * 1.12;
     else if (mt > 5.5) d = texture2D(tR, uv * 0.25).rgb * 1.12;
