@@ -155,7 +155,7 @@ float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   c *= .86 + .28 * apoN(p * .045);
   vec3 gr = texture2D(uGrow, mu).rgb; // la nature reprend : litière de feuilles et boue à pousses, bords rongés par le bruit
   if (gr.r + gr.g + gr.b > .02) { float e = apoN(p * 1.7) * .5 + .25; c = mix(c, texture2D(uLv, p * .55).rgb * .95, smoothstep(e - .2, e + .2, gr.r)); c = mix(c, texture2D(uMud, p * .4).rgb, smoothstep(e - .2, e + .2, gr.g));
-    c = mix(c, texture2D(uG, p * .5).rgb * vec3(.7, 1.0, .55), smoothstep(e - .15, e + .25, gr.b)); } // B : herbe repoussée sous les touffes
+    c = mix(c, texture2D(uG, p * .5).rgb * mix(vec3(.66, 1.02, .5), vec3(.86, .88, .62), smoothstep(.3, .7, apoN(p * .23))), smoothstep(e - .15, e + .25, gr.b)); } // vert frais ou paille, par grandes plages // B : herbe repoussée sous les touffes
 #else
   vec3 c = texture2D(uA, vW.xz * .22).rgb * w.r + texture2D(uC, vW.xz * .5).rgb * w.g + texture2D(uG, vW.xz * .3).rgb * w.b;
   c *= .9 + .2 * texture2D(uA, vW.xz * .031).r;

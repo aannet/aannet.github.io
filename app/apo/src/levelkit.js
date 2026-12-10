@@ -85,7 +85,10 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
     terrain.spec.paintGrowth = (x, P) => {
       growth?.(x, P);
       x.filter = `blur(${P.s(0.5)}px)`; x.globalCompositeOperation = 'lighten';
-      for (const g of grass.patches) { x.fillStyle = `rgba(0,0,255,${0.55 + 0.4 * hash2(g.x, g.z)})`; x.beginPath(); x.ellipse(P.x(g.x), P.z(g.z), P.s(g.R * 1.25), P.s(g.R * (0.8 + 0.5 * hash2(g.z, g.x))), hash2(g.x, 3) * 3, 0, 6.28); x.fill(); }
+      for (const g of grass.patches) for (let l = 0; l < (g.m ? 3 : 1); l++) { // prairie : trois lobes décalés, contour irrégulier
+        const ox = l ? (hash2(g.x, l) - 0.5) * g.R : 0, oz = l ? (hash2(l, g.z) - 0.5) * g.R : 0;
+        x.fillStyle = `rgba(0,0,255,${0.55 + 0.4 * hash2(g.x + l, g.z)})`; x.beginPath(); x.ellipse(P.x(g.x + ox), P.z(g.z + oz), P.s(g.R * (g.m ? 0.95 : 1.25)), P.s(g.R * (g.m ? 0.6 : 0.8) + g.R * 0.5 * hash2(g.z, g.x + l)), hash2(g.x, 3 + l) * 3, 0, 6.28); x.fill();
+      }
       x.filter = 'none'; x.globalCompositeOperation = 'source-over';
     };
   }
@@ -162,8 +165,9 @@ export function paintContact(x, P, list) {
 }
 
 // Herbe qui a repoussé ici et là : touffes groupées (fraîches ou sèches), surtout le long des bords des zones praticables
-// (bordures, pieds de murs), jamais dans un collider. def.grass = { count, seed, dry (part sèche), areas? [x0, z0, x1, z1][] }
-export function grassPatches({ count = 120, seed = 1, dry = 0.4, areas }, nav, colliders) {
+// (bordures, pieds de murs), jamais dans un collider, et en prairies dans les endroits dégagés.
+// def.grass = { count, seed, dry (part sèche), areas? [x0, z0, x1, z1][], open (part des points dégagés en prairie, 0-1), dens (touffes/m² en prairie) }
+export function grassPatches({ count = 120, seed = 1, dry = 0.4, areas, open = 0, dens = 1.6 }, nav, colliders) {
   const rects = areas || nav?.walkable || [], out = [];
   out.patches = [];
   if (!rects.length) return out;
@@ -185,6 +189,28 @@ export function grassPatches({ count = 120, seed = 1, dry = 0.4, areas }, nav, c
       const a = hash2(j, i + seed) * 6.283, d = R * Math.sqrt(hash2(i + seed, j)), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
       if (blocked(px, pz)) continue;
       out.push({ p, x: px, z: pz, v: [3, 4, 0][j % 3], h: (0.8 + hash2(i, j + 9) * 0.5) * (1.15 - 0.4 * d / R), yaw: a * 3, shadow: false }); // variantes légères (200-300 tris) ; la tache au sol fait la lecture de loin
+    }
+  }
+  // prairies dans les endroits dégagés : grille de 3 m, on garde les points loin de tout obstacle et des bords
+  if (open > 0) {
+    const clear = (x, z) => { let m = 1e9; for (const [cx, , cz, hx, , hz, ry] of colliders) {
+      const c = Math.cos(ry || 0), s = Math.sin(ry || 0), dx = x - cx, dz = z - cz;
+      const qx = Math.max(Math.abs(dx * c - dz * s) - hx, 0), qz = Math.max(Math.abs(dx * s + dz * c) - hz, 0); m = Math.min(m, Math.hypot(qx, qz));
+    } return m; };
+    const edge = (x, z) => { let m = 0; for (const [x0, z0, x1, z1] of rects) if (x > x0 && x < x1 && z > z0 && z < z1) m = Math.max(m, Math.min(x - x0, x1 - x, z - z0, z1 - z)); return m; };
+    const seen = new Set();
+    for (const [x0, z0, x1, z1] of rects) for (let gx = Math.ceil(x0 / 3) * 3; gx < x1; gx += 3) for (let gz = Math.ceil(z0 / 3) * 3; gz < z1; gz += 3) {
+      const key = gx + ',' + gz; if (seen.has(key)) continue; seen.add(key);
+      if (hash2(gx * 1.7 + seed, gz) > open) continue;
+      const x = gx + (hash2(gz, gx + seed) - 0.5) * 2.4, z = gz + (hash2(gx + seed, gz * 1.3) - 0.5) * 2.4;
+      const o = Math.min(clear(x, z), edge(x, z) + 0.8);
+      if (o < 2.2) continue;
+      const R = Math.min(o - 0.6, 1.3 + hash2(x, z + seed) * 1.6), dryM = hash2(z, x + seed) < dry, n = Math.round(R * R * dens);
+      out.patches.push({ x, z, R, m: 1 });
+      for (let j = 0; j < n; j++) {
+        const a = hash2(j, x * 3 + z) * 6.283, d = R * Math.sqrt(hash2(x * 3 + z, j)), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+        out.push({ p: (hash2(j, z) < 0.25) !== dryM ? 'grass_dry' : 'grass_medium_02', x: px, z: pz, v: [4, 1, 3][j % 3], h: (0.85 + hash2(z, j + 9) * 0.55) * (1.15 - 0.35 * d / R), yaw: a * 3, shadow: false });
+      }
     }
   }
   return out;

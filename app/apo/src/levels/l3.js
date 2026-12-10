@@ -236,7 +236,7 @@ export default {
   ],
   barrels: [[4.5, 52], [-11, 120], [11, 144], [-7, 210], [7, 236], [0, 272], [-4.5, 330], [-11, 400], [11, 426]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 279.5, y: GATE, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } },
-  grass: { count: 190, seed: 31, dry: 0.35 },
+  grass: { count: 190, seed: 31, dry: 0.35, open: 0.5 },
   pickups: [['shotgun', 1.6, 4], ['ammo', -6.4, 12], ['shells', 6.4, 30], ['ammo', -6.4, 58], ['med', 6.4, 84],
     ['ammo', -12, 126], ['shells', 12, 131], ['med', -10.6, 134.5], ['ammo', 9, 162], ['shells', -9, 176],
     ['ammo', -8, 200], ['shells', 8, 214], ['med', 0, 230], ['ammo', -8, 244], ['shells', 8, 250], ['ammo', 0, 266], ['med', -15, 270],

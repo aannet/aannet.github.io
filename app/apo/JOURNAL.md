@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.21.0 (herbe repoussée), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.21.1 (herbe repoussée, prairies), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -74,6 +74,14 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.21.1 : prairies dans les endroits dégagés
+
+- **Demande d'Alec** : beaucoup plus d'herbe dans les endroits dégagés.
+- **Réponse** : une seconde passe sème des prairies sur une grille de 3 m, là où rien n'est à moins de 2,2 m (colliders, bords des zones praticables) : parking du niveau 1, barrage, place et parvis du niveau 3. Les rues étroites et les pieds de murs gardent les touffes isolées de la v0.21.0.
+- **Essai intermédiaire écarté** : couverture à 60 % avec des taches pleines, l'asphalte disparaissait sous un tapis uniforme couleur olive. Retenu : 50 %, taches plus étroites, teinte qui alterne vert frais et paille par grandes plages ; l'asphalte reste lisible entre les plaques d'herbe.
+- **Coût** : niveau 3 à 615–624 k triangles au pire point de vue (452 k sans herbe, 549 k en v0.21.0), 4 à 10 draw calls de plus. C'est le poste à surveiller sur le S23 ; `?grass=0` pour comparer, `open` à baisser par niveau si besoin.
+- **Vérification** : trois parcours gagnés, parité (colliders et grille inchangés), destruction, changement de niveau, démembrement, factions au vert.
 
 ### 2026-12-10 — v0.21.0 : herbe repoussée
 
