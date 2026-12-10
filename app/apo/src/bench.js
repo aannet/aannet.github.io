@@ -51,6 +51,7 @@ async function run(game, n, restart, progress) {
   restart();
   await sleepFrames(() => game.state === 'play');
   game.director.update = () => {}; // script du niveau suspendu : seuls les marcheurs du banc comptent
+  game.horde.on = false; // pas d'appel de horde pendant la mesure
   const h = game.hero; h.damage = () => {};
   const y = game.terrain.heightAt(SPOT.x, SPOT.z) + h.y0;
   h.body.setTranslation({ x: SPOT.x, y, z: SPOT.z }, true); h.body.setNextKinematicTranslation({ x: SPOT.x, y, z: SPOT.z });

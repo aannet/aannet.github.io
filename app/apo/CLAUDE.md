@@ -8,7 +8,7 @@ Shooter zombie à couverture, 3e personne, jouable sur téléphone dans une page
 2. `README.md` : fonctionnement actuel, architecture par domaine, format d'un niveau, tests de non-régression.
 3. `ROADMAP.md` : jalons, fait et à faire.
 4. `BRIEF.md` : intention d'origine (certaines décisions l'ont depuis remplacé, voir le registre du journal).
-5. `docs/` : revues (level design v0.5.1, bugs, architecture, optimisations v0.10.2) et analyse du gameplay de The Last of Us (`analyse-gameplay-tlou.md`, lots A à E).
+5. `docs/` : revues (level design v0.5.1, bugs, architecture, optimisations v0.10.2), analyse de référence du gameplay (`analyse-gameplay-dl-dr-sod.md` : Dying Light, Dead Rising, State of Decay, lots 1 à 6), lot 2 en réserve (`lot2-tout-est-une-arme.md`), analyse de The Last of Us (`analyse-gameplay-tlou.md`, gardée pour l'ambiance et le lore).
 
 ## Règles de travail
 
@@ -16,7 +16,7 @@ Shooter zombie à couverture, 3e personne, jouable sur téléphone dans une page
 - **Version** : semver dans `src/config.js` (`VERSION`), reprise dans `README.md` et `ROADMAP.md`.
 - **Niveaux** : un niveau est un fichier de données dans `src/levels/` ; le moteur ne connaît aucun niveau. Nouvelle structure : `src/structures.js` ; nouveau couvert : `src/covers.js`.
 - **Performance** : 60 fps visés sur S23. Tout ajout de rendu est mesuré (draw calls, triangles) ; pas de passe plein écran sans mesure. Sur l'appareil, le banc de horde `?bench=1` donne les chiffres de référence.
-- **Avant publication** : build (`node tools/build.mjs`), puis tests de `tools/tests/` (parity, flow4, flow-l2, flow-l3, stairs-l3, factions, dismember, campaign, smoke-destruction, switch), serveur local sur le port 8765.
+- **Avant publication** : build (`node tools/build.mjs`), puis tests de `tools/tests/` (parity, flow4, flow-l2, flow-l3, stairs-l3, factions, dismember, campaign, smoke-destruction, switch, library, horde), serveur local sur le port 8765.
 - **Assets** : Poly Haven via `tools/ph_prop.py` (allègement Blender en Python, `pip install bpy`) ; l'API Poly Haven n'est pas joignable, les métadonnées viennent de la page de l'asset.
 - **Publication** : copie vers le dépôt `aannet.github.io` (`app/apo/`), commit avec les lignes d'attribution, push ; republier l'artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a` (index.html + game.js).
 - **Essais rejetés** : retirés du code par revert et conservés sous un tag git (ex. `essai-da-crepuscule`), avec l'entrée correspondante dans le journal.

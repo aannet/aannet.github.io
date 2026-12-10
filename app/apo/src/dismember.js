@@ -118,6 +118,14 @@ export class Dismember {
     actor.onLimbLost?.(limb);
   }
 
+  // membre absent dès l'apparition (Hurleur) : os replié et moignon, sans morceau ni sang
+  strip(actor, limb) {
+    const ch = actor.char, L = LIMBS[limb], bone = ch.bones[L.cut], st = ch.bones[L.stump];
+    if (!bone || actor.cut?.has(limb)) return;
+    (actor.cut ||= new Set()).add(limb); (actor.cutBones ||= []).push(bone); bone.scale.setScalar(COLLAPSE);
+    if (st) { const s = stumpMesh(); s.position.copy(bone.position); st.add(s); }
+  }
+
   // l'animation réécrit l'échelle des os : on replie les os coupés après chaque mise à jour
   enforce(actor) { if (actor.cutBones) for (const b of actor.cutBones) b.scale.setScalar(COLLAPSE); }
 

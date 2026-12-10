@@ -92,6 +92,7 @@ export class Input {
       else if (e.code === 'Digit2') { this.switchTap = true; this.switchTo = 'shotgun'; }
       else if (e.code === 'Tab' && !inMenu()) { this.switchTap = true; this.switchTo = null; e.preventDefault(); }
       if (e.code === 'KeyE') this.slideTap = true;
+      if (e.code === 'KeyG') this.lureTap = true; // pétard
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     const reset = () => { this.keys.clear(); this.mouseDown = false; this.padFire = false; this.move.x = this.move.y = this.aim.x = this.aim.y = 0; };
@@ -128,6 +129,7 @@ export class Input {
       if (b(2) && !this._x) this.reloadTap = true; this._x = b(2);
       if (b(3) && !this._y) this.switchTap = true; this._y = b(3);
       if (b(1) && !this._b) this.slideTap = true; this._b = b(1);
+      if (b(4) && !this._lb) this.lureTap = true; this._lb = b(4); // LB : pétard
       this.padFire = b(7) || b(5);
       this.usingMouse = false;
       break;
@@ -137,5 +139,5 @@ export class Input {
     this.fireHeld = mag > 0.45 || !!this.padFire || (this.usingMouse && !!this.mouseDown);
   }
 
-  consume() { this.reloadTap = false; this.slideTap = false; this.switchTap = false; this.switchTo = null; }
+  consume() { this.lureTap = false; this.reloadTap = false; this.slideTap = false; this.switchTap = false; this.switchTo = null; }
 }

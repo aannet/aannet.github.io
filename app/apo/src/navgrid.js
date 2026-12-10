@@ -23,8 +23,9 @@ export class NavGrid {
     for (let i = 1; i < n; i++) { const k = this.idx(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); if (k < 0 || this.block[k] || this.dyn[k]) return false; }
     return true;
   }
-  compute(tx, tz) {
-    const D = this.dist; D.fill(-1);
+  // D : tableau de distances (par défaut celui du héros ; un leurre a le sien)
+  compute(tx, tz, D = this.dist) {
+    D.fill(-1);
     const s = this.idx(tx, tz); if (s < 0) return;
     let head = 0, tail = 0; this.queue[tail++] = s; D[s] = 0;
     while (head < tail) {
@@ -39,13 +40,13 @@ export class NavGrid {
       }
     }
   }
-  dir(x, z, out) {
+  dir(x, z, out, D = this.dist) {
     const k = this.idx(x, z); if (k < 0) return false;
     const i = k % this.w, j = (k / this.w) | 0;
-    let best = this.dist[k] < 0 ? 1e9 : this.dist[k], bi = 0, bj = 0;
+    let best = D[k] < 0 ? 1e9 : D[k], bi = 0, bj = 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= this.w || nj >= this.h) continue;
-      const d = this.dist[nj * this.w + ni];
+      const d = D[nj * this.w + ni];
       if (d >= 0 && d < best) { best = d; bi = di; bj = dj; }
     }
     if (!bi && !bj) return false;

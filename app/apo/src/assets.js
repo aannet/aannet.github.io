@@ -72,7 +72,7 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 {
   vec3 b=vBind; float ax=abs(b.x);
   vec3 skin=diffuseColor.rgb*uSkin;
-  if(uZombie>0.5){ float g=dot(skin,vec3(.33)); skin=mix(skin,vec3(g*.78,g*.92,g*.74),.75); skin*=.85+.3*vn(b*14.+uSeed); }
+  if(uZombie>0.5){ float g=dot(skin,vec3(.33)); skin=mix(skin,vec3(g*.78,g*.92,g*.74),.75*clamp((uZombie-.5)*2.5,.0,1.)); skin*=.85+.3*vn(b*14.+uSeed); }
   vec3 col=skin; float cloth=0.;
   float fold=.82+.3*vn(b*vec3(10.,26.,10.)+uSeed);
   if(b.y<.12){col=uBoots;cloth=1.;}
@@ -85,7 +85,7 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   if(uHasMask>.5 && b.y>1.575 && b.y<1.66 && b.z>.0) col=uMask;
   if(uZombie>.5){
     float n=vn(b*7.+uSeed*3.);
-    if(cloth>.5 && n>.68) col=skin*.9;
+    if(cloth>.5 && n>.68+.2*(1.-uZombie)) col=skin*.9; // Coureur (uZombie 0,6) : vêtements moins déchirés
     float bl=vn(b*5.+uSeed*7.+11.);
     col=mix(col,vec3(.22,.03,.02),smoothstep(.74,.84,bl)*.8);
   }
@@ -113,7 +113,7 @@ export const shotgunParts = (() => {
 const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a3a22 });
 
 // Fabrique de personnage. kind: 'hero' | 'raider' | 'zombie'
-export function makeCharacter(assets, kind, female = false) {
+export function makeCharacter(assets, kind, female = false, look = null) {
   let guns = null;
   const src = female ? assets.female : assets.male;
   const root = skClone(src.scene);
@@ -123,6 +123,7 @@ export function makeCharacter(assets, kind, female = false) {
       pants: ZPANTS[(Math.random() * ZPANTS.length) | 0], boots: 0x2a2520, shirt: ZSHIRTS[(Math.random() * ZSHIRTS.length) | 0],
       vest: 0, sleeve: Math.random() < 0.5 ? 0.34 : 0.62, skin: [1, 1, 1], mask: -1, zombie: 1,
     };
+    if (look) { const { fresh, ...o } = look; Object.assign(outfit, o); if (fresh) outfit.zombie = 0.6; } // Coureur : chair moins décomposée
   }
   const mats = [];
   const bones = {};

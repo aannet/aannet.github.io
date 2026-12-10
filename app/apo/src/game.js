@@ -9,7 +9,8 @@ import { buildLevel } from './levelkit.js';
 import { Director } from './director.js';
 import { Terrain } from './terrain.js';
 import { PSXKit } from './psxkit.js';
-import { Hero, Walker, Raider } from './actors.js';
+import { Hero, Walker, Raider, Runner, Screamer } from './actors.js';
+import { Horde } from './horde.js';
 import { DT, MAX_SUBSTEPS, BARREL, G, groups } from './config.js';
 import { vibrate } from './haptics.js';
 
@@ -90,6 +91,7 @@ export class Game {
     this.hero.yaw = def.start.yaw || 0;
     this.enemies = []; this.spawnQ = []; this.emitters = (def.emitters || []).map((e) => ({ ...e, p: new THREE.Vector3(...e.at), acc: 0 }));
     this.director = new Director(this, def.script, lvl.doors);
+    this.horde?.dispose(); this.horde = new Horde(this); // bruit, appels de Coureurs, leurres
     this.navDirty = true; this.navT = 0;
     this.kills = 0; this.time = 0; this.acc = 0;
     this.camTarget.set(this.hero.pos.x, this.hero.pos.y + 0.8, this.hero.pos.z + 2);
@@ -124,7 +126,7 @@ export class Game {
   _spawnQueue() { for (let n = 0; n < 4 && this.spawnQ.length; n++) { const [s, g, d] = this.spawnQ.shift(); g.pending--; this.spawn(s, g, d); } }
   // [kind, x, z, femme] dans un groupe du directeur
   spawn([kind, x, z, f], group, dormant = false) {
-    const e = kind === 'raider' ? new Raider(this, x, z) : new Walker(this, x, z, !!f, dormant);
+    const e = kind === 'raider' ? new Raider(this, x, z) : kind === 'runner' ? new Runner(this, x, z, !!f) : kind === 'screamer' ? new Screamer(this, x, z, !!f, dormant) : new Walker(this, x, z, !!f, dormant);
     e.encounter = group; group.members.push(e); this.enemies.push(e); return e;
   }
   // campagne : liste des niveaux fournie par main.js (bouton « Niveau suivant »)
@@ -166,6 +168,7 @@ export class Game {
     for (const e of this.enemies) if (!e.gone) e.updateVisual(dt);
     this.ragdolls.pose();
     this.dismember.update(dt);
+    this.horde.flyStep(dt);
     this.fx.update(dt);
     this.dest.update(dt);
     for (const em of this.emitters) { em.acc += dt * em.rate; while (em.acc >= 1) { em.acc--; this.fx[em.fx](em.p); } }
@@ -195,6 +198,7 @@ export class Game {
     for (const e of this.enemies) if (!e.gone) e.update(dt);
     this.ragdolls.update(dt);
     this.director.update(dt);
+    if (this.state === 'play') this.horde.update(dt);
   }
 
   _camera(dt) {
@@ -265,7 +269,7 @@ export class Game {
   }
 
   explode(p) {
-    this.fx.explosion(p); this.audio.explosion();
+    this.fx.explosion(p); this.audio.explosion(); this.horde.noise(p.x, p.z, 3);
     this.dest.blast(p, BARREL.radius, BARREL.impulse);
     for (const e of this.enemies) {
       if (e.dead) continue;

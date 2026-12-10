@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.22.0 (bibliothèque des assets), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.23.0 (lot 1 « La horde répond »), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -21,7 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
-- Premier lot de gameplay à lancer (D-33, analyse `docs/analyse-gameplay-dl-dr-sod.md`) : lot 1 « La horde répond » recommandé, lot 2 « Tout est une arme » en alternative.
+- Lot 1 livré (v0.23.0) : réglages du bruit à valider sur S23 (seuil, délai de grâce, nombre de Coureurs). Prochain lot à choisir parmi les lots 2 à 6 de D-33 ; le lot 2 est documenté dans `docs/lot2-tout-est-une-arme.md`.
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -59,7 +59,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
 | D-34 | 2026-12-10 | Bibliothèque des textures et modèles accessible depuis l'accueil, marqueur « utilisé » calculé depuis les données des niveaux, chargée à la demande | Demande d'Alec | Actée, livrée (v0.22.0) |
-| D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Proposée, choix du premier lot attendu (lot 1 recommandé) |
+| D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Actée : lot 1 choisi par Alec et livré (v0.23.0) ; lot 2 consigné en réserve (`docs/lot2-tout-est-une-arme.md`) ; lots 3 à 6 proposés |
 | D-32 | 2026-12-10 | Herbe repoussée par touffes sur les trois niveaux : brins 3D légers sans ombre + tache d'herbe peinte au sol ; budget plafonné à environ +100 k triangles au niveau 3 | Demande d'Alec, pack `grass_medium_02` fourni | Actée, livrée (v0.21.0) |
 | D-31 | 2026-12-10 | Démembrement aux articulations avant le lot « bruit » ; pas de zombie rampant (aucune animation de reptation disponible) | Demande d'Alec (go) | Actée, livrée (v0.20.0) |
 | D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Remplacée par D-33 (lots A, B, C, D repris ou redistribués ; E gardé) |
@@ -76,6 +76,14 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.23.0 : lot 1 « La horde répond »
+
+- **Décision** : Alec retient le lot 1 de D-33 et demande de consigner l'alternative. Le lot 2 « Tout est une arme » est décrit dans `docs/lot2-tout-est-une-arme.md` (contenu, dépendances, critères d'acceptation), prêt à reprendre.
+- **Livré** : jauge de bruit (pistolet 1, fusil 1,8, explosion 3 ; vidange 0,9/s ; seuil 6) qui réveille les dormants et, pleine, appelle 3 à 5 Coureurs hors champ ; délai de grâce de 28 s ; pas d'appel au-delà de 35 ennemis éveillés. Coureur rapide et fragile qui recule après chaque attaque. Hurleur sans avant-bras qui hurle et appelle 4 à 6 Coureurs, interrompu si on le touche pendant le cri. Pétard leurre (un par niveau au départ, pétards à ramasser, 35 % des pillards en lâchent) : les zombies à 20 m le rejoignent pendant 5 s, ce qui permet de les jeter sur les pillards. Jauge « Bruit » sous les munitions, bouton « Pétard ».
+- **Choix d'équilibre** : le seuil est généreux (six tirs rapprochés), pour qu'APO reste un shooter ; à régler sur S23. Les tirs des pillards réveillent les morts sans compter dans la jauge du héros.
+- **Vérification** : test `horde.py` (appel et Coureurs qui approchent, leurre suivi par 6 marcheurs, cri du Hurleur suivi d'un appel, interruption), et toute la batterie : parité (un ennemi de plus au niveau 1, le Hurleur ; grille inchangée), trois parcours gagnés, escalier, factions, démembrement, campagne, destruction, changement de niveau, bibliothèque.
+- **Limites** : pas de clip de cri, le Hurleur rejette la tête par les os ; pas de comportement de meute fin pour les Coureurs (charge, recul, retour) ; le Hurleur se distingue surtout par sa taille, ses bras et son cri, à confirmer en vue haute sur téléphone.
 
 ### 2026-12-10 — v0.22.0 : bibliothèque des assets ; analyse DL, DR, SoD
 

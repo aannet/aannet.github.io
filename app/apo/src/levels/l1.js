@@ -159,7 +159,7 @@ const LEVEL1 = {
     ['cone', 1, 92], ['box', 11.4, 96], ['bin', -1.2, 98], ['box', 1.5, 106],
   ],
   grass: { count: 90, seed: 11, dry: 0.5, open: 0.5 }, // herbe repoussée par touffes
-  pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96]],
+  pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96], ['lure', 4.5, 46], ['lure', -12, 66]],
   fires: [[-14.5, 50], [11.2, 98.5]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 102, y: PIT, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } }, // le vantail coulisse dans le mur
   nav: {
@@ -172,7 +172,7 @@ const LEVEL1 = {
     { id: 'intro', when: { start: true }, do: [{ objective: 'Monte la côte, traverse le parking, trouve la sortie.' }] },
     ...encounter({
       id: 'E1', triggerZ: 14, label: 'Ils descendent la côte',
-      idle: [['walker', 3, 28], ['walker', -3.5, 23, 1], ['walker', 6.2, 33], ['walker', -6.3, 37, 1]],
+      idle: [['walker', 3, 28], ['walker', -3.5, 23, 1], ['walker', 6.2, 33], ['walker', -6.3, 37, 1], ['screamer', 0.5, 44]],
       spawn: [
         ['walker', -2, 47], ['walker', 2.5, 51], ['walker', -4, 54, 1], ['walker', 0, 56.5],
         ['walker', -13, 47.5], ['walker', -14.5, 50.5, 1], ['walker', -12, 53], ['walker', 13, 48, 1],

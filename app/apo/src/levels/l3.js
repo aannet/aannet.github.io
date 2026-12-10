@@ -237,7 +237,7 @@ export default {
   barrels: [[4.5, 52], [-11, 120], [11, 144], [-7, 210], [7, 236], [0, 272], [-4.5, 330], [-11, 400], [11, 426]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 279.5, y: GATE, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } },
   grass: { count: 190, seed: 31, dry: 0.35, open: 0.5 },
-  pickups: [['shotgun', 1.6, 4], ['ammo', -6.4, 12], ['shells', 6.4, 30], ['ammo', -6.4, 58], ['med', 6.4, 84],
+  pickups: [['shotgun', 1.6, 4], ['lure', -6.4, 96], ['lure', 8, 290], ['lure', -5, 236], ['ammo', -6.4, 12], ['shells', 6.4, 30], ['ammo', -6.4, 58], ['med', 6.4, 84],
     ['ammo', -12, 126], ['shells', 12, 131], ['med', -10.6, 134.5], ['ammo', 9, 162], ['shells', -9, 176],
     ['ammo', -8, 200], ['shells', 8, 214], ['med', 0, 230], ['ammo', -8, 244], ['shells', 8, 250], ['ammo', 0, 266], ['med', -15, 270],
     ['ammo', 7.5, 296], ['shells', -7.5, 318], ['med', 7.5, 342], ['ammo', -7.5, 364],
@@ -247,7 +247,7 @@ export default {
     { id: 'intro', when: { start: true }, do: [{ objective: 'Traverse la ville jusqu\'à la gare : l\'évacuation part du parvis.' }] },
     ...encounter({
       id: 'E1', triggerZ: 26, label: 'Ils dormaient dans la rue',
-      idle: [['walker', -2, 36], ['walker', 3, 40, 1], ['walker', -6, 46], ['walker', 1, 58], ['walker', 6.5, 66, 1], ['walker', -3, 74]],
+      idle: [['walker', -2, 36], ['walker', 3, 40, 1], ['walker', -6, 46], ['walker', 1, 58], ['walker', 6.5, 66, 1], ['walker', -3, 74], ['screamer', 2, 62, 1]],
       spawn: [['walker', -12, 51], ['walker', -10, 53, 1], ['walker', 12, 50], ['walker', 11, 54], ['walker', 0, 84], ['walker', 2, 88, 1], ['walker', -2, 90], ['walker', 4, 94], ['walker', -4, 96, 1], ['walker', 1, 98], ['walker', -12.5, 54.5], ['walker', 12.6, 52.5, 1]],
     }),
     ...encounter({
@@ -266,7 +266,7 @@ export default {
     { id: 'E3.open', when: { doorOpen: 'gate' }, do: [{ banner: 'La grille est ouverte' }, { objective: 'Remonte l\'avenue jusqu\'à la gare.' }] },
     ...encounter({
       id: 'E4', triggerZ: 300, label: 'L\'avenue n\'est pas vide',
-      idle: [['walker', -3, 318], ['walker', 2, 324, 1], ['walker', -6, 330], ['walker', 6, 338], ['walker', 0, 346, 1], ['walker', -4, 352], ['walker', 4.5, 360], ['walker', -1, 368, 1]],
+      idle: [['walker', -3, 318], ['walker', 2, 324, 1], ['walker', -6, 330], ['walker', 6, 338], ['walker', 0, 346, 1], ['walker', -4, 352], ['walker', 4.5, 360], ['walker', -1, 368, 1], ['screamer', 3, 340]],
       raiders: [['raider', 2.5, 362.5], ['raider', -3, 338]],
       spawn: [...Array(18)].map((_, i) => ['walker', -5 + (i % 6) * 2, 372 + Math.floor(i / 6) * 3, i % 2]),
       wave2: { delay: 14, toast: 'Encore eux, derrière la grille', list: [...Array(12)].map((_, i) => ['walker', -4 + (i % 4) * 2.6, 268 + Math.floor(i / 4) * 3, i % 2]) },

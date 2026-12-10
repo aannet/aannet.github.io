@@ -37,6 +37,21 @@ export class Audio {
   click() { this._tone(1200, 900, 0.04, 0.15, 'square'); }
   reload() { this._tone(700, 500, 0.06, 0.12, 'square'); setTimeout(() => this._tone(900, 1300, 0.05, 0.12, 'square'), 600); }
   pickup() { this._tone(520, 1040, 0.15, 0.25, 'triangle'); }
+  pop() { this._noise(0.05, 2400 + Math.random() * 1600, 1.4, 0.35, 'bandpass'); } // crépitement du pétard
+  // cri du Hurleur : deux scies désaccordées qui montent puis s'étranglent, souffle par-dessus
+  scream(pan = 0) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    for (const [f, d] of [[340, 1], [355, 1.02]]) {
+      const o = c.createOscillator(); o.type = 'sawtooth'; const g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 1400; lp.Q.value = 0.8;
+      o.frequency.setValueAtTime(f * 0.7, t); o.frequency.linearRampToValueAtTime(f * 1.6 * d, t + 0.5); o.frequency.linearRampToValueAtTime(f * 1.2, t + 1.8);
+      g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.15); g.gain.setValueAtTime(0.22, t + 1.4); g.gain.exponentialRampToValueAtTime(0.001, t + 2);
+      const p = c.createStereoPanner ? c.createStereoPanner() : null; o.connect(lp).connect(g); if (p) { p.pan.value = pan; g.connect(p).connect(this.master); } else g.connect(this.master);
+      o.start(t); o.stop(t + 2.05);
+    }
+    this._noise(1.6, 2200, 0.6, 0.25, 'bandpass', pan);
+  }
+  // appel de la horde : hurlements lointains (bruit filtré bas, long)
+  howl() { this._noise(1.8, 420, 2.5, 0.5, 'bandpass'); setTimeout(() => this._noise(1.4, 620, 3, 0.35, 'bandpass'), 450); }
   hurt() { this._tone(160, 90, 0.18, 0.35, 'sawtooth'); }
   groan(pan = 0, vol = 0.18) {
     const c = this.ctx; if (!c) return;

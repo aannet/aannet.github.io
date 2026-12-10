@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { makeCharacter, Animator } from './assets.js';
-import { G, groups, HERO, WALKER, RAIDER, WEAPONS } from './config.js';
+import { G, groups, HERO, WALKER, RAIDER, WEAPONS, RUNNER, SCREAMER, HORDE } from './config.js';
 import { vibrate } from './haptics.js';
 const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
@@ -15,9 +15,9 @@ const LOCO = { walk: 1.05, jog: 3.2, crouchWalk: 0.85 };
 
 // Base commune : corps cinématique Rapier + contrôleur de personnage + modèle animé interpolé.
 class Actor {
-  constructor(game, kind, x, z, { female = false, member, filter, layered }) {
+  constructor(game, kind, x, z, { female = false, member, filter, layered, look }) {
     this.game = game; this.kind = kind;
-    this.char = makeCharacter(game.assets, kind, female);
+    this.char = makeCharacter(game.assets, kind, female, look);
     this.anim = new Animator(this.char, game.assets.clips, layered);
     game.actorsRoot.add(this.char.root);
     const phys = game.phys;
@@ -83,7 +83,17 @@ export class Hero extends Actor {
     this.lean = 0; this.leanTarget = 0; this.leanSide = 1; this._leanInv = new THREE.Quaternion(); this._leanApplied = false;
     this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
+    this.lures = HORDE.lureStart; // pétards (leurres), un en poche au début de chaque niveau
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
+  }
+  // Pétard lancé dans l'axe de visée (sinon devant soi), jusqu'à 10 m, arrêté avant le premier obstacle de la grille
+  throwLure() {
+    const g = this.game; if (this.lures <= 0 || this.dead) return;
+    const d = g.input.aim.active ? this.aimDir : _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    let x = this.pos.x, z = this.pos.z;
+    for (let s = 0.5; s <= HORDE.lureThrow; s += 0.5) { const k = g.grid.idx(this.pos.x + d.x * s, this.pos.z + d.z * s); if (k < 0 || g.grid.block[k]) break; x = this.pos.x + d.x * s; z = this.pos.z + d.z * s; }
+    this.lures--; g.horde.throwLure(_v.set(this.pos.x, this.pos.y + 1.4, this.pos.z), _w.set(x, 0, z));
+    this.anim.play('U', 'shoot', { fade: 0.05, restart: true, speed: 1.2, once: true }); this.upperBackT = 0.25;
   }
 
   // munitions de l'arme en main (le reste du code lit h.ammo / h.reserve)
@@ -120,6 +130,7 @@ export class Hero extends Actor {
       if (this.reloading <= 0) { const n = Math.min(this.W.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
     } else if ((input.reloadTap && this.ammo < this.W.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
     if (input.switchTap) this.switchWeapon(input.switchTo || null);
+    if (input.lureTap) this.throwLure();
 
     // Glissade : roulade libre dans la direction du stick (sinon devant soi)
     this.rollCd -= dt; this.rollBuf -= dt;
@@ -199,6 +210,7 @@ export class Hero extends Actor {
       p.taken = true; p.obj.visible = false;
       if (p.kind === 'ammo') { this.inv.pistol.reserve += WEAPONS.pistol.pickup; g.toast(`+${WEAPONS.pistol.pickup} balles`); }
       else if (p.kind === 'shells') { this.inv.shotgun.reserve += WEAPONS.shotgun.pickup; g.toast(`+${WEAPONS.shotgun.pickup} cartouches`); }
+      else if (p.kind === 'lure') { this.lures++; g.toast('+1 pétard (leurre)'); }
       else if (p.kind === 'shotgun') { const s = this.inv.shotgun; s.owned = true; s.ammo = WEAPONS.shotgun.mag; s.reserve += 4; this.switchWeapon('shotgun'); g.toast('Canon scié ramassé'); }
       else { this.hp = Math.min(HERO.hp, this.hp + 45); g.toast('+45 santé'); }
       g.audio.pickup(); vibrate(15);
@@ -310,6 +322,7 @@ export class Hero extends Actor {
     const hit = g.phys.raycast(origin, dir, this.W.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS | G.GROUND), null, this.shotFilter());
     const end = hit ? hit.point : origin.clone().addScaledVector(dir, this.W.range);
     g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); g.audio.shot(); vibrate(12);
+    g.horde.noise(this.pos.x, this.pos.z, 1);
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2.2, once: true });
     this.upperBackT = 0.14;
     g.fx.shake = Math.max(g.fx.shake, 0.08);
@@ -342,6 +355,7 @@ export class Hero extends Actor {
     }
     if (onEnemy.size) this.hits++; // une touche par salve (précision ≤ 100 %)
     g.fx.muzzle(origin, dir, true); g.audio.shotgun(); vibrate(48);
+    g.horde.noise(this.pos.x, this.pos.z, 1.8);
     g.fx.shake = Math.max(g.fx.shake, 0.32);
     this.move(-dir.x * 0.14, -dir.z * 0.14); // recul
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 1.4, once: true });
@@ -422,17 +436,20 @@ class Enemy extends Actor {
 }
 
 export class Walker extends Enemy {
-  constructor(game, x, z, female, dormant) {
-    super(game, 'zombie', x, z, { female, layered: false });
-    this.hp = WALKER.hp; this.speed = WALKER.speed * rnd(0.8, 1.25);
+  // C : constantes du type (WALKER, RUNNER, SCREAMER) ; look : retouches de tenue (assets.js)
+  constructor(game, x, z, female, dormant, C = WALKER, look = null) {
+    super(game, 'zombie', x, z, { female, layered: false, look });
+    this.C = C; this.hp = C.hp; this.speed = C.speed * rnd(0.85, 1.2);
+    this.walkClip = 'zWalk'; this.clipSpeed = WALKER.speed;
     this.state = dormant ? 'dormant' : 'chase'; this.t = 0; this.atk = 0; this.stun = 0; this.groanT = rnd(2, 6);
     this.yaw = rnd(-3, 3); this.char.root.rotation.y = this.yaw;
     this.anim.play('F', dormant ? 'zIdle' : 'zWalk', { speed: this.speed / WALKER.speed });
     this.anim.cur.F.time = Math.random() * 1.3;
     this.flow = new THREE.Vector3();
   }
+  walkAnim(fade = 0.15) { this.anim.play('F', this.walkClip, { fade, speed: this.speed / this.clipSpeed }); }
   onLimbLost(limb) { if (limb.startsWith('arm')) this.armsLost = (this.armsLost || 0) + 1; } // sans bras : il frappe moins fort, il avance toujours
-  wake() { if (this.state === 'dormant') { this.state = 'chase'; this.anim.play('F', 'zWalk', { speed: this.speed / WALKER.speed }); } }
+  wake() { if (this.state === 'dormant') { this.state = 'chase'; this.walkAnim(0.2); } }
   onHurt() {
     const pw = this.power || 0;
     this.wake(); this.stun = 0.3 + pw * 0.4;
@@ -459,31 +476,98 @@ export class Walker extends Enemy {
     const dx = T.pos.x - this.pos.x, dz = T.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
     this.groanT -= dt;
     if (this.groanT < 0 && dist < 18) { this.groanT = rnd(3, 8); g.audio.groan(Math.max(-1, Math.min(1, -dx / 10)), 0.12 * (1 - dist / 20)); }
-    if (this.state === 'dormant') { if (dist < 8) this.wake(); return; }
+    if (this.state === 'dormant') { if (dist < 8 || (this.C.sight && dist < this.C.sight && onHero && g.grid.los(this.pos.x, this.pos.z, h.pos.x, h.pos.z))) this.wake(); return; }
     if (onHero && h.dead) { this.anim.play('F', 'zIdle'); return; }
     if (this.stun > 0) {
       this.stun -= dt; this.applyKnock(dt);
-      if (this.stun <= 0 && this.state !== 'attack') this.anim.play('F', 'zWalk', { fade: 0.15, speed: this.speed / WALKER.speed });
+      if (this.stun <= 0 && this.state !== 'attack') this.walkAnim();
       return;
     }
+    const C = this.C;
     if (this.state === 'attack') {
       this.atk += dt; this.faceTo(yawOf(dx, dz), dt, 6);
-      if (!this.didHit && this.atk > WALKER.hitAt) {
+      if (!this.didHit && this.atk > C.hitAt) {
         this.didHit = true;
-        if (dist < WALKER.attackRange + 0.45) { const dmg = WALKER.damage * (1 - 0.35 * (this.armsLost || 0)); if (onHero) h.damage(dmg, this.pos); else T.damage(dmg, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); }
+        if (dist < C.attackRange + 0.45) { const dmg = C.damage * (1 - 0.35 * (this.armsLost || 0)); if (onHero) h.damage(dmg, this.pos); else T.damage(dmg, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); }
       }
-      if (this.atk > WALKER.attackTime * 0.85) { this.state = 'chase'; this.anim.play('F', 'zWalk', { speed: this.speed / WALKER.speed }); }
+      if (this.atk > C.attackTime * 0.85) { this.state = 'chase'; if (!this.afterAttack?.(dx, dz)) this.walkAnim(); }
       return;
     }
-    if (dist < WALKER.attackRange) {
+    if (this.special?.(dt, T, dx, dz, dist)) return; // comportement propre au type (recul du Coureur, cri du Hurleur)
+    // leurre : on va au pétard, sauf si le héros est tout près ou qu'un pillard passe à portée
+    const L = this.lure;
+    if (L?.landed && (!onHero || dist > 3)) {
+      const lx = L.p.x - this.pos.x, lz = L.p.z - this.pos.z, ld = Math.hypot(lx, lz);
+      if (onHero || ld < Math.hypot(dx, dz)) {
+        if (ld < 1.3) { if (this._atLure !== L) { this._atLure = L; this.anim.play('F', 'zIdle', { fade: 0.2, speed: 1.6 }); } this.faceTo(yawOf(lx, lz), dt, 4); return; }
+        if (this._atLure) { this._atLure = null; this.walkAnim(); }
+        if (ld < 2 || !g.grid.dir(this.pos.x, this.pos.z, this.flow, g.horde.lureD)) this.flow.set(lx / ld, 0, lz / ld);
+        this.move(this.flow.x * this.speed * dt, this.flow.z * this.speed * dt);
+        this.faceTo(yawOf(this.flow.x, this.flow.z), dt, 5);
+        return;
+      }
+    }
+    if (this._atLure) { this._atLure = null; this.walkAnim(); }
+    if (dist < C.attackRange) {
       this.state = 'attack'; this.atk = 0; this.didHit = false;
-      this.anim.play('F', 'zAttack', { once: true, fade: 0.12, restart: true });
+      this.anim.play('F', 'zAttack', { once: true, fade: 0.12, restart: true, speed: WALKER.attackTime / C.attackTime });
       return;
     }
     // champ de flux vers le héros, ligne droite vers une proie proche (pillard) ou quand le héros est à portée
     if (!onHero || dist < 2.5 || !g.grid.dir(this.pos.x, this.pos.z, this.flow)) this.flow.set(dx / dist, 0, dz / dist);
     this.move(this.flow.x * this.speed * dt, this.flow.z * this.speed * dt);
     this.faceTo(yawOf(this.flow.x, this.flow.z), dt, 5);
+  }
+}
+
+// Coureur (Dying Light : Viral ; State of Decay 3 : frais) : appelé par le bruit, court avec le clip humain, recule après chaque attaque.
+export class Runner extends Walker {
+  constructor(game, x, z, female) {
+    super(game, x, z, female, false, RUNNER, { shirt: [0x9b3a2a, 0x2f5d8a, 0xa88a3a, 0x3d6b45][Math.random() * 4 | 0], sleeve: 0.72, fresh: 1 });
+    this.walkClip = 'jog'; this.clipSpeed = LOCO.jog; this.walkAnim(0.05); this.recoilT = 0;
+  }
+  afterAttack(dx, dz) { this.recoilT = this.C.recoil; this.recoilDir = [-dx, -dz]; this.anim.play('F', 'zWalk', { fade: 0.1, speed: -1.6 }); return true; }
+  special(dt, T, dx, dz, dist) {
+    if (this.recoilT <= 0) return false;
+    this.recoilT -= dt; const [rx, rz] = this.recoilDir, n = Math.hypot(rx, rz) || 1;
+    this.move(rx / n * 1.6 * dt, rz / n * 1.6 * dt); this.faceTo(yawOf(dx, dz), dt, 8);
+    if (this.recoilT <= 0) this.walkAnim(0.1);
+    return true;
+  }
+}
+
+// Hurleur (State of Decay : Screamer) : avant-bras arrachés, silhouette lisible en vue haute. Voit le héros, hurle, appelle la horde.
+export class Screamer extends Walker {
+  constructor(game, x, z, female, dormant) {
+    super(game, x, z, female, dormant, SCREAMER, { shirt: 0xd2c8b4, pants: 0x2a2624, sleeve: 0.05 }); // torse blafard, presque nu
+    game.dismember.strip(this, 'armL'); game.dismember.strip(this, 'armR'); this.armsLost = 2;
+    this.char.root.scale.setScalar(1.12); this.screamCd = 1.5; this.screamT = 0;
+  }
+  onHurt() { if (this.screamT > 0) { this.screamT = 0; this.screamCd = 4; } super.onHurt(); } // touché pendant le cri : interrompu, il recommence vite
+  special(dt, T, dx, dz, dist) {
+    const g = this.game, h = g.hero, C = this.C;
+    this.screamCd -= dt;
+    if (this.screamT > 0) {
+      const t0 = this.screamT; this.screamT -= dt; this.faceTo(yawOf(h.pos.x - this.pos.x, h.pos.z - this.pos.z), dt, 6);
+      const el = C.screamTime - this.screamT;
+      if (el >= C.callAt && C.screamTime - t0 < C.callAt) { g.horde.noise(this.pos.x, this.pos.z, 2, { heat: false }); g.horde.call(HORDE.screamRunners, 'hurleur', true); }
+      if (this.screamT <= 0) { this.screamCd = C.cooldown; this.walkAnim(0.2); }
+      return true;
+    }
+    const hd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
+    if (this.screamCd <= 0 && !h.dead && hd < C.sight && hd > 2.2 && g.grid.los(this.pos.x, this.pos.z, h.pos.x, h.pos.z)) {
+      this.screamT = C.screamTime; this.anim.play('F', 'zIdle', { fade: 0.1, speed: 3.2 });
+      g.audio.scream(Math.max(-1, Math.min(1, (this.pos.x - h.pos.x) / 10)));
+      return true;
+    }
+    return false;
+  }
+  updateVisual(dt) {
+    super.updateVisual(dt);
+    if (this.screamT > 0 && !this.dead && !this.ragdoll && this.game.inView(this.pos)) { // tête rejetée en arrière, buste cambré
+      const b = this.char.bones, k = Math.min(1, (this.C.screamTime - this.screamT) * 4, this.screamT * 4);
+      if (b.neck_01) b.neck_01.rotation.x -= 0.7 * k; if (b.spine_03) b.spine_03.rotation.x -= 0.35 * k;
+    }
   }
 }
 
@@ -511,6 +595,7 @@ export class Raider extends Enemy {
     const loot = this.gun === 'shotgun' ? ['shells', 'shells'] : ['ammo'];
     if (this.gun === 'shotgun' && !this.game.hero.inv.shotgun.owned) loot.unshift('shotgun');
     if (Math.random() < 0.3) loot.push('med');
+    if (Math.random() < 0.35) loot.push('lure'); // pétards des pillards
     this.game.after(0.6, () => this.game.dropLoot(this.pos.x, this.pos.z, loot));
   }
   // mort-vivant le plus proche s'il est dangereux (moins de 8 m et plus près que le héros)
@@ -531,6 +616,7 @@ export class Raider extends Enemy {
     if (!wall && Math.random() < 0.65) g.hitEnemy(z, target, dir.clone().negate(), dir, this.gun === 'shotgun' ? 45 : 24, { fromHero: false, power: this.gun === 'shotgun' ? 0.5 : 0 });
     g.fx.tracer(origin, wall ? wall.point : target); g.fx.muzzle(origin, dir);
     g.audio.enemyShot(Math.max(-1, Math.min(1, -(this.pos.x - g.hero.pos.x) / 10)));
+    g.horde.noise(this.pos.x, this.pos.z, 0.8, { heat: false }); // les tirs des pillards réveillent les morts, sans remplir la jauge du héros
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2, once: true });
   }
   update(dt) {
@@ -600,6 +686,7 @@ export class Raider extends Enemy {
     else end = hit ? hit.point : origin.clone().addScaledVector(dir, td + 6);
     g.fx.tracer(origin, end); g.fx.muzzle(origin, dir);
     g.audio.enemyShot(Math.max(-1, Math.min(1, -(this.pos.x - h.pos.x) / 10)));
+    g.horde.noise(this.pos.x, this.pos.z, 0.8, { heat: false }); // les tirs des pillards réveillent les morts, sans remplir la jauge du héros
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2, once: true });
     this.game.after(0.15, () => { if (!this.dead && this.state !== 'hide') this.anim.play('U', 'aim', { fade: 0.1 }); });
   }
