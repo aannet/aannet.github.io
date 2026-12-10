@@ -65,6 +65,7 @@ body.menu #ui{visibility:hidden}
 #btnReload{right:calc(122px + env(safe-area-inset-right));bottom:calc(52% + env(safe-area-inset-bottom));width:58px;height:58px;font-size:14px}
 #btnWeapon{right:calc(30px + env(safe-area-inset-right));bottom:calc(46% + 92px + env(safe-area-inset-bottom));width:66px;height:66px;font-size:13px;line-height:1.05;text-align:center;border-color:#c8c0b0}
 #btnLure{right:calc(122px + env(safe-area-inset-right));bottom:calc(52% + 70px + env(safe-area-inset-bottom));width:58px;height:58px;font-size:13px;line-height:1.05;text-align:center;border-color:#6ad0ff}
+#btnMelee{right:calc(30px + env(safe-area-inset-right));bottom:calc(46% - 84px + env(safe-area-inset-bottom));width:66px;height:66px;font-size:13px;line-height:1.05;text-align:center;border-color:#e8e0c8}
 #noise{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);opacity:0;transition:opacity .25s}
 #noise.show{opacity:1}#noise i{position:relative;display:block;width:86px;height:5px;background:rgba(236,229,216,.18);border-radius:3px;overflow:hidden}
 #noise u{position:absolute;left:0;top:0;bottom:0;width:100%;background:#d8c9a0;transform-origin:left;transform:scaleX(0)}
@@ -74,7 +75,7 @@ body.menu #ui{visibility:hidden}
 .stick.on{opacity:1}
 .knob{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:rgba(236,229,216,.55)}
 @media (orientation:portrait){#objective{top:calc(64px + env(safe-area-inset-top));max-width:88vw;font-size:13px}
-#btnReload{right:calc(28px + env(safe-area-inset-right));bottom:calc(320px + env(safe-area-inset-bottom))}#btnWeapon{right:calc(110px + env(safe-area-inset-right));bottom:calc(225px + env(safe-area-inset-bottom))}#btnSlide{right:calc(26px + env(safe-area-inset-right));bottom:calc(220px + env(safe-area-inset-bottom))}#btnLure{right:calc(110px + env(safe-area-inset-right));bottom:calc(310px + env(safe-area-inset-bottom))}}
+#btnReload{right:calc(28px + env(safe-area-inset-right));bottom:calc(320px + env(safe-area-inset-bottom))}#btnWeapon{right:calc(110px + env(safe-area-inset-right));bottom:calc(225px + env(safe-area-inset-bottom))}#btnSlide{right:calc(26px + env(safe-area-inset-right));bottom:calc(220px + env(safe-area-inset-bottom))}#btnLure{right:calc(110px + env(safe-area-inset-right));bottom:calc(310px + env(safe-area-inset-bottom))}#btnMelee{right:calc(26px + env(safe-area-inset-right));bottom:calc(132px + env(safe-area-inset-bottom))}}
 .hint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12px;color:rgba(236,229,216,.4)}
 #hintL{left:20px}#hintR{right:20px}
 </style>
@@ -98,6 +99,7 @@ body.menu #ui{visibility:hidden}
   <button class="btn" id="btnWeapon">Arme</button>
   <button class="btn" id="btnSlide">Glisser</button>
   <button class="btn" id="btnLure">Pétard</button>
+  <button class="btn" id="btnMelee">Frapper</button>
 </div>
 
 <style>

@@ -79,7 +79,7 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   else if(b.y<1.0 && ax<.32){col=uPants*fold;cloth=1.;}
   else if(b.y<1.52 && (ax<.235 || (b.y>1.3 && ax<uSleeve))){
     col=uShirt*fold; cloth=1.;
-    if(uZombie<.5 && ax<.2 && b.y>1.04 && b.y<1.44) col=uVest*(.9+.2*vn(b*30.));
+    if((uZombie<.5 || dot(uVest,vec3(1.))>.01) && ax<.2 && b.y>1.04 && b.y<1.44) col=uVest*(.9+.2*vn(b*30.)); // gilet : humains, et Blindé
   }
   if(uHasHat>.5 && b.y>1.69 + .03*sin(b.x*9.)) col=uHat*(.85+.25*vn(b*40.));
   if(uHasMask>.5 && b.y>1.575 && b.y<1.66 && b.z>.0) col=uMask;

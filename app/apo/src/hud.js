@@ -1,4 +1,4 @@
-import { VERSION, HERO } from './config.js';
+import { VERSION, HERO, MELEE, THROWN } from './config.js';
 
 // HUD DOM : tout le texte est posé en textContent.
 export class HUD {
@@ -7,7 +7,7 @@ export class HUD {
     this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve'); this.wname = this.$('wname'); this.wBtn = this.$('btnWeapon');
     this.obj = this.$('objective'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
-    this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure');
+    this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.meleeBtn = this.$('btnMelee');
     this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
     this.$('ver').textContent = 'v' + VERSION;
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.banT = 0; this.dbgT = 0;
@@ -44,8 +44,9 @@ export class HUD {
     const nz = g.horde ? g.horde.meter : 0; // jauge de bruit : pleine, la horde envoie des coureurs
     this._cls(this.noise, 'show', nz > 0.04 && !h.dead); this._cls(this.noise, 'hot', nz > 0.7);
     this._sty(this.noiseFill, 'transform', `scaleX(${nz.toFixed(2)})`);
-    const lureOk = g.state === 'play' && !h.dead && h.lures > 0;
-    this._cls(this.lureBtn, 'show', lureOk); if (lureOk) this._txt(this.lureBtn, h.lures > 1 ? `Pétard ×${h.lures}` : 'Pétard');
+    const playing = g.state === 'play' && !h.dead, lureOk = playing && (h.held || h.lures > 0);
+    this._cls(this.lureBtn, 'show', lureOk); if (lureOk) this._txt(this.lureBtn, h.held ? `Lancer ${THROWN[h.held].name.toLowerCase()}` : h.lures > 1 ? `Pétard ×${h.lures}` : 'Pétard');
+    this._cls(this.meleeBtn, 'show', playing); if (playing) this._txt(this.meleeBtn, h.meleeW ? `${MELEE[h.meleeW.kind].name} ${h.meleeW.dur}` : 'Frapper');
     let alive = 0; for (const e of g.enemies) if (!e.dead && e.encounter?.started) alive++;
     this._txt(this.count, alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : '');
     this.vigA = Math.max(0, this.vigA - dt * 0.9);

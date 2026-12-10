@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shotgunParts } from './assets.js';
+import { thrownMesh, meleeMesh } from './thrown.js';
 
 // Ramassables : maillage posé au sol + anneau coloré. L'effet est appliqué par Hero (actors.js).
 let G = null; // géométries et matériaux partagés entre niveaux
@@ -27,9 +28,11 @@ export function buildPickups(list, root, hAt) {
     if (kind === 'shotgun') { // l'arme posée au sol, à plat
       const sg = new THREE.Group(); sg.add(new THREE.Mesh(shotgunParts.steel, S.gun[0]), new THREE.Mesh(shotgunParts.wood, S.gun[1]));
       sg.scale.setScalar(1.6); sg.rotation.set(-Math.PI / 2, 0, 0.6); sg.position.y = -0.06; g.add(sg);
-    } else { const [geo, mat] = S[kind]; const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); }
+    } else if (kind.startsWith('m_')) { const m = meleeMesh(kind.slice(2)); m.rotation.set(0, 0.7, 0); m.position.set(-0.15, -0.1, -0.3); g.add(m); } // arme de fortune, à plat
+    else if (kind.startsWith('t_')) { const m = thrownMesh(kind.slice(2)); m.castShadow = true; m.position.y = -0.04; g.add(m); } // objet à lancer
+    else { const [geo, mat] = S[kind]; const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); }
     if (kind === 'med') { const c1 = new THREE.Mesh(...S.cross); c1.position.y = 0.135; g.add(c1, c1.clone().rotateY(Math.PI / 2)); }
-    const ring = new THREE.Mesh(S.ring, new THREE.MeshBasicMaterial({ color: kind === 'shotgun' ? 0xff9a40 : S[kind][2], transparent: true, opacity: 0.8 }));
+    const ring = new THREE.Mesh(S.ring, new THREE.MeshBasicMaterial({ color: kind === 'shotgun' ? 0xff9a40 : kind.startsWith('m_') ? 0xe8e0c8 : kind.startsWith('t_') ? 0xb8c4a8 : S[kind][2], transparent: true, opacity: 0.8 }));
     ring.position.y = -0.12; g.add(ring);
     root.add(g); out.push({ kind, x, z, y0, obj: g, taken: false });
   }

@@ -28,7 +28,7 @@ export class Horde {
     const L = this.lure;
     if (L) {
       L.t -= dt; L.acc = (L.acc || 0) + dt;
-      if (L.landed && L.acc > 0.12) { L.acc = 0; this.g.fx.impact(L.p.clone().setY(L.p.y + 0.1), _up, 'metal'); if (Math.random() < 0.6) this.g.audio.pop(); }
+      if (L.landed && L.mesh && L.acc > 0.12) { L.acc = 0; this.g.fx.impact(L.p.clone().setY(L.p.y + 0.1), _up, 'metal'); if (Math.random() < 0.6) this.g.audio.pop(); }
       if (L.t <= 0) this._endLure();
     }
   }
@@ -66,7 +66,7 @@ export class Horde {
     g.audio.click();
   }
   _land() {
-    const L = this.lure, g = this.g; L.landed = true; L.mesh.position.copy(L.p);
+    const L = this.lure, g = this.g; L.landed = true; L.mesh?.position.copy(L.p);
     (this.lureD ||= new Int32Array(g.grid.dist.length));
     g.grid.compute(L.p.x, L.p.z, this.lureD);
     for (const e of g.enemies) {
@@ -75,6 +75,8 @@ export class Horde {
       if (d < this.C.lureRadius) { e.wake(); e.lure = L; }
     }
   }
+  // leurre posé d'emblée, sans pétard (bris de bouteille, lot 2)
+  lureAt(p, t) { this._endLure(); this.lure = { p, mesh: null, fly: 1, landed: false, t }; this._land(); }
   flyStep(dt) { // appelé à la fréquence d'affichage : vol du pétard
     const L = this.lure; if (!L || L.landed) return;
     L.fly += dt / 0.55; const k = Math.min(1, L.fly);
@@ -83,7 +85,7 @@ export class Horde {
   }
   _endLure() {
     const L = this.lure; if (!L) return;
-    this.g.scene.remove(L.mesh); this.lure = null;
+    if (L.mesh) this.g.scene.remove(L.mesh); this.lure = null;
     for (const e of this.g.enemies) if (e.lure === L) e.lure = null;
   }
   dispose() { this._endLure(); }

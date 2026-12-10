@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
+import { meleeMesh } from './thrown.js';
 import { makeCharacter, Animator } from './assets.js';
-import { G, groups, HERO, WALKER, RAIDER, WEAPONS, RUNNER, SCREAMER, HORDE } from './config.js';
+import { G, groups, HERO, WALKER, RAIDER, WEAPONS, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN } from './config.js';
 import { vibrate } from './haptics.js';
 const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
@@ -84,7 +85,68 @@ export class Hero extends Actor {
     this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
     this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
     this.lures = HORDE.lureStart; // pétards (leurres), un en poche au début de chaque niveau
+    this.meleeW = null; this.meleeCd = 0; this.held = null; // lot 2 : arme de fortune { kind, dur }, objet à lancer en main
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
+  }
+  get facing() { return this.game.input.aim.active ? this.aimDir : _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+  // ennemi le plus proche dans un cône devant soi (aide à la visée au pouce pour la mêlée et les lancers)
+  _assist(range, cosMax) {
+    const f = this.facing; let best = null, bd = 1e9;
+    for (const e of this.game.enemies) {
+      if (e.dead) continue;
+      const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d > range || d < 0.01 || (dx * f.x + dz * f.z) / d < cosMax) continue;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  // Mêlée : crosse par défaut, arme de fortune si on en tient une. Silencieuse (aucun bruit pour la horde).
+  melee() {
+    const g = this.game; if (this.meleeCd > 0 || this.slide || this.dead) return;
+    const kind = this.meleeW?.kind || 'crosse', M = MELEE[kind];
+    this.meleeCd = M.cd; this.reloading = 0;
+    const t = this._assist(M.range + 1, 0.34);
+    if (t) { this.yaw = yawOf(t.pos.x - this.pos.x, t.pos.z - this.pos.z); this.char.root.rotation.y = this.yaw; this.aimDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+    this.anim.play('U', M.clip, { fade: 0.05, restart: true, once: true, speed: M.speed }); this.upperBackT = M.cd * 0.9;
+    if (this.meleeW) { this._showMelee(true); this.char.guns && (this.char.guns[this.weapon].visible = false); this._meleeVisT = M.cd * 0.9; }
+    g.audio.swoosh();
+    g.after(M.hitAt, () => this._meleeHit(kind));
+  }
+  _meleeHit(kind) {
+    const g = this.game, M = MELEE[kind]; if (this.dead) return;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), c = Math.cos(M.arc / 2), hits = [];
+    for (const e of g.enemies) {
+      if (e.dead) continue;
+      const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d > M.range + 0.35 || (d > 0.7 && (dx * fx + dz * fz) / d < c)) continue;
+      hits.push([d, e, dx / (d || 1), dz / (d || 1)]);
+    }
+    hits.sort((a, b) => a[0] - b[0]);
+    for (const [, e, ux, uz] of hits.slice(0, 3)) {
+      const dir = new THREE.Vector3(ux, 0, uz), pt = new THREE.Vector3(e.pos.x - ux * 0.25, e.pos.y + 1.25, e.pos.z - uz * 0.25);
+      g.hitEnemy(e, pt, dir.clone().negate(), dir, M.dmg, { power: M.power, melee: true });
+      if (!e.dead && e.stun !== undefined) e.stun = Math.max(e.stun, M.stun);
+      this.hits++;
+    }
+    if (!hits.length) return;
+    g.audio.thud(); g.hitStop = Math.max(g.hitStop || 0, 0.035); vibrate(25);
+    if (this.meleeW && --this.meleeW.dur <= 0) { g.audio.snap(); g.toast(`${M.name} cassée`); this.meleeW = null; this._showMelee(false); }
+  }
+  _showMelee(on) {
+    const h = this.char.bones.hand_r; if (!h) return;
+    if (this._mMesh && (!on || this._mKind !== this.meleeW?.kind)) { h.remove(this._mMesh); this._mMesh = null; }
+    if (on && this.meleeW && !this._mMesh) { this._mMesh = meleeMesh(this._mKind = this.meleeW.kind); this._mMesh.position.set(-0.01, 0.06, 0.02); this._mMesh.rotation.set(-0.22 - 1.35, 0, 0); h.add(this._mMesh); }
+    if (this._mMesh) this._mMesh.visible = on;
+  }
+  // bouton de lancer : l'objet en main d'abord, sinon un pétard
+  throwTap() { if (this.held) this.throwHeld(); else this.throwLure(); }
+  throwHeld() {
+    const g = this.game, type = this.held; if (!type || this.dead) return;
+    const t = this._assist(13, 0.9), d = t ? _w.set(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z).normalize() : this.facing.clone();
+    this.yaw = yawOf(d.x, d.z); this.char.root.rotation.y = this.yaw;
+    g.thrown.launch(type, _v.set(this.pos.x + d.x * 0.4, this.pos.y + 1.5, this.pos.z + d.z * 0.4), d);
+    this.held = null; g.audio.swoosh();
+    this.anim.play('U', 'throw', { fade: 0.05, restart: true, once: true, speed: 1.8 }); this.upperBackT = 0.45;
   }
   // Pétard lancé dans l'axe de visée (sinon devant soi), jusqu'à 10 m, arrêté avant le premier obstacle de la grille
   throwLure() {
@@ -130,7 +192,10 @@ export class Hero extends Actor {
       if (this.reloading <= 0) { const n = Math.min(this.W.mag - this.ammo, this.reserve); this.ammo += n; this.reserve -= n; }
     } else if ((input.reloadTap && this.ammo < this.W.mag) || (this.ammo === 0 && input.fireHeld)) this.startReload();
     if (input.switchTap) this.switchWeapon(input.switchTo || null);
-    if (input.lureTap) this.throwLure();
+    if (input.lureTap) this.throwTap();
+    this.meleeCd -= dt;
+    if (input.meleeTap) this.melee();
+    if (this._meleeVisT > 0 && (this._meleeVisT -= dt) <= 0) { this._showMelee(false); if (this.char.guns) this.char.guns[this.weapon].visible = true; }
 
     // Glissade : roulade libre dans la direction du stick (sinon devant soi)
     this.rollCd -= dt; this.rollBuf -= dt;
@@ -207,10 +272,13 @@ export class Hero extends Actor {
     for (const p of g.pickups) {
       if (p.taken || Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > 0.9) continue;
       if (p.kind === 'med' && this.hp >= HERO.hp) continue;
+      if (p.kind.startsWith('t_') && this.held) continue; // un seul objet en main
       p.taken = true; p.obj.visible = false;
       if (p.kind === 'ammo') { this.inv.pistol.reserve += WEAPONS.pistol.pickup; g.toast(`+${WEAPONS.pistol.pickup} balles`); }
       else if (p.kind === 'shells') { this.inv.shotgun.reserve += WEAPONS.shotgun.pickup; g.toast(`+${WEAPONS.shotgun.pickup} cartouches`); }
       else if (p.kind === 'lure') { this.lures++; g.toast('+1 pétard (leurre)'); }
+      else if (p.kind.startsWith('m_')) { const k = p.kind.slice(2); this.meleeW = { kind: k, dur: MELEE[k].dur }; g.toast(`${MELEE[k].name} ramassée : bouton Frapper`); }
+      else if (p.kind.startsWith('t_')) { this.held = p.kind.slice(2); g.toast(`${THROWN[this.held].name} en main : bouton Lancer`); }
       else if (p.kind === 'shotgun') { const s = this.inv.shotgun; s.owned = true; s.ammo = WEAPONS.shotgun.mag; s.reserve += 4; this.switchWeapon('shotgun'); g.toast('Canon scié ramassé'); }
       else { this.hp = Math.min(HERO.hp, this.hp + 45); g.toast('+45 santé'); }
       g.audio.pickup(); vibrate(15);
@@ -541,7 +609,7 @@ export class Screamer extends Walker {
   constructor(game, x, z, female, dormant) {
     super(game, x, z, female, dormant, SCREAMER, { shirt: 0xd2c8b4, pants: 0x2a2624, sleeve: 0.05 }); // torse blafard, presque nu
     game.dismember.strip(this, 'armL'); game.dismember.strip(this, 'armR'); this.armsLost = 2;
-    this.char.root.scale.setScalar(1.12); this.screamCd = 1.5; this.screamT = 0;
+    this.char.root.scale.setScalar(1.35); this.screamCd = 1.5; this.screamT = 0;
   }
   onHurt() { if (this.screamT > 0) { this.screamT = 0; this.screamCd = 4; } super.onHurt(); } // touché pendant le cri : interrompu, il recommence vite
   special(dt, T, dx, dz, dist) {
@@ -568,6 +636,19 @@ export class Screamer extends Walker {
       const b = this.char.bones, k = Math.min(1, (this.C.screamTime - this.screamT) * 4, this.screamT * 4);
       if (b.neck_01) b.neck_01.rotation.x -= 0.7 * k; if (b.spine_03) b.spine_03.rotation.x -= 0.35 * k;
     }
+  }
+}
+
+// Blindé (Dead Rising, State of Decay : Juggernaut léger) : casque et gilet. De face, une balle ordinaire ricoche.
+export class Armored extends Walker {
+  constructor(game, x, z, female, dormant) {
+    super(game, x, z, female, dormant, ARMORED, { vest: 0x262a2c, hat: 0x3b4034, shirt: 0x4a4e44, sleeve: 0.62 });
+    this.char.root.scale.setScalar(1.1);
+  }
+  // dir : sens de la balle. De face = la balle va à l'opposé de son regard. Salve rapprochée, mêlée : pas de protection.
+  deflect(dir, power, melee) {
+    if (melee || power >= 0.45 || !dir) return false;
+    return dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw) < -0.25;
   }
 }
 

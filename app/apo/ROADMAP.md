@@ -62,7 +62,8 @@
 - [x] v0.19.0 : les zombies attaquent aussi les pillards, butin des humains tués, escalier monumental et plateau de la halle, façades en retrait
 - [x] v0.19.1 : ombres gardées en qualité automatique (palier auto, hystérésis), halle au toit troué (taches de soleil), plantes posées sur la surface réelle, variantes « feuille isolée » écartées
 - [x] v0.23.0 : lot 1 « La horde répond » (bruit et jauge, appel de Coureurs, pétards leurres, Hurleurs)
-- [ ] Lot 2 « Tout est une arme » (en réserve, `docs/lot2-tout-est-une-arme.md`), lots 3 à 6 de D-33
+- [x] v0.24.0 : lot 2 « Tout est une arme » (mêlée, armes de fortune, objets à lancer, Blindé) ; Hurleur plus grand, moins de Coureurs
+- [ ] Revues techniques (architecture, bugs, feintes et optimisations), puis lots 3 à 6 de D-33
 - [x] v0.22.0 : bibliothèque des textures et modèles depuis l'accueil (utilisés / non utilisés, aperçu 3D) ; analyse Dying Light, Dead Rising, State of Decay
 - [x] v0.21.1 : prairies dans les endroits dégagés (parking, barrage, parvis), teinte vert frais ou paille par plages
 - [x] v0.21.0 : herbe repoussée par touffes (brins Poly Haven verts et secs + tache d'herbe au sol), `?grass=0`

@@ -92,7 +92,8 @@ export class Input {
       else if (e.code === 'Digit2') { this.switchTap = true; this.switchTo = 'shotgun'; }
       else if (e.code === 'Tab' && !inMenu()) { this.switchTap = true; this.switchTo = null; e.preventDefault(); }
       if (e.code === 'KeyE') this.slideTap = true;
-      if (e.code === 'KeyG') this.lureTap = true; // pétard
+      if (e.code === 'KeyG') this.lureTap = true; // pétard ou objet en main
+      if (e.code === 'KeyF' || e.code === 'KeyV') this.meleeTap = true; // mêlée
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     const reset = () => { this.keys.clear(); this.mouseDown = false; this.padFire = false; this.move.x = this.move.y = this.aim.x = this.aim.y = 0; };
@@ -128,7 +129,7 @@ export class Input {
       if (b(0) && !this._a) { this.slideTap = true; this.onMenuConfirm?.(); } this._a = b(0); // A : roulade, ou valider l'écran affiché
       if (b(2) && !this._x) this.reloadTap = true; this._x = b(2);
       if (b(3) && !this._y) this.switchTap = true; this._y = b(3);
-      if (b(1) && !this._b) this.slideTap = true; this._b = b(1);
+      if (b(1) && !this._b) this.meleeTap = true; this._b = b(1); // B : mêlée (A garde la roulade)
       if (b(4) && !this._lb) this.lureTap = true; this._lb = b(4); // LB : pétard
       this.padFire = b(7) || b(5);
       this.usingMouse = false;
@@ -139,5 +140,5 @@ export class Input {
     this.fireHeld = mag > 0.45 || !!this.padFire || (this.usingMouse && !!this.mouseDown);
   }
 
-  consume() { this.lureTap = false; this.reloadTap = false; this.slideTap = false; this.switchTap = false; this.switchTo = null; }
+  consume() { this.meleeTap = false; this.lureTap = false; this.reloadTap = false; this.slideTap = false; this.switchTap = false; this.switchTo = null; }
 }

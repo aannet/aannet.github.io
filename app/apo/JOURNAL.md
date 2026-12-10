@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.23.0 (lot 1 « La horde répond »), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.24.0 (lot 2 « Tout est une arme »), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -21,7 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
-- Lot 1 livré (v0.23.0) : réglages du bruit à valider sur S23 (seuil, délai de grâce, nombre de Coureurs). Prochain lot à choisir parmi les lots 2 à 6 de D-33 ; le lot 2 est documenté dans `docs/lot2-tout-est-une-arme.md`.
+- Lots 1 et 2 livrés (v0.24.0). En cours : trois revues techniques par sous-agents (architecture, chasse aux bugs, feintes et optimisations). Ensuite : lots 3 à 6 de D-33.
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -58,8 +58,9 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-35 | 2026-12-11 | Réglage du lot 1 après essai : Hurleur 1,35 fois plus grand ; appels de 2-3 Coureurs (2-4 pour le Hurleur) au lieu de 3-5 (4-6), grâce 35 s. Lot 2 lancé. Après le lot 2, trois revues techniques en sous-agents | Retour d'Alec sur S23 | Actée |
 | D-34 | 2026-12-10 | Bibliothèque des textures et modèles accessible depuis l'accueil, marqueur « utilisé » calculé depuis les données des niveaux, chargée à la demande | Demande d'Alec | Actée, livrée (v0.22.0) |
-| D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Actée : lot 1 choisi par Alec et livré (v0.23.0) ; lot 2 consigné en réserve (`docs/lot2-tout-est-une-arme.md`) ; lots 3 à 6 proposés |
+| D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Actée : lot 1 livré (v0.23.0), lot 2 livré (v0.24.0) ; lots 3 à 6 proposés |
 | D-32 | 2026-12-10 | Herbe repoussée par touffes sur les trois niveaux : brins 3D légers sans ombre + tache d'herbe peinte au sol ; budget plafonné à environ +100 k triangles au niveau 3 | Demande d'Alec, pack `grass_medium_02` fourni | Actée, livrée (v0.21.0) |
 | D-31 | 2026-12-10 | Démembrement aux articulations avant le lot « bruit » ; pas de zombie rampant (aucune animation de reptation disponible) | Demande d'Alec (go) | Actée, livrée (v0.20.0) |
 | D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Remplacée par D-33 (lots A, B, C, D repris ou redistribués ; E gardé) |
@@ -76,6 +77,15 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-11 — v0.24.0 : lot 2 « Tout est une arme » ; réglage du lot 1
+
+- **Retour d'Alec sur le lot 1** (D-35) : Hurleur trop petit, Coureurs trop nombreux. Hurleur passé à 1,35 fois la taille d'un marcheur ; appels réduits à 2 ou 3 Coureurs (2 à 4 pour un Hurleur), délai de grâce porté à 35 s.
+- **Lot 2 livré** : bouton « Frapper » (crosse, 3 coups par marcheur), quatre armes de fortune qui cassent (barre, planche, batte, hachette), six objets à lancer (brique, parpaing, pot, bouteille qui fait leurre, bonbonne qui explose, extincteur qui aveugle), Blindé qui encaisse les balles de face. Placement en données dans les trois niveaux ; deux Blindés dans l'avenue du niveau 3 et quelques-uns sur le parvis.
+- **Animations** : les clips de frappe et de lancer viennent des bibliothèques Quaternius déjà présentes (UAL1 : Sword_Attack, Punch_Cross ; UAL2 : Sword_Regular_A, OverhandThrow). Le pack passe de 2,6 à 2,76 Mo ; les maillages des personnages sont identiques.
+- **Écarté pour l'instant** : l'adrénaline (option du lot 2), à cause du budget de 6 ragdolls.
+- **Vérification** : test `melee.py` (crosse, durabilité et casse, quatre lancers, Blindé de face, de dos, en mêlée) et toute la batterie au vert.
+- **À confirmer sur S23** : lisibilité de l'arme en main (elle n'apparaît que pendant le coup), place du bouton « Frapper » sous « Glisser », et le critère d'acceptation « finir le niveau 1 à la mêlée et aux objets », non joué.
 
 ### 2026-12-10 — v0.23.0 : lot 1 « La horde répond »
 

@@ -237,7 +237,8 @@ export default {
   barrels: [[4.5, 52], [-11, 120], [11, 144], [-7, 210], [7, 236], [0, 272], [-4.5, 330], [-11, 400], [11, 426]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 279.5, y: GATE, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } },
   grass: { count: 190, seed: 31, dry: 0.35, open: 0.5 },
-  pickups: [['shotgun', 1.6, 4], ['lure', -6.4, 96], ['lure', 8, 290], ['lure', -5, 236], ['ammo', -6.4, 12], ['shells', 6.4, 30], ['ammo', -6.4, 58], ['med', 6.4, 84],
+  pickups: [['shotgun', 1.6, 4], ['lure', -6.4, 96], ['lure', 8, 290], ['lure', -5, 236],
+    ['m_hache', 5, 20], ['t_brique', -5, 44], ['t_bonbonne', -4, 112], ['m_batte', 6, 150], ['t_extincteur', 6, 200], ['t_bouteille', -6, 250], ['m_barre', 4, 296], ['t_parpaing', -5, 330], ['t_pot', 3, 400], ['ammo', -6.4, 12], ['shells', 6.4, 30], ['ammo', -6.4, 58], ['med', 6.4, 84],
     ['ammo', -12, 126], ['shells', 12, 131], ['med', -10.6, 134.5], ['ammo', 9, 162], ['shells', -9, 176],
     ['ammo', -8, 200], ['shells', 8, 214], ['med', 0, 230], ['ammo', -8, 244], ['shells', 8, 250], ['ammo', 0, 266], ['med', -15, 270],
     ['ammo', 7.5, 296], ['shells', -7.5, 318], ['med', 7.5, 342], ['ammo', -7.5, 364],
@@ -266,7 +267,7 @@ export default {
     { id: 'E3.open', when: { doorOpen: 'gate' }, do: [{ banner: 'La grille est ouverte' }, { objective: 'Remonte l\'avenue jusqu\'à la gare.' }] },
     ...encounter({
       id: 'E4', triggerZ: 300, label: 'L\'avenue n\'est pas vide',
-      idle: [['walker', -3, 318], ['walker', 2, 324, 1], ['walker', -6, 330], ['walker', 6, 338], ['walker', 0, 346, 1], ['walker', -4, 352], ['walker', 4.5, 360], ['walker', -1, 368, 1], ['screamer', 3, 340]],
+      idle: [['walker', -3, 318], ['walker', 2, 324, 1], ['walker', -6, 330], ['walker', 6, 338], ['walker', 0, 346, 1], ['walker', -4, 352], ['walker', 4.5, 360], ['walker', -1, 368, 1], ['screamer', 3, 340], ['armored', -2, 344], ['armored', 4, 356]],
       raiders: [['raider', 2.5, 362.5], ['raider', -3, 338]],
       spawn: [...Array(18)].map((_, i) => ['walker', -5 + (i % 6) * 2, 372 + Math.floor(i / 6) * 3, i % 2]),
       wave2: { delay: 14, toast: 'Encore eux, derrière la grille', list: [...Array(12)].map((_, i) => ['walker', -4 + (i % 4) * 2.6, 268 + Math.floor(i / 4) * 3, i % 2]) },
@@ -274,7 +275,7 @@ export default {
     // finale : le parvis, la horde entière, puis l'évacuation
     { id: 'F', when: { all: [{ after: 'E3.open' }, { zone: { z: [392, Infinity] } }] }, do: [
       { banner: 'Le parvis grouille : tiens jusqu\'à l\'évacuation' }, { sfx: 'groan' },
-      { group: 'F', spawn: [...Array(26)].map((_, i) => ['walker', -16 + (i % 13) * 2.6, 426 + Math.floor(i / 13) * 4, i % 3 === 0 ? 1 : 0]) }, { engage: 'F' }] },
+      { group: 'F', spawn: [...Array(26)].map((_, i) => [i % 9 === 4 ? 'armored' : 'walker', -16 + (i % 13) * 2.6, 426 + Math.floor(i / 13) * 4, i % 3 === 0 ? 1 : 0]) }, { engage: 'F' }] },
     { id: 'F.w1', when: { after: 'F', delay: 12 }, do: [{ group: 'F', spawn: [...Array(26)].map((_, i) => ['walker', -5 + (i % 6) * 2, 360 + Math.floor(i / 6) * 3, i % 2]) }, { toast: 'Ils remontent l\'avenue' }] },
     { id: 'F.w2', when: { after: 'F', delay: 24 }, do: [{ group: 'F', spawn: [...Array(20)].map((_, i) => ['walker', (i % 2 ? 1 : -1) * 16.5, 384 + Math.floor(i / 2) * 5, i % 3 === 2 ? 1 : 0]) }, { toast: 'Par les côtés' }] },
     { id: 'clear', when: { all: [{ after: 'F.w2' }, { cleared: 'F' }] }, do: [{ banner: 'Le parvis est dégagé' }, { objective: 'Rejoins le fumigène rouge devant la gare.' }] },

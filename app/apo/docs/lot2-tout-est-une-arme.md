@@ -1,6 +1,6 @@
 # Lot 2 « Tout est une arme » : l'alternative au lot 1, gardée pour plus tard
 
-Statut : non lancé. Le 2026-12-10, Alec a retenu le lot 1 « La horde répond » (D-33). Ce document garde le lot 2 prêt à reprendre. Il vient de `docs/analyse-gameplay-dl-dr-sod.md`, idées 8, 9, 10 et 21.
+Statut : livré en v0.24.0 (2026-12-11), sans l'adrénaline. Le 2026-12-10, Alec avait d'abord retenu le lot 1 « La horde répond » (D-33) ; ce document a servi de cahier des charges. Il vient de `docs/analyse-gameplay-dl-dr-sod.md`, idées 8, 9, 10 et 21.
 
 ## Pourquoi c'était l'alternative
 

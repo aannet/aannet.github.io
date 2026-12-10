@@ -159,7 +159,9 @@ const LEVEL1 = {
     ['cone', 1, 92], ['box', 11.4, 96], ['bin', -1.2, 98], ['box', 1.5, 106],
   ],
   grass: { count: 90, seed: 11, dry: 0.5, open: 0.5 }, // herbe repoussée par touffes
-  pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96], ['lure', 4.5, 46], ['lure', -12, 66]],
+  pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96], ['lure', 4.5, 46], ['lure', -12, 66],
+    // lot 2 : armes de fortune et objets à lancer
+    ['m_barre', -4.5, 3], ['t_brique', 4, 12], ['t_bouteille', -6.5, 27], ['t_parpaing', -3, 47], ['m_batte', 11, 52], ['t_bonbonne', -7, 63], ['t_extincteur', 8, 84]],
   fires: [[-14.5, 50], [11.2, 98.5]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 102, y: PIT, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } }, // le vantail coulisse dans le mur
   nav: {
@@ -187,7 +189,7 @@ const LEVEL1 = {
     }),
     // quai nettoyé : le portail met 25 s à coulisser pendant deux vagues
     { id: 'finale', when: { all: [{ after: 'E2.wave2' }, { cleared: 'E2' }] }, do: [{ banner: 'Le portail s\'ouvre : tiens bon' }, { sfx: 'groan' }, { openDoor: 'gate', time: 25, countdown: 'Ouverture du portail : {s} s' }] },
-    { id: 'finale.w1', when: { doorElapsed: ['gate', 0] }, do: [{ group: 'finale', spawn: [['walker', -2, 55], ['walker', 2, 55.5, 1], ['walker', 0, 57], ['walker', -3, 57.5, 1], ['walker', 3, 57], ['walker', 1, 54.5], ['walker', -1, 56, 1], ['walker', 2.5, 58]] }, { toast: 'Ils descendent la rampe' }] },
+    { id: 'finale.w1', when: { doorElapsed: ['gate', 0] }, do: [{ group: 'finale', spawn: [['armored', 0, 58.5], ['walker', -2, 55], ['walker', 2, 55.5, 1], ['walker', 0, 57], ['walker', -3, 57.5, 1], ['walker', 3, 57], ['walker', 1, 54.5], ['walker', -1, 56, 1], ['walker', 2.5, 58]] }, { toast: 'Ils descendent la rampe' }] },
     { id: 'finale.w2', when: { doorElapsed: ['gate', 11] }, do: [{ group: 'finale', spawn: [['walker', -2.5, 56], ['walker', 1.5, 55, 1], ['walker', -0.5, 58], ['walker', 3, 56.5, 1], ['walker', -10.5, 97.5], ['walker', -8, 98.2, 1]] }, { toast: 'Encore eux, par la rampe et le quai' }] },
     { id: 'exit', when: { doorOpen: 'gate' }, do: [{ banner: 'La sortie est ouverte' }, { objective: 'Monte la rampe et rejoins le fourgon au fumigène rouge.' }] },
     { id: 'extract', when: { all: [{ after: 'exit' }, { zone: { z: [117, Infinity] } }] }, do: [{ win: true }] },

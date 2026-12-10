@@ -51,8 +51,10 @@ const KEEP1 = {
   'Rig|Crouch_Idle_Loop': 'crouch', 'Rig|Crouch_Fwd_Loop': 'crouchWalk',
   'Rig|Pistol_Idle_Loop': 'pistolIdle', 'Rig|Pistol_Aim_Neutral': 'aim', 'Rig|Pistol_Shoot': 'shoot', 'Rig|Pistol_Reload': 'reload',
   'Rig|Hit_Chest': 'hit', 'Rig|Death01': 'death', 'Rig|Roll': 'roll',
+  'Rig|Sword_Attack': 'swing2', 'Rig|Punch_Cross': 'bash', // lot 2 : frappe à deux mains, coup de crosse
 };
-const KEEP2 = { 'Zombie_Idle_Loop': 'zIdle', 'Zombie_Walk_Fwd_Loop': 'zWalk', 'Zombie_Scratch': 'zAttack', 'Hit_Knockback': 'knockback' };
+const KEEP2 = { 'Zombie_Idle_Loop': 'zIdle', 'Zombie_Walk_Fwd_Loop': 'zWalk', 'Zombie_Scratch': 'zAttack', 'Hit_Knockback': 'knockback',
+  'Sword_Regular_A': 'swing', 'OverhandThrow': 'throw' }; // lot 2 : frappe à une main, lancer
 
 
 const SRC2 = '/home/claude/assets_raw/71e71b4e-universal_animation_library_2standard/Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb';

@@ -163,6 +163,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   press($('btnWeapon'), () => { input.switchTap = true; });
   press($('btnSlide'), () => { input.slideTap = true; });
   press($('btnLure'), () => { input.lureTap = true; });
+  press($('btnMelee'), () => { input.meleeTap = true; });
   const vibeLabel = () => { $('btnVibe').textContent = vibrationOn() ? 'Vibration : oui' : 'Vibration : non'; };
   vibeLabel();
   $('btnVibe').addEventListener('click', () => { setVibration(!vibrationOn()); vibeLabel(); vibrate(40); });

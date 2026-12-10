@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 
 export const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -29,8 +29,28 @@ export const RUNNER = { hp: 45, speed: 3.3, attackRange: 1.15, damage: 10, attac
 // Hurleur : sans avant-bras ; voit le héros à 16 m, hurle 2,2 s et appelle la horde (tir pendant le cri : interrompu)
 export const SCREAMER = { hp: 85, speed: 0.95, sight: 16, screamTime: 2.2, callAt: 0.9, cooldown: 16 };
 // Bruit et appels (horde.js). loud : pistolet 1, fusil 1,8, explosion 3. Jauge pleine à threshold, vidée de decay par seconde.
-export const HORDE = { threshold: 6, decay: 0.9, grace: 28, firstGrace: 10, runners: [3, 5], screamRunners: [4, 6], maxAlive: 95, busy: 35,
+export const HORDE = { threshold: 6, decay: 0.9, grace: 35, firstGrace: 12, runners: [2, 3], screamRunners: [2, 4], maxAlive: 95, busy: 35,
   wakeBase: 6, wakePer: 5, lureTime: 5, lureRadius: 20, lureThrow: 10, lureStart: 1 };
+// Lot 2 « Tout est une arme » (Dead Rising, Dying Light). Mêlée silencieuse : aucun bruit pour la horde.
+// dur : coups avant de casser (la crosse ne casse pas). power : recul, et démembrement possible au-delà de 0,35.
+export const MELEE = {
+  crosse: { name: 'Crosse', dmg: 24, range: 1.7, arc: 1.3, cd: 0.55, hitAt: 0.17, clip: 'bash', speed: 1.5, power: 0.25, stun: 0.6 },
+  barre: { name: 'Barre', dmg: 36, range: 1.9, arc: 1.6, cd: 0.6, hitAt: 0.2, clip: 'swing', speed: 1.6, power: 0.3, stun: 0.7, dur: 10, max: 3 },
+  planche: { name: 'Planche', dmg: 30, range: 2.0, arc: 1.8, cd: 0.55, hitAt: 0.2, clip: 'swing', speed: 1.7, power: 0.35, stun: 0.8, dur: 6, max: 3 },
+  batte: { name: 'Batte', dmg: 46, range: 1.9, arc: 1.7, cd: 0.7, hitAt: 0.3, clip: 'swing2', speed: 1.4, power: 0.5, stun: 0.9, dur: 8, max: 3 },
+  hache: { name: 'Hachette', dmg: 60, range: 1.7, arc: 1.3, cd: 0.62, hitAt: 0.2, clip: 'swing', speed: 1.6, power: 0.55, stun: 0.6, dur: 6, max: 2, cut: 0.5 },
+};
+// objets du décor à lancer (un seul en main) : v vitesse, dmg et power à l'impact, fx à l'arrivée
+export const THROWN = {
+  brique: { name: 'Brique', v: 15, vy: 3.2, dmg: 42, power: 0.4, stun: 0.9, color: 0x9a4a34, size: [0.22, 0.07, 0.11] },
+  parpaing: { name: 'Parpaing', v: 12, vy: 3.4, dmg: 70, power: 0.65, stun: 1.2, color: 0x8c8a84, size: [0.4, 0.2, 0.2] },
+  bouteille: { name: 'Bouteille', v: 16, vy: 3, dmg: 12, power: 0.1, stun: 0.3, color: 0x3d7a3a, cyl: [0.04, 0.3], lure: 3 },
+  pot: { name: 'Pot de fleurs', v: 14, vy: 3.2, dmg: 32, power: 0.35, stun: 0.8, color: 0xb86a3e, cyl: [0.12, 0.2] },
+  bonbonne: { name: 'Bonbonne', v: 12, vy: 3.6, dmg: 20, power: 0.3, stun: 0.5, color: 0x3060a8, cyl: [0.13, 0.42], boom: true },
+  extincteur: { name: 'Extincteur', v: 12, vy: 3.4, dmg: 25, power: 0.35, stun: 0.6, color: 0xc0221a, cyl: [0.08, 0.5], cloud: 3.5 },
+};
+// Blindé : casque et gilet ; de face, une balle de pistolet ricoche (dégâts × 0,15). Dos, fusil à bout portant, mêlée, explosion.
+export const ARMORED = { hp: 110, speed: 0.95, attackRange: 1.15, damage: 16, attackTime: 1.9, hitAt: 0.8, front: 0.15 };
 export const RAIDER = { range: 13, hp: 90, damage: 9, shotDelay: 0.38, burst: [2, 3], hide: [1.3, 2.4], peek: 1.1, spread: 0.06 };
 
 export const PHYS_BUDGET = { maxDebris: 70, debrisLife: 7, maxRagdolls: 6 };
