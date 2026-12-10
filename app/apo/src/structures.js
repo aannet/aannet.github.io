@@ -1,6 +1,10 @@
 // Structures paramétrées pour le décor des niveaux décrit en données : { k: 'retainingWall', ... } dans def.structures.
 // Chaque entrée reçoit (b, s, ctx) : b est le Builder du niveau, s la description, ctx le contexte du chargeur.
+import * as THREE from 'three';
 import { MAT } from './proctex.js';
+
+// invisible à la caméra, présent dans la carte d'ombre : toit d'une halle que la caméra haute doit traverser
+const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); SHADOW_ONLY.userData.shared = true;
 
 const CONCRETE = 0x8b877e, CAP = 0xa8a49a, YELLOW = 0xc9a22a;
 
@@ -52,6 +56,8 @@ export const STRUCT = {
     b.box(x, y, z, 6.0, 2.5, 2.4, color, { rotY, collide: true, mat: MAT.metal });
     for (let t = -2.8; t <= 2.8; t += 0.35) for (const side of [-1, 1]) b.box(x + t * c + side * 1.22 * sn, y, z - t * sn + side * 1.22 * c, 0.1, 2.3, 0.06, rib, { rotY, mat: MAT.metal });
   },
+  // toit qui porte ombre sans masquer la vue (ctx.root : racine du niveau)
+  shadowRoof(b, { x, y, z, sx, sy = 0.15, sz, rotY = 0 }, ctx) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), SHADOW_ONLY); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; ctx.root.add(m); },
   // fusée de détresse posée au sol (bâton + tête allumée)
   flare(b, { x, y, z }) { b.cyl(x, y + 0.12, z, 0.05, 0.25, 0xff3020); b.box(x, y + 0.3, z, 0.12, 0.12, 0.12, 0xff5030, { lit: true }); },
 };

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { initTerrainSimplifier } from './terrain.js';
 import { loadPhotoTextures } from './photo.js';
 import { installBench } from './bench.js';
+import { loadProps } from './props.js';
 import { loadFir } from './fir.js';
 import { initPhysics } from './physics.js';
 import { loadAssets } from './assets.js';
@@ -58,7 +59,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     try {
       await initPhysics(); await initTerrainSimplifier();
       // assets photo CC0 (D-22, go) : sol, sapins, buissons ; ?assets=proc garde le rendu procédural d'avant (comparaison, secours)
-      if (new URLSearchParams(location.search).get('assets') !== 'proc') await Promise.all([loadPhotoTextures(renderer), loadFir(renderer).catch((e) => console.warn('sapins indisponibles', e))]);
+      if (new URLSearchParams(location.search).get('assets') !== 'proc') await Promise.all([loadPhotoTextures(renderer), loadFir(renderer).catch((e) => console.warn('sapins indisponibles', e)), loadProps(LEVELS.flatMap((L) => (L.scenery || []).map((d) => d.p)), renderer)]);
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);

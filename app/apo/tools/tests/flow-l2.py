@@ -19,6 +19,7 @@ async def main():
         await pg.evaluate(tp(0,48)); await pg.wait_for_timeout(2500); print('E2', await pg.evaluate(st))
         await pg.screenshot(path='shots/l2_e2.png')
         await pg.evaluate("__apo.hero.hp=100; __apo.director.fire('E2.wave2'); __apo.enemies.forEach(e=>{ if(!e.dead) e.damage(999) })")
+        await pg.wait_for_timeout(1500); await pg.evaluate("__apo.enemies.forEach(e=>{ if(!e.dead) e.damage(999) })") # apparitions étalées : la vague arrive en plusieurs frames
         await pg.wait_for_timeout(800); print('cleared', await pg.evaluate(st))
         await pg.evaluate(tp(0,80)); await pg.keyboard.down('KeyW')
         try: await pg.wait_for_function("__apo.state==='won'", timeout=20000)

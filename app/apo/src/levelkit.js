@@ -6,6 +6,7 @@ import { NavGrid } from './navgrid.js';
 import { STRUCT } from './structures.js';
 import { coverFoot } from './covers.js';
 import { FIR, firMeshes } from './fir.js';
+import { propMeshes } from './props.js';
 import { buildPickups } from './pickups.js';
 
 // Chargeur générique : construit un niveau à partir de sa définition (données + build() optionnel).
@@ -90,6 +91,7 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   const decorMat = decorMaterial();
   for (const m of b.meshes(decorMat)) { m.castShadow = true; m.receiveShadow = true; root.add(m); } // tranches de 16 m, cullées
   for (const m of firMeshes(firs)) root.add(m);
+  if (def.scenery) { const P = propMeshes(def.scenery, gAt); for (const m of P.meshes) root.add(m); b.colliders.push(...P.colliders); } // props photo CC0
   for (const m of firMeshes(bushes, FIR.bushes)) root.add(m);
   const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);

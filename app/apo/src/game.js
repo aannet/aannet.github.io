@@ -85,7 +85,7 @@ export class Game {
     if (lvl.lights?.length) lvl.root.add(makeHalos(lvl.lights, def.ambiance.night));
     this.hero = new Hero(this, def.start.x, def.start.z);
     this.hero.yaw = def.start.yaw || 0;
-    this.enemies = []; this.emitters = (def.emitters || []).map((e) => ({ ...e, p: new THREE.Vector3(...e.at), acc: 0 }));
+    this.enemies = []; this.spawnQ = []; this.emitters = (def.emitters || []).map((e) => ({ ...e, p: new THREE.Vector3(...e.at), acc: 0 }));
     this.director = new Director(this, def.script, lvl.doors);
     this.navDirty = true; this.navT = 0;
     this.kills = 0; this.time = 0; this.acc = 0;
@@ -116,6 +116,9 @@ export class Game {
     this.phys.free(); this.phys = null;
   }
 
+  // apparitions en file : SPAWN_PER_FRAME par frame, pour qu'une vague ne bloque pas une frame entière (banc S23 : 54 à 119 ms)
+  queueSpawn(s, group, dormant = false) { group.pending = (group.pending || 0) + 1; this.spawnQ.push([s, group, dormant]); }
+  _spawnQueue() { for (let n = 0; n < 4 && this.spawnQ.length; n++) { const [s, g, d] = this.spawnQ.shift(); g.pending--; this.spawn(s, g, d); } }
   // [kind, x, z, femme] dans un groupe du directeur
   spawn([kind, x, z, f], group, dormant = false) {
     const e = kind === 'raider' ? new Raider(this, x, z) : new Walker(this, x, z, !!f, dormant);
@@ -141,6 +144,7 @@ export class Game {
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.08; } // arrêt sur image bref à chaque élimination
     this.input.poll();
     this._timers(dt);
+    this._spawnQueue();
     if (this.state !== 'play' && this.state !== 'dead') this.input.consume(); // un appui sur un écran ne se reporte pas sur la partie suivante
     if (this.state === 'play' || this.state === 'dead') {
       this.acc += Math.min(dt, 0.1);

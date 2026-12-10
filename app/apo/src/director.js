@@ -26,7 +26,7 @@ export class Director {
     if (w.all) return w.all.every((c) => this._test(c));
     if (w.after) { const e = this.byId.get(w.after); if (!e || !e.done || this.t - e.at < (w.delay || 0)) return false; }
     if (w.zone && !inZone(this.g.hero.pos, w.zone)) return false;
-    if (w.cleared) { const g = this.groups.get(w.cleared); if (!g || !g.members.every((m) => m.dead)) return false; }
+    if (w.cleared) { const g = this.groups.get(w.cleared); if (!g || g.pending > 0 || !g.members.every((m) => m.dead)) return false; }
     if (w.doorOpen && !this.doors.get(w.doorOpen)?.open) return false;
     if (w.doorElapsed) { const [id, s] = w.doorElapsed, d = this.doors.get(id); if (!d || !d.opening || d.el < s) return false; }
     return true;
@@ -40,8 +40,8 @@ export class Director {
       if (a.banner) hud.banner(a.banner);
       if (a.toast) hud.toast(a.toast);
       if (a.sfx) g.audio[a.sfx]?.();
-      if (a.spawn) { const grp = this.group(a.group || e.id); for (const s of a.spawn) g.spawn(s, grp, !!a.dormant); }
-      if (a.engage) { const grp = this.group(a.engage); grp.started = true; for (const m of grp.members) m.wake?.(); }
+      if (a.spawn) { const grp = this.group(a.group || e.id); for (const s of a.spawn) g.queueSpawn(s, grp, !!a.dormant); } // étalé sur plusieurs frames
+      if (a.engage) { const grp = this.group(a.engage); grp.started = true; for (const m of grp.members) m.wake?.(); for (const q of g.spawnQ) if (q[1] === grp) q[2] = false; }
       if (a.openDoor) { const d = this.doors.get(a.openDoor); d.opening = true; d.time = d.t = a.time || 0; d.el = 0; d.countdown = a.countdown || null; if (!d.time) this._door(d, 0); }
       if (a.win && g.state === 'play') g.win();
       if (a.call) a.call(g, this);

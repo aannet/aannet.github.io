@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.17.0 (banc de horde `?bench=1`), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.18.0 (niveau 3 « La Traversée », première passe), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -18,7 +18,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 1. Banc de horde : mesuré sur S23 le 2026-12-10, 100 zombies à 60 fps (voir l'entrée du jour). Reste à mesurer les morts en masse (ragdolls) et l'endurance (chauffe du téléphone).
 2. Optimisations de foule : apparitions étalées sur plusieurs frames (accroc de 54 à 119 ms aujourd'hui). VAT et zombies sans contrôleur physique reportés : pas nécessaires d'après les mesures.
 3. Direction artistique : assets photo CC0 en place sur tout le décor sauf les toits ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
-4. Level design pour hordes : niveau 3 comme tranche verticale (couloir → arène → goulet, hauteur, positions de tenue).
+4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
@@ -57,7 +57,8 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
-| D-26 | 2026-12-10 | Niveau plus long, densité de détail inspirée de The Last of Us (nature qui reprend la ville, narration par le décor) | Demande d'Alec | Cadrage : besoins en assets et décisions demandés |
+| D-27 | 2026-12-10 | Niveau 3 : 12 à 15 min sur 450 m, cinq zones (rue envahie, barrage, halle, rue de la gare, parvis), jour gris, poids 20 à 40 Mo accepté ; assets Poly Haven téléchargés et allégés par Claude | Choix d'Alec sur la proposition D-26 ; domaines autorisés | Actée, première passe livrée |
+| D-26 | 2026-12-10 | Niveau plus long, densité de détail inspirée de The Last of Us (nature qui reprend la ville, narration par le décor) | Demande d'Alec | Cadrée par D-27 |
 | D-25 | 2026-12-10 | Reporter VAT et zombies sans contrôleur physique ; priorité aux apparitions étalées et aux mesures de morts en masse et d'endurance | 100 zombies à 60 fps mesurés sur S23 | Proposée |
 | D-24 | 2026-12-10 | Retour au cap horde : mesurer avant d'optimiser, avec un banc sur l'appareil | Ne pas deviner où ça casse sur S23 | Actée ; mesures faites |
 | D-23 | 2026-12-10 | Assets photo CC0 par défaut (v0.14.0) ; buissons en cartes de rameaux du sapin ; extension au béton, aux façades, à la tôle et aux toits | Go d'Alec sur l'essai D-22 | Actée ; extension en attente des packs |
@@ -67,6 +68,16 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.18.0 : niveau 3 « La Traversée », première passe
+
+- **Décision** : D-27 (durée, décor, poids validés par Alec ; domaines Poly Haven et ambientCG autorisés).
+- **Accès** : `dl.polyhaven.org`, `polyhaven.com` et ambientCG répondent ; `api.polyhaven.com` reste bloqué. Contournement : liste des assets par le sitemap, métadonnées et liens par la page de chaque asset.
+- **Pipeline** : `tools/ph_prop.py` allège 38 assets Poly Haven (végétation, épaves bâchées, blocs béton, caisses militaires, poubelles, mobilier abandonné, rideaux de fer…) à 200-3 000 triangles, textures 512 WebP : 3,1 Mo au total. Écartés : `tree_small_02` (4,6 M de triangles, irréductible proprement), `modular_chainlink_fence` (2,9 Mo).
+- **Moteur** : props photo instanciés par tranches (`src/props.js`, `def.scenery`), couche de reprise par la nature dans le sol photo (litière de feuilles, boue à pousses), toit de halle qui porte ombre sans masquer la caméra, apparitions étalées à 4 par frame (fin de l'accroc mesuré au banc).
+- **Niveau** : 450 m, cinq zones, cinq rencontres ; la halle se tient 40 s pendant l'ouverture de la grille (trois vagues, jusqu'à ~70 marcheurs) ; finale sur le parvis en trois vagues avant l'évacuation.
+- **Mesures headless** : 96 à 138 draw calls et 213 à 378 k triangles pour le décor selon la zone, avant zombies. Parcours complet au vert, niveaux 1 et 2 inchangés (parité), campagne à trois niveaux au vert.
+- **Limites connues** : façade de gare et halle encore sommaires ; plantes isolées qui se lisent parfois comme de grandes feuilles posées au sol ; pas encore de lierre sur les murs ni de décalques de coulures ; équilibrage des hordes non testé sur S23.
 
 ### 2026-12-10 — Mesures du banc de horde sur S23
 
