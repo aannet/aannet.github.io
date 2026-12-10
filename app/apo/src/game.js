@@ -39,7 +39,9 @@ export class Game {
   }
 
   applyAmbiance(a) {
-    this.scene.background.set(a.bg); this.scene.fog.color.set(a.fog[0]); this.scene.fog.near = a.fog[1]; this.scene.fog.far = a.fog[2];
+    // ciel : dégradé vertical en fond d'écran (haut, milieu, horizon) ou couleur unie
+    if (a.sky) this.scene.background = skyTexture(a.sky); else { if (!this.scene.background?.isColor) this.scene.background = new THREE.Color(); this.scene.background.set(a.bg); }
+    this.scene.fog.color.set(a.fog[0]); this.scene.fog.near = a.fog[1]; this.scene.fog.far = a.fog[2];
     this.hemi.color.set(a.hemi[0]); this.hemi.groundColor.set(a.hemi[1]); this.hemi.intensity = a.hemi[2];
     const hl = a.night?.heroLight; this.heroLight.intensity = hl ? hl.intensity ?? 7 : 0; if (hl?.color) this.heroLight.color.set(hl.color); this.heroLight.distance = hl?.distance ?? 9;
     this.sun.color.set(a.sun.color); this.sun.intensity = a.sun.intensity; this.sunOffset = a.sun.offset;
@@ -303,4 +305,12 @@ export class Game {
       enemies: this.enemies ? this.enemies.filter((e) => !e.dead).length : 0,
     };
   }
+}
+
+const SKY = new Map(); // dégradés de ciel de la session
+function skyTexture(stops) {
+  const k = stops.join(','); if (SKY.has(k)) return SKY.get(k);
+  const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), '#' + s.toString(16).padStart(6, '0'))); x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.shared = true; SKY.set(k, t); return t;
 }
