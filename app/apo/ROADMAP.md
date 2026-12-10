@@ -59,6 +59,7 @@
 - [x] v0.17.0 : banc de horde sur l'appareil (`?bench=1`)
 - [ ] Optimisations de foule selon les mesures du banc : pool de zombies, zombies sans contrôleur physique, zombies lointains instanciés à animation précalculée (VAT), résolution dynamique
 - [x] v0.18.0 : niveau 3 « La Traversée » (450 m, cinq zones, hordes), pipeline d'assets Poly Haven, props photo instanciés, couche de reprise par la nature, apparitions étalées
+- [x] v0.19.0 : les zombies attaquent aussi les pillards, butin des humains tués, escalier monumental et plateau de la halle, façades en retrait
 - [ ] Niveau 3, passe 2 : gare et halle plus détaillées, lierre sur les façades, décalques de coulures (ambientCG), équilibrage des hordes sur S23
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni

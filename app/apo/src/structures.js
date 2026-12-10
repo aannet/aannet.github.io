@@ -56,6 +56,15 @@ export const STRUCT = {
     b.box(x, y, z, 6.0, 2.5, 2.4, color, { rotY, collide: true, mat: MAT.metal });
     for (let t = -2.8; t <= 2.8; t += 0.35) for (const side of [-1, 1]) b.box(x + t * c + side * 1.22 * sn, y, z - t * sn + side * 1.22 * c, 0.1, 2.3, 0.06, rib, { rotY, mat: MAT.metal });
   },
+  // escalier monumental le long de Z qui suit le relief du terrain (la pente du sol porte la marche ; les marches sont visuelles)
+  stairsZ(b, { x0, x1, z0, z1, step = 0.32, color = 0xb9b1a2, nose = 0x8f877a }, ctx) {
+    const G = (x, z) => ctx.terrain.groundAt(x, z), xc = (x0 + x1) / 2;
+    for (let z = z0; z < z1 - 0.01; z += step) {
+      const top = G(xc, Math.min(z1, z + step)) + 0.04, bot = G(xc, z) - 0.45;
+      b.box(xc, (top + bot) / 2, z + step / 2, x1 - x0, top - bot, step, color, { mat: MAT.stone });
+      b.box(xc, top + 0.005, z + step - 0.025, x1 - x0, 0.012, 0.05, nose);
+    }
+  },
   // toit qui porte ombre sans masquer la vue (ctx.root : racine du niveau)
   shadowRoof(b, { x, y, z, sx, sy = 0.15, sz, rotY = 0 }, ctx) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), SHADOW_ONLY); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; ctx.root.add(m); },
   // fusée de détresse posée au sol (bâton + tête allumée)

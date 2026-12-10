@@ -17,6 +17,12 @@ export class NavGrid {
   unblockRect(x0, z0, x1, z1) { this._rect(x0, z0, x1, z1, (k) => { this.block[k] = 0; }); }
   openTag(tag) { for (const k of this.tags.get(tag) || []) this.block[k] = 0; }
   setDynamic(rects) { this.dyn.fill(0); for (const [x0, z0, x1, z1] of rects) this._rect(x0, z0, x1, z1, (k) => { this.dyn[k] = 1; }); }
+  // ligne de vue au sol : aucune cellule bloquée entre les deux points (pas de 0,5 m)
+  los(x0, z0, x1, z1) {
+    const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.5);
+    for (let i = 1; i < n; i++) { const k = this.idx(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); if (k < 0 || this.block[k] || this.dyn[k]) return false; }
+    return true;
+  }
   compute(tx, tz) {
     const D = this.dist; D.fill(-1);
     const s = this.idx(tx, tz); if (s < 0) return;

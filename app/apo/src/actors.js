@@ -435,14 +435,27 @@ export class Walker extends Enemy {
     if (this.state !== 'attack') this.anim.play('F', 'hit', { once: true, restart: true, fade: 0.05, speed: 1.1 });
   }
   aimHeight() { return 1.25; }
+  // proie : le héros, ou un pillard plus proche dans un rayon de 11 m (les morts-vivants ne font pas de différence)
+  prey() {
+    const h = this.game.hero; let best = h, bd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
+    for (const r of this.game.enemies) {
+      if (r.kind !== 'raider' || r.dead) continue;
+      const d = Math.hypot(r.pos.x - this.pos.x, r.pos.z - this.pos.z);
+      if (d < 11 && d < bd && this.game.grid.los(this.pos.x, this.pos.z, r.pos.x, r.pos.z)) { best = r; bd = d; } // atteignable en ligne droite
+    }
+    return best;
+  }
   update(dt) {
     if (this.dead) return this.updateDead(dt);
     const g = this.game, h = g.hero;
-    const dx = h.pos.x - this.pos.x, dz = h.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
+    if ((this.preyT = (this.preyT || 0) - dt) <= 0) { this.target = this.prey(); this.preyT = 0.4 + Math.random() * 0.2; }
+    if (!this.target || this.target.dead) this.target = h;
+    const T = this.target, onHero = T === h;
+    const dx = T.pos.x - this.pos.x, dz = T.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
     this.groanT -= dt;
     if (this.groanT < 0 && dist < 18) { this.groanT = rnd(3, 8); g.audio.groan(Math.max(-1, Math.min(1, -dx / 10)), 0.12 * (1 - dist / 20)); }
     if (this.state === 'dormant') { if (dist < 8) this.wake(); return; }
-    if (h.dead) { this.anim.play('F', 'zIdle'); return; }
+    if (onHero && h.dead) { this.anim.play('F', 'zIdle'); return; }
     if (this.stun > 0) {
       this.stun -= dt; this.applyKnock(dt);
       if (this.stun <= 0 && this.state !== 'attack') this.anim.play('F', 'zWalk', { fade: 0.15, speed: this.speed / WALKER.speed });
@@ -450,7 +463,10 @@ export class Walker extends Enemy {
     }
     if (this.state === 'attack') {
       this.atk += dt; this.faceTo(yawOf(dx, dz), dt, 6);
-      if (!this.didHit && this.atk > WALKER.hitAt) { this.didHit = true; if (dist < WALKER.attackRange + 0.45) h.damage(WALKER.damage, this.pos); }
+      if (!this.didHit && this.atk > WALKER.hitAt) {
+        this.didHit = true;
+        if (dist < WALKER.attackRange + 0.45) { if (onHero) h.damage(WALKER.damage, this.pos); else T.damage(WALKER.damage, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); }
+      }
       if (this.atk > WALKER.attackTime * 0.85) { this.state = 'chase'; this.anim.play('F', 'zWalk', { speed: this.speed / WALKER.speed }); }
       return;
     }
@@ -459,8 +475,8 @@ export class Walker extends Enemy {
       this.anim.play('F', 'zAttack', { once: true, fade: 0.12, restart: true });
       return;
     }
-    // champ de flux, puis ligne droite quand le héros est proche
-    if (dist < 2.5 || !g.grid.dir(this.pos.x, this.pos.z, this.flow)) this.flow.set(dx / dist, 0, dz / dist);
+    // champ de flux vers le héros, ligne droite vers une proie proche (pillard) ou quand le héros est à portée
+    if (!onHero || dist < 2.5 || !g.grid.dir(this.pos.x, this.pos.z, this.flow)) this.flow.set(dx / dist, 0, dz / dist);
     this.move(this.flow.x * this.speed * dt, this.flow.z * this.speed * dt);
     this.faceTo(yawOf(this.flow.x, this.flow.z), dt, 5);
   }
@@ -469,7 +485,8 @@ export class Walker extends Enemy {
 export class Raider extends Enemy {
   constructor(game, x, z) {
     super(game, 'raider', x, z, { layered: true });
-    this.hp = RAIDER.hp; this.state = 'dormant'; this.t = rnd(0.5, 1.5); this.shotsLeft = 0; this.shotCd = 0;
+    this.hp = RAIDER.hp; this.state = 'dormant'; this.t = rnd(0.5, 1.5); this.shotsLeft = 0; this.shotCd = 0; this.flinch = 0;
+    this.gun = Math.random() < 0.3 ? 'shotgun' : 'pistol'; // ce qu'il lâchera
     this.home = { x, z }; // poste : il y revient après un recul
     this.yaw = Math.PI; this.char.root.rotation.y = this.yaw;
     this.anim.play('L', 'crouch'); this.anim.play('U', 'crouch');
@@ -483,10 +500,48 @@ export class Raider extends Enemy {
   damage(n, dir, ex = false, pw = 0) { super.damage(n, dir, ex, pw); if (this.knock && !ex && pw < 0.7) this.knock.v *= 0.25; } // recul atténué : il garde son couvert
   myCover() { const c = this.game.dest.findCover(this.pos, 1.4); return c && c.top > 0.8 ? c : null; }
   aimHeight() { return this.state === 'hide' || this.state === 'dormant' ? 0.85 : 1.3; }
+  // butin : son arme et de quoi la charger (pistolet ou canon scié), parfois une trousse
+  die(dir, explosive, power = 0) {
+    super.die(dir, explosive, power);
+    const loot = this.gun === 'shotgun' ? ['shells', 'shells'] : ['ammo'];
+    if (this.gun === 'shotgun' && !this.game.hero.inv.shotgun.owned) loot.unshift('shotgun');
+    if (Math.random() < 0.3) loot.push('med');
+    this.game.after(0.6, () => this.game.dropLoot(this.pos.x, this.pos.z, loot));
+  }
+  // mort-vivant le plus proche s'il est dangereux (moins de 8 m et plus près que le héros)
+  zombieThreat(heroDist) {
+    let best = null, bd = Math.min(8, heroDist);
+    for (const e of this.game.enemies) {
+      if (e.kind === 'raider' || e.dead || e.state === 'dormant') continue;
+      const d = Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
+      if (d < bd && this.game.grid.los(this.pos.x, this.pos.z, e.pos.x, e.pos.z)) { best = e; bd = d; }
+    }
+    return best;
+  }
+  shootZombie(z) {
+    const g = this.game, f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const origin = new THREE.Vector3(this.pos.x + f.x * 0.45, this.pos.y + 1.38, this.pos.z + f.z * 0.45);
+    const target = new THREE.Vector3(z.pos.x, z.pos.y + 1.2, z.pos.z), dir = target.clone().sub(origin).normalize();
+    const wall = g.phys.raycast(origin, dir, origin.distanceTo(target), groups(0xffff, G.STATIC | G.COVER));
+    if (!wall && Math.random() < 0.65) g.hitEnemy(z, target, dir.clone().negate(), dir, this.gun === 'shotgun' ? 45 : 24, { fromHero: false, power: this.gun === 'shotgun' ? 0.5 : 0 });
+    g.fx.tracer(origin, wall ? wall.point : target); g.fx.muzzle(origin, dir);
+    g.audio.enemyShot(Math.max(-1, Math.min(1, -(this.pos.x - g.hero.pos.x) / 10)));
+    this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2, once: true });
+  }
   update(dt) {
     if (this.dead) return this.updateDead(dt);
     const g = this.game, h = g.hero;
     const dx = h.pos.x - this.pos.x, dz = h.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
+    // les morts-vivants d'abord : un pillard assailli se défend, quel que soit le héros
+    if (!this.dead && this.flinch <= 0 && (this.zT = (this.zT || 0) - dt) <= 0) { this.threat = this.zombieThreat(dist); this.zT = 0.3; }
+    if (this.threat && !this.threat.dead) {
+      this.wake(); this.shotCd -= dt;
+      const zx = this.threat.pos.x - this.pos.x, zz = this.threat.pos.z - this.pos.z;
+      this.faceTo(yawOf(zx, zz), dt, 10); this.anim.play('L', 'idle', { fade: 0.12 }); this.anim.play('U', 'aim', { fade: 0.1 });
+      if (this.shotCd <= 0) { this.shootZombie(this.threat); this.shotCd = (this.gun === 'shotgun' ? 0.9 : RAIDER.shotDelay) + rnd(0, 0.3); }
+      this.applyKnock(dt);
+      return;
+    }
     if (!this.applyKnock(dt)) { // retour au poste
       const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z, hd = Math.hypot(hx, hz);
       this.move(hd > 0.05 ? hx / hd * Math.min(hd, 1.2 * dt) : 0, hd > 0.05 ? hz / hd * Math.min(hd, 1.2 * dt) : 0);

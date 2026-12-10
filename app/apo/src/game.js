@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildPickups } from './pickups.js';
 import { Physics } from './physics.js';
 import { Destruction } from './destruction.js';
 import { Ragdolls } from './ragdoll.js';
@@ -223,8 +224,13 @@ export class Game {
     if (fromHero) this.fx.shake = Math.max(this.fx.shake, 0.06 + power * 0.06);
     const wasAlive = !actor.dead;
     actor.damage(dmg, dir, false, power);
-    if (wasAlive && actor.dead) { this.fx.kill(point, dir); this.hitStop = power > 0 ? 0 : 0.05; /* pas d'arrêt sur image sur une salve : le corps part dans la même frame */ this.fx.shake = Math.max(this.fx.shake, 0.14 + power * 0.08); }
-    this.hud.hitMarker(actor.dead);
+    if (wasAlive && actor.dead && !fromHero) this.fx.kill(point, dir);
+    else if (wasAlive && actor.dead) { this.fx.kill(point, dir); this.hitStop = power > 0 ? 0 : 0.05; /* pas d'arrêt sur image sur une salve : le corps part dans la même frame */ this.fx.shake = Math.max(this.fx.shake, 0.14 + power * 0.08); }
+    if (fromHero) this.hud.hitMarker(actor.dead);
+  }
+  // butin d'un humain tué : posé au sol en éventail autour du corps (ramassé comme les autres)
+  dropLoot(x, z, kinds) {
+    kinds.forEach((k, i) => { const a = i * 2.1 + Math.random(), r = 0.5 + 0.25 * i; this.pickups.push(...buildPickups([[k, x + Math.cos(a) * r, z + Math.sin(a) * r]], this.level.root, (px, pz) => this.terrain.heightAt(px, pz))); });
   }
 
   resolveHit(hit, dir, dmg, shooter, { quiet = false } = {}) {

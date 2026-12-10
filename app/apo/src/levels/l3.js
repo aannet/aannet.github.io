@@ -7,9 +7,20 @@ import { encounter } from '../director.js';
 // ---------- géographie ----------
 const ZONES = { rue: [-12, 100], barrage: [100, 180], halle: [180, 280], gare: [280, 380], parvis: [380, 452] };
 const ROAD = (z) => (z < 100 ? 5 : z < 180 ? 14 : z < 280 ? 20 : z < 380 ? 6 : 18); // demi-largeur praticable (chaussée ou place)
+// la halle est sur un plateau : deux volées d'escalier depuis le barrage (paliers), puis l'avenue redescend en pente douce
+const RISE = 4.8, STAIR = [180, 187, 189, 196], STAIR_X = 9.5;
+const plateau = (x, z) => {
+  if (z < STAIR[0]) return 0;
+  if (Math.abs(x) > STAIR_X && z < STAIR[3]) return 1; // terrasses de part et d'autre de l'escalier : mur plein
+  if (z < STAIR[1]) return 0.48 * (z - STAIR[0]) / (STAIR[1] - STAIR[0]);
+  if (z < STAIR[2]) return 0.48;
+  if (z < STAIR[3]) return 0.48 + 0.52 * (z - STAIR[2]) / (STAIR[3] - STAIR[2]);
+  if (z < 282) return 1;
+  return 1 - smooth((z - 282) / 60);
+};
 const ground = (x, z) => {
   const ax = Math.abs(x), half = ROAD(z) + (z >= 280 && z < 380 ? 4 : z < 100 ? 3.5 : 0);
-  let h = 0.35 * vnoise(x * 0.05, z * 0.04) + 0.6 * smooth((z - 150) / 60) - 0.4 * smooth((z - 300) / 80); // ondulations, la ville monte puis redescend
+  let h = 0.5 * vnoise(x * 0.05, z * 0.04) + 0.25 * vnoise(x * 0.17 + 9, z * 0.13) + RISE * plateau(x, z) + 1.4 * smooth((z - 40) / 50) - 1.4 * smooth((z - 380) / 40); // relief : la rue monte, plateau de la halle, la gare en contrebas
   if (ax > half + 1) h += smooth((ax - half - 1) / 6) * (1.2 + vnoise(x * 0.1, z * 0.1) * 2.5); // talus derrière les façades
   if (z < -8) h += smooth((-8 - z) / 4) * 2;
   return h;
@@ -73,6 +84,11 @@ const SCENERY = [
   ...junk(-7.2, 7, 11, 'sofa_02'), ...junk(7, 22, 13, 'wheelchair_01'), ...junk(-7, 40, 15), ...junk(7.3, 76, 17, 'vintage_suitcase'), ...junk(-7.1, 92, 19, 'plastic_monobloc_chair_01'),
   { p: 'dead_tree_trunk', x: 1.5, z: 56, yaw: 1.2, solid: true }, { p: 'tree_stump_01', x: -12.5, z: 49.5, yaw: 0.3 }, { p: 'dry_branches_medium_01', x: 2.6, z: 55.4, v: 1, yaw: 0.7 },
   { p: 'fire_hydrant', x: 6.1, z: 18, yaw: 1.6 }, { p: 'utility_box_01', x: -8.2, z: 27, yaw: 1.57, solid: true }, { p: 'power_box_01', x: 8.3, z: 64, yaw: -1.57 },
+  ...thicket(-10.5, 22, 1.4, 61), ...thicket(-10.6, 30, 1.2, 62), ...thicket(10.8, 36, 1.4, 63), ...thicket(10.9, 44, 1.2, 64), ...thicket(-10.2, 82, 1.4, 65), ...thicket(-10.3, 94, 1.3, 66), ...thicket(10, 60, 1.3, 67),
+  ...thicket(-11.8, 326, 1.4, 68), ...thicket(11.4, 306, 1.4, 69), ...thicket(11.5, 313, 1.2, 70),
+  // escalier : jardinières envahies sur les terrasses, végétation dans les joints
+  ...[-1, 1].flatMap((s) => [...thicket(s * 12.5, 184, 1.8, 71 + s), ...thicket(s * 16, 190, 2, 73 + s)]),
+  ...cracks(-8.5, 8.5, 180.5, 195.5, 40, 75),
   // Zone 2 : barrage militaire tombé (place élargie, chicane de blocs béton, campement)
   ...[-1, 1].flatMap((s) => edgeGrowth(s * 13.6, 101, 179, 50 + s, 0.8)),
   ...cracks(-13, 13, 101, 179, 200, 52),
@@ -165,16 +181,33 @@ export default {
   },
   nav: { bounds: [-21, 21, -12, 452], walkable: [[-8.5, -10, 8.5, 100], [-14, 48, 14, 56], [-14, 100, 14, 180], [-20, 180, 20, 280], [-10, 280, 10, 380], [-18, 380, 18, 446]] },
   streetRows: [
-    { side: -1, x: 9, z0: -12, z1: 48, seed: 301 }, { side: 1, x: 9, z0: -12, z1: 48, seed: 331 },
-    { side: -1, x: 9, z0: 56, z1: 100, seed: 361 }, { side: 1, x: 9, z0: 56, z1: 100, seed: 391 },
+    // rue : alignements cassés, retraits avec jardinets envahis
+    { side: -1, x: 9, z0: -12, z1: 18, seed: 301 }, { side: -1, x: 12, z0: 18, z1: 34, seed: 311 }, { side: -1, x: 9, z0: 34, z1: 48, seed: 321 },
+    { side: 1, x: 9.5, z0: -12, z1: 10, seed: 331 }, { side: 1, x: 9, z0: 10, z1: 30, seed: 341 }, { side: 1, x: 12.5, z0: 30, z1: 48, seed: 351 },
+    { side: -1, x: 9, z0: 56, z1: 74, seed: 361 }, { side: -1, x: 11.5, z0: 74, z1: 100, seed: 371 },
+    { side: 1, x: 11, z0: 56, z1: 70, seed: 391 }, { side: 1, x: 9, z0: 70, z1: 100, seed: 381 },
     { side: -1, x: 14.5, z0: 100, z1: 180, seed: 421, h: [9, 6] }, { side: 1, x: 14.5, z0: 100, z1: 180, seed: 451, h: [9, 6] },
     { side: -1, x: 20.5, z0: 180, z1: 280, seed: 481, h: [10, 7], w: [7, 5] }, { side: 1, x: 20.5, z0: 180, z1: 280, seed: 511, h: [10, 7], w: [7, 5] },
-    { side: -1, x: 10.5, z0: 280, z1: 380, seed: 541, shop: 0.9 }, { side: 1, x: 10.5, z0: 280, z1: 380, seed: 571, shop: 0.9 },
+    { side: -1, x: 10.5, z0: 280, z1: 320, seed: 541, shop: 0.9 }, { side: -1, x: 13, z0: 320, z1: 336, seed: 551 }, { side: -1, x: 10.5, z0: 336, z1: 380, seed: 561, shop: 0.9 },
+    { side: 1, x: 10.5, z0: 280, z1: 300, seed: 571, shop: 0.9 }, { side: 1, x: 12.5, z0: 300, z1: 318, seed: 581 }, { side: 1, x: 10.5, z0: 318, z1: 380, seed: 591, shop: 0.9 },
     { side: -1, x: 18.5, z0: 380, z1: 446, seed: 601, h: [8, 5] }, { side: 1, x: 18.5, z0: 380, z1: 446, seed: 631, h: [8, 5] },
   ],
   structures: [
+    // murets de jardinets, en ruine (trous)
+    ...[[-1, 18, 34], [1, 30, 48], [-1, 74, 100], [1, 56, 70], [-1, 320, 336], [1, 300, 318]].flatMap(([s, z0, z1], j) => [...Array(Math.floor((z1 - z0) / 2.2))].flatMap((_, i) => {
+      if (hash2(i, j + 90) < 0.3) return [];
+      const z = z0 + 1.1 + i * 2.2, x = s * (z > 280 ? 10.25 : 8.75);
+      return [{ k: 'box', x, y: ground(x, z) + 0.35, z, sx: 0.3, sy: 0.7 - hash2(i, j) * 0.3, sz: 2.1, color: 0x9a9283, collide: true, mat: 1 }];
+    })),
     // fond du départ et fonds de la rue transversale
     { k: 'collider', x: 0, y: 1.5, z: -10.6, hx: 9, hy: 1.5, hz: 0.4 }, { k: 'collider', x: -14.6, y: 1.5, z: 52, hx: 0.4, hy: 1.5, hz: 4 }, { k: 'collider', x: 14.6, y: 1.5, z: 52, hx: 0.4, hy: 1.5, hz: 4 },
+    // escalier monumental du barrage à la halle : deux volées, palier, murs de terrasse en pierre, garde-corps
+    { k: 'stairsZ', x0: -STAIR_X, x1: STAIR_X, z0: STAIR[0], z1: STAIR[3] },
+    ...[-1, 1].flatMap((s) => [
+      { k: 'box', x: s * (STAIR_X + 5.25), y: ground(s * 12, 179) + RISE / 2, z: 179.8, sx: 10.5, sy: RISE + 1, sz: 0.5, color: 0xa99f8d, collide: true, mat: 7 },
+      { k: 'box', x: s * (STAIR_X + 0.25), y: ground(s * 12, 188) + 0.6, z: 188, sx: 0.5, sy: 1.2, sz: 16.4, color: 0xa99f8d, collide: true, mat: 7 },
+      { k: 'box', x: s * (STAIR_X + 5.25), y: HALL + 1.0 + 0.45, z: 179.8, sx: 10.5, sy: 0.9, sz: 0.25, color: 0x8f877a, collide: true, mat: 7 },
+    ]),
     // halle : piliers en fonte, charpente et toit de tôle (ombre sur le marché)
     ...[-9, -3, 3, 9].flatMap((x) => [198, 208, 218, 228, 238, 248, 254].map((z) => ({ k: 'box', x, y: ground(x, z) + 3.1, z, sx: 0.36, sy: 6.4, sz: 0.36, color: 0x3b4240, collide: true, mat: 4 }))),
     { k: 'shadowRoof', x: 0, y: HALL + 7.4, z: 226, sx: 22, sz: 60 }, // toit : ombre sur le marché, transparent pour la caméra

@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.18.0 (niveau 3 « La Traversée », première passe), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.19.0 (factions, butin, escalier et relief au niveau 3), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -57,6 +57,8 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-29 | 2026-12-10 | Niveau 3 moins plat et moins rectangulaire : plateau de la halle et escalier monumental, avenue en pente, façades en retrait | Retour d'Alec : level design « simple, rectangulaire et plat », demande d'une zone sur escalier | Actée, livrée (v0.19.0) |
+| D-28 | 2026-12-10 | Les zombies attaquent aussi les humains (pillards) ; les humains tués lâchent arme et munitions | Demande d'Alec | Actée, livrée (v0.19.0) |
 | D-27 | 2026-12-10 | Niveau 3 : 12 à 15 min sur 450 m, cinq zones (rue envahie, barrage, halle, rue de la gare, parvis), jour gris, poids 20 à 40 Mo accepté ; assets Poly Haven téléchargés et allégés par Claude | Choix d'Alec sur la proposition D-26 ; domaines autorisés | Actée, première passe livrée |
 | D-26 | 2026-12-10 | Niveau plus long, densité de détail inspirée de The Last of Us (nature qui reprend la ville, narration par le décor) | Demande d'Alec | Cadrée par D-27 |
 | D-25 | 2026-12-10 | Reporter VAT et zombies sans contrôleur physique ; priorité aux apparitions étalées et aux mesures de morts en masse et d'endurance | 100 zombies à 60 fps mesurés sur S23 | Proposée |
@@ -68,6 +70,17 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.19.0 : factions, butin, escalier
+
+- **Retour d'Alec sur v0.18.0** : moins linéaire, mais level design encore simple, rectangulaire et plat ; demande une zone sur escalier, que les zombies attaquent aussi les humains, et de récupérer armes et munitions sur les humains tués.
+- **Décisions** : D-28, D-29.
+- **Action** :
+  - IA : proie la plus proche pour les marcheurs (héros ou pillard atteignable), défense des pillards contre les morts-vivants, ligne de vue sur la grille pour éviter les marcheurs coincés contre un mur ;
+  - butin : pistolet ou canon scié par pillard (un sur trois), lâché à la mort avec ses munitions, trousse une fois sur trois ;
+  - niveau 3 : plateau de la halle à +4,8 m, escalier monumental en deux volées avec palier, murs de terrasse et garde-corps ; avenue en pente vers la gare en contrebas ; façades en retrait avec jardinets et murets en ruine.
+- **Vérification** : parcours complet du niveau 3, montée de l'escalier au contrôleur, combat marcheurs contre pillards (dégâts dans les deux sens), butin lâché ; niveaux 1 et 2, parité, campagne et destruction au vert ; décor du niveau 3 entre 97 et 153 draw calls.
+- **Limites** : le pillard au canon scié garde le modèle au pistolet ; pas de recul visuel du tir de pillard sur les zombies.
 
 ### 2026-12-10 — v0.18.0 : niveau 3 « La Traversée », première passe
 
