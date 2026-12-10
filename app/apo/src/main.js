@@ -9,7 +9,6 @@ import { HUD } from './hud.js';
 import { Audio } from './audio.js';
 import { G, groups } from './config.js';
 import { setVibration, vibrationOn, vibrate } from './haptics.js';
-import { installGrade } from './grade.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -17,9 +16,6 @@ import { installGrade } from './grade.js';
   let quality = 'high';
   try { quality = localStorage.getItem('apo.quality') || 'high'; } catch { /* stockage indisponible */ }
 
-  // ?da=<variante> : maquette de direction artistique (ambiance de rechange des niveaux qui la déclarent, étalonnage)
-  const da = new URLSearchParams(location.search).get('da');
-  if (da) for (const L of LEVELS) if (L.variants?.[da]) { L.ambiance = L.variants[da]; if (L.ambiance.grade) installGrade(L.ambiance.grade); }
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

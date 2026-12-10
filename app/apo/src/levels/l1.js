@@ -64,17 +64,6 @@ const LEVEL1 = {
     bg: 0xaab0b2, fog: [0xaab0b2, 26, 70], hemi: [0xd6dee6, 0x4a463c, 0.85],
     sun: { color: 0xfff0dc, intensity: 2.8, offset: [-9, 16, -8], shadow: 1.0 }, exposure: 1.0,
   },
-  // maquette de direction artistique (?da=dusk) : crépuscule après la pluie, soleil rasant au bout de la rue (contre-jour en montant),
-  // brume chaude, chaussée mouillée, lampadaires et fenêtres allumés, étalonnage désaturé froid/chaud
-  variants: {
-    dusk: {
-      bg: 0x8c7a74, sky: [0x3e4660, 0x8a7c84, 0xd09a76], fog: [0x8c7a74, 24, 70], hemi: [0x8a9abc, 0x3a3028, 2.1],
-      sun: { color: 0xffad6e, intensity: 4.8, offset: [-11, 11, 12], shadow: 0.95 }, exposure: 1.45,
-      night: { lamp: [1, 0.74, 0.42], poolRadius: 4.2, poolStrength: 0.5, halo: 1.8 },
-      wet: 1, windows: 0.32,
-      grade: { sat: 0.84, shadow: [0.86, 0.95, 1.12], high: [1.08, 1.0, 0.88], contrast: 0.4, lift: 0 },
-    },
-  },
   terrain: {
     x0: -30, x1: 30, z0: -16, z1: 124, res: 0.5, curb: 0.15, autoContact: true, ground, sidewalk: sidewalkAt, sidewalks: SIDEWALKS,
     paintMaterials: (x, P) => {
@@ -264,8 +253,7 @@ const LEVEL1 = {
     ...[[-6.5, 75], [6.5, 86], [2.7, 109]].map(([x, z]) => ({ k: 'lamp', x, z, dir: x < 0 ? 1 : -1, walk: true })),
   ],
   // Seul code propre au niveau : les façades procédurales qui suivent la pente de la côte.
-  build({ b, gAt, def }) {
-    const lit = def.ambiance.windows || 0;
+  build({ b, gAt }) {
     let seed = 3;
     for (const s of [-1, 1]) {
       // le long de la côte (jusqu'au carrefour)
@@ -273,14 +261,14 @@ const LEVEL1 = {
       while (z < 42) {
         let w = Math.min(42 - z, 4 + hash2(seed, s) * 2.5); if (42 - z - w < 3) w = 42 - z;
         const ya = gAt(s * FACADE, z), yb = gAt(s * FACADE, z + w), y0 = Math.min(ya, yb) - 0.3;
-        building(b, { x0: s > 0 ? FACADE : -FACADE - 7, x1: s > 0 ? FACADE + 7 : -FACADE, z0: z, z1: z + w, y0, h: 6.5 + hash2(s, seed) * 7, side: s, seed: seed++, shop: Math.abs(yb - ya) < 0.8 && hash2(seed, 5) > 0.35, escape: hash2(seed, 2) > 0.7, lit });
+        building(b, { x0: s > 0 ? FACADE : -FACADE - 7, x1: s > 0 ? FACADE + 7 : -FACADE, z0: z, z1: z + w, y0, h: 6.5 + hash2(s, seed) * 7, side: s, seed: seed++, shop: Math.abs(yb - ya) < 0.8 && hash2(seed, 5) > 0.35, escape: hash2(seed, 2) > 0.7 });
         z += w;
       }
       // après le carrefour, au-dessus du parking
       z = 57;
       while (z < 120) {
         const w = Math.min(120 - z, 8 + hash2(seed, s) * 7);
-        building(b, { x0: s > 0 ? 14.5 : -22, x1: s > 0 ? 22 : -14.5, z0: z, z1: z + w, y0: TOP - 0.3, h: 8 + hash2(s, seed) * 9, side: s, seed: seed++, shop: hash2(seed, 1) > 0.4, escape: hash2(seed, 3) > 0.5, lit });
+        building(b, { x0: s > 0 ? 14.5 : -22, x1: s > 0 ? 22 : -14.5, z0: z, z1: z + w, y0: TOP - 0.3, h: 8 + hash2(s, seed) * 9, side: s, seed: seed++, shop: hash2(seed, 1) > 0.4, escape: hash2(seed, 3) > 0.5 });
         z += w;
       }
     }

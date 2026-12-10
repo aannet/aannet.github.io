@@ -1,0 +1,143 @@
+# APO — Journal produit et projet
+
+Trace des actions, décisions et arbitrages du jeu, version par version. Il complète `ROADMAP.md` (ce qui est prévu et fait) et `README.md` (comment le jeu marche aujourd'hui) : ici on garde le pourquoi, les options écartées et les no-go.
+
+Règle de tenue : une entrée par session de travail ou par version publiée, au-dessus des précédentes. Toute décision produit (gameplay, direction artistique, périmètre) ou projet (priorité, no-go, dette acceptée) entre aussi dans le registre des décisions.
+
+---
+
+## État et cap (mis à jour le 2026-12-10)
+
+**Version en ligne** : 0.13.3, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+
+**Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
+
+**Cap demandé par Alec** : plus de zombies à l'écran, un level design et une direction artistique plus réalistes.
+
+**Prochaines actions proposées** (non arbitrées) :
+1. Banc de horde (30 / 60 / 100 zombies) mesuré sur S23, pour savoir où ça casse.
+2. Optimisations de foule : zombies lointains en maillage instancié avec animation précalculée (VAT), zombies sans contrôleur physique (champ de flux + séparation), pool de zombies, résolution dynamique.
+3. Direction artistique : à reprendre par un autre angle que l'heure du jour (voir D-21). Pistes restantes : ombres et occlusion précalculées, modules de façade, densité de détails.
+4. Level design pour hordes : niveau 3 comme tranche verticale (couloir → arène → goulet, hauteur, positions de tenue).
+
+**Questions ouvertes** :
+- Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
+- Assets : packs fournis par Alec, ou domaines Poly Haven et ambientCG autorisés dans la session ?
+- Nombre de zombies visé à 60 fps (60 ? 100 ?).
+
+**Dette et restes connus** :
+- Revue d'architecture : trottoirs sur le matériau béton du décor (R7), petites duplications (R13 teinte des voitures, R14 repère des couverts, R15 boîte englobante), nettoyage par registre de propriété (R17), textures du sol à graine, 8 numéros de matière en dur (R19).
+- Revue d'optimisations : envois partiels au GPU, patchs Rapier, pool de zombies, LOD zombies et proxy d'ombre, murs PSX en texture array, `compileAsync`, résolution dynamique, une lumière d'effet de moins, allocations des particules, ombres statiques précalculées, assets meshopt, wasm séparé, KTX2.
+- Revue level design : munitions moins abondantes, îlots plus profonds, camp des pillards sur le quai.
+- Jamais fait sur l'appareil : stress test de 80 corps dynamiques, réglage fin de la caméra, équilibrage.
+
+---
+
+## Registre des décisions
+
+| # | Date | Décision | Motif | Statut |
+|---|---|---|---|---|
+| D-01 | 2026-12-08 | Univers survival zombie, shooter 3e personne à couverture façon Gears of War, une page web jouable sur téléphone | Envie d'Alec ; continuité avec ses jeux web mobiles | Actée |
+| D-02 | 2026-12-08 | Couvert pertinent grâce aux tireurs : pillards armés en plus des zombies de contact | Contre des zombies qui foncent, se cacher ne sert à rien | Actée |
+| D-03 | 2026-12-08 | Three.js + Rapier, un seul `game.js` sans CDN, assets Quaternius CC0 | Page autonome, poids maîtrisé, moteur physique demandé | Actée |
+| D-04 | 2026-12-08 | Publication sur GitHub Pages (aannet.github.io/app/apo), version semver visible | Test direct sur S23 | Actée |
+| D-05 | 2026-12-09 | Horde doublée (v0.2.0) | Retour de test : pas assez de pression | Actée |
+| D-06 | 2026-12-09 | La glissade devient une roulade libre, sans collage forcé au couvert (v0.2.1) | Le collage automatique gênait | Actée |
+| D-07 | 2026-12-09 | Terrain en relief, trottoirs surélevés, pas d'effet tilt-shift ; inspirations Mini HumanitZ et ZERO ; une ambiance par niveau, en commençant par un jour gris (v0.3.0) | Décor trop plat | Actée |
+| D-08 | 2026-12-09 | Le couvert devient « se pencher pour tirer » : accroupi et penché automatiques, plus de bouton Couvert (v0.3.1) | Bouton contextuel peu naturel au tactile | Actée, remplace la couverture du brief |
+| D-09 | 2026-12-09 | Déplacement arme en joue, puis marche par défaut et sprint en bout de stick (v0.4.0 à v0.4.2) | Gameplay jugé lourd | Actée |
+| D-10 | 2026-12-09 | Assets PSX pour voitures, murs et clôtures ; textures des voitures agrandies x4 (v0.5.0, v0.5.1) | Densité de décor à moindre coût | Actée, à revoir si la DA devient photo-réaliste |
+| D-11 | 2026-12-09 | Revue level design par un sous-agent, corrections appliquées (v0.5.2) | Objets mal posés, réalisme insuffisant | Actée ; restes listés plus haut |
+| D-12 | 2026-12-09 | Sang persistant et aléatoire, impacts qui restent sur le décor (v0.8.0, v0.8.1) | Manque d'effet « splash » | Actée |
+| D-13 | 2026-12-09 | Voitures transformées en voxels pour les explosions : non ; voitures froissées à la place (v0.9.0, v0.9.1) | Coût et rendu des voxels sur mobile ; plus de voitures creuses | Voxels écartés |
+| D-14 | 2026-12-09 | Fusil à canon scié avec salve physique, ragdoll articulé avec limites (v0.10.0, v0.10.1) | Sentir l'impact ; corps trop disloqués | Actée |
+| D-15 | 2026-12-09 | Ragdoll pour toutes les morts, chaque mort différente (v0.10.2) | Demande d'Alec ; le brief limitait le ragdoll aux explosions | Actée, remplace le brief |
+| D-16 | 2026-12-09 | Trois revues en sous-agents : bugs, architecture, optimisations | Préparer plusieurs niveaux sans tout réécrire | Actée |
+| D-17 | 2026-12-10 | Corriger tous les bugs de la revue (v0.10.3), puis le lot 1 d'optimisations à rendu identique (v0.11.0) | Gains sûrs d'abord | Actée |
+| D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
+| D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
+| D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-21 | 2026-12-10 | Maquette « crépuscule après la pluie » (v0.13.1, v0.13.2) : no-go, code retiré (v0.13.3) | Trop sombre en vue de jeu, même après renforcement du contraste | No-go ; essai conservé sous le tag git `essai-da-crepuscule` |
+
+---
+
+## Entrées
+
+### 2026-12-10 — v0.13.3 : no-go sur le crépuscule, journal
+
+- **Action** : maquette crépuscule retirée (revert de v0.13.1 et v0.13.2). Le rendu revient à celui de la v0.13.0. Création de ce journal et du `CLAUDE.md` du projet.
+- **Décision** : D-21, no-go. Alec juge l'ambiance trop sombre ; elle pourrait servir à certains niveaux, mais pas sous cette forme.
+- **Ce qu'on en retient** :
+  - En vue de jeu plongeante, une heure tardive fait perdre beaucoup de lisibilité : le sol occupe presque tout l'écran et passe dans l'ombre des façades.
+  - Le gain de réalisme se voyait surtout en vue de rue (fenêtres éclairées, contre-jour, brume), donc pas dans la caméra de jeu.
+  - Les briques techniques étaient bonnes et peu coûteuses : étalonnage dans les shaders (courbe de contraste à faire en espace perceptif, sinon tout s'assombrit), ciel en dégradé, chaussée mouillée avec flaques, fenêtres éclairées. On peut les récupérer depuis le tag `essai-da-crepuscule`.
+- **Suite** : choisir un autre levier de réalisme (voir « État et cap »).
+
+### 2026-12-10 — v0.13.1 et v0.13.2 : maquette de direction artistique
+
+- **Action** : variante d'ambiance `?da=dusk` sur le niveau 1 : soleil rasant, ciel en dégradé, brume chaude, chaussée mouillée et flaques qui reflètent le ciel, lampadaires et un tiers des fenêtres allumés, étalonnage froid/chaud. Puis (v0.13.2) plus de contraste : soleil plus fort, ambiance plus basse, courbe de contraste corrigée.
+- **Mesures** : contraste revenu au niveau du jour (écart-type de luminance 46 contre 39 au départ), luminosité moyenne plus basse (48 contre 75 sur la côte), parking en contrebas toujours sombre.
+- **Décision** : aboutit au no-go D-21.
+
+### 2026-12-10 — Cadrage horde et direction artistique
+
+- **Demande** : plus de zombies, level design et direction artistique plus réalistes.
+- **Proposition** (D-19, D-20) : banc de horde d'abord ; foule en deux niveaux (proches complets avec ragdoll, lointains instanciés avec animation précalculée) ; zombies sans contrôleur physique ; pool ; résolution dynamique ; ombres précalculées. Direction « réalisme stylisé » ; nouveau niveau 3 comme tranche verticale au lieu de retoucher le niveau 1.
+- **Chiffres de départ** : horde de 54 personnages = 173 appels de dessin, 460 k triangles ; logique ~4 ms pour 30 marcheurs, dont 1,2 ms de contrôleur physique.
+- **Inventaire des trois revues** : bugs 100 % traités ; architecture, restes mineurs ; optimisations, lot 1 fait, lots 2 et 3 à faire (détail dans « Dette et restes connus »).
+
+### 2026-12-10 — v0.13.0 : fin de la migration d'architecture
+
+- **Action** :
+  - helpers communs (`noise.js`, `canvas.js`, `shader.js`) ;
+  - décor du niveau 1 en données avec un registre de structures (`structures.js`) ;
+  - empreintes au sol à la place de `FURNITURE` et des ombres de contact écrites à la main ;
+  - registre des couverts (`covers.js`) ;
+  - code de compatibilité des tests retiré, tests pilotés par le directeur ;
+  - « Niveau suivant » déduit de la liste des niveaux.
+- **Effet de bord** : les sacs de sable reçoivent enfin leur tuile de jute (bug de nom depuis la v0.11.0).
+- **Vérification** : métriques de scène du niveau 1 identiques (399 colliders, 2 983 cellules bloquées), parcours des deux niveaux, campagne et mémoire GPU au vert.
+
+### 2026-12-10 — v0.12.0 : multi-niveaux et campagne
+
+- **Action** : directeur de script déclaratif, chargeur générique, niveaux en modules, minuteurs en temps de jeu, nuit par lumière peinte (coût fixe), campagne avec progression en localStorage. Niveau 2 « Les Halles, de nuit », en données seules.
+- **Décision** : D-18.
+
+### 2026-12-10 — v0.10.3 et v0.11.0 : corrections et optimisations
+
+- **v0.10.3** : les 24 bugs de la revue corrigés (pillards, portail, ragdolls, entrées, armes, tôles, lampes, fuite GPU, solveur, robustesse).
+- **v0.11.0** : terrain et décor en tranches cullées, terrain simplifié, culling et squelettes des personnages, Jouer sans reconstruire le niveau, HUD sans layout par frame. 252 k → 112 à 143 k triangles par frame.
+- **Décision** : D-17.
+
+### 2026-12-09 — v0.10.2 : revues en sous-agents
+
+- **Action** : trois revues livrées dans `docs/` (bugs, architecture, optimisations), en plus de la revue level design de la v0.5.1.
+- **Décision** : D-16.
+
+### 2026-12-09 — v0.8.0 à v0.10.2 : impacts, destruction, armes, ragdolls
+
+- **v0.8.0** et **v0.8.1** : décor texturé, gerbes de sang dans le sens du tir, sang et impacts persistants, sang plus petit, sang sur les morts par explosion.
+- **v0.9.0** et **v0.9.1** : voitures froissées par les explosions, puis voitures de couvert d'un seul tenant (fin des coques creuses).
+- **v0.10.0** et **v0.10.1** : fusil à canon scié, changement d'arme, ragdoll articulé.
+- **v0.10.2** : ragdoll pour toutes les morts, chutes variées.
+- **Décisions** : D-12 à D-15.
+
+### 2026-12-09 — v0.5.0 à v0.7.0 : assets PSX, revue level design, fin de niveau
+
+- **v0.5.0** et **v0.5.1** : voitures, murs et clôtures PSX ; level design de travers ; textures des voitures agrandies x4.
+- **v0.5.2** : corrections de la revue level design.
+- **v0.6.0** : couverts texturés, éclairage contrasté.
+- **v0.7.0** : escalier de flanc du quai, fin de niveau (portail sous vague finale, rampe, extraction).
+- **Décisions** : D-10, D-11.
+
+### 2026-12-09 — v0.2.0 à v0.4.2 : sensations de jeu
+
+- **v0.2.0** et **v0.2.1** : vibration, horde doublée, glissade devenue roulade libre.
+- **v0.3.0** à **v0.3.2** : terrain en relief, niveau 1 redessiné, couvert « se pencher pour tirer », accroupi le long d'un couvert bas.
+- **v0.4.0** à **v0.4.2** : déplacement arme en joue, marche, sprint en bout de stick, impacts renforcés.
+- **Décisions** : D-05 à D-09.
+
+### 2026-12-08 — v0.1.0 et v0.1.1 : proto mécanique
+
+- **Action** : brief (`BRIEF.md`), socle Three.js + Rapier, twin-stick, héros animé, marcheurs et pillards, couverts destructibles, barils, ramassables, mort et relance ; puis tir sur les barils et depuis le couvert.
+- **Décisions** : D-01 à D-04.

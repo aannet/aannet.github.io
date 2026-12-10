@@ -104,8 +104,7 @@ export function tires(b, x, y, z) { for (let i = 0; i < 3; i++) b.cyl(x + (i % 2
 const FACADES = [0x8a6f60, 0x9b968b, 0x6f7174, 0xa39888, 0x7d6656, 0x8f8a80, 0x645f5a];
 const SIGNS = [0x6d3a2c, 0x2f4b5a, 0x54603c, 0x7a6a3a, 0x4a3f55];
 // Façade donnant sur la rue côté x (side = +1 : bâtiment à droite (x > 0), façade en x0)
-// lit : part des fenêtres éclairées (crépuscule, nuit), rendues sans éclairage
-export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true, escape = false, lit = 0 }) {
+export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true, escape = false }) {
   const col = FACADES[seed % FACADES.length], W = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const fx = side > 0 ? x0 : x1, o = -side; // o : direction vers la rue
   const wm = hash2(seed, 77) > 0.45 ? 2 : 3; // brique ou enduit
@@ -126,8 +125,7 @@ export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true
     const nShop = Math.max(1, Math.floor(W / 4));
     for (let i = 0; i < nShop; i++) {
       const sz = z0 + (i + 0.5) * (W / nShop), r = hash2(seed + 5, i);
-      if (r < 0.3 && hash2(sz, seed) < lit * 0.8) b.box(fx + o * 0.14, y0 + 1.25, sz, 0.05, 2.1, W / nShop - 0.8, 0xc89a5a, { lit: true }); // vitrine éclairée
-      else b.box(fx + o * 0.14, y0 + 1.25, sz, 0.05, 2.1, W / nShop - 0.8, r < 0.3 ? 0x9a8460 : r < 0.6 ? 0x5b5f63 : 0x2b3136, { mat: r < 0.3 ? 4 : 5 }); // vitrine ou rideau métallique
+      b.box(fx + o * 0.14, y0 + 1.25, sz, 0.05, 2.1, W / nShop - 0.8, r < 0.3 ? 0x9a8460 : r < 0.6 ? 0x5b5f63 : 0x2b3136, { mat: r < 0.3 ? 4 : 5 }); // vitrine ou rideau métallique
       b.box(fx + o * 0.15, y0 + 2.75, sz, 0.08, 0.6, W / nShop - 0.5, SIGNS[(seed + i) % SIGNS.length]);
       if (r > 0.55) b.box(fx + o * 0.7, y0 + 3.05, sz, 1.2, 0.08, W / nShop - 0.6, SIGNS[(seed + i + 2) % SIGNS.length], { rotZ: o * 0.25 });
     }
@@ -137,15 +135,11 @@ export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true
     for (let wz = z0 + 1.2; wz < z1 - 0.9; wz += 2.1) {
       const r = hash2(seed + fy, wz);
       b.box(fx + o * 0.04, fy, wz, 0.08, 1.55, 1.15, 0xc8c3b8);
-      const rl = hash2(wz * 1.7 + seed, fy);
-      if (r >= 0.12 && rl < lit) b.box(fx + o * 0.07, fy, wz, 0.06, 1.4, 1.0, WARM[(rl * 97 | 0) % WARM.length], { lit: true });
-      else b.box(fx + o * 0.07, fy, wz, 0.06, 1.4, 1.0, r < 0.12 ? 0x111214 : r < 0.22 ? 0x9a8460 : 0x3a434b, { mat: r < 0.22 && r >= 0.12 ? 0 : 5 });
+      b.box(fx + o * 0.07, fy, wz, 0.06, 1.4, 1.0, r < 0.12 ? 0x111214 : r < 0.22 ? 0x9a8460 : 0x3a434b, { mat: r < 0.22 && r >= 0.12 ? 0 : 5 });
     }
     if (escape) { b.box(fx + o * 0.6, fy - 0.85, cz, 1.1, 0.06, Math.min(5, W - 1), 0x2a2c2e); b.box(fx + o * 1.12, fy - 0.45, cz, 0.04, 0.8, Math.min(5, W - 1), 0x2a2c2e); }
   }
 }
-
-const WARM = [0xe8b070, 0xd89a58, 0xf2c88c, 0xb87c48, 0xe0a868]; // fenêtres éclairées : ampoules à incandescence, rideaux
 
 function addUV(g) { g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; }
 

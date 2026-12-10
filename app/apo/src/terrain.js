@@ -120,38 +120,21 @@ export class Terrain {
     const u = {
       uMat: { value: matTex }, uMarks: { value: mkTex }, uGlow: { value: glTex }, uA: { value: tx.a }, uC: { value: tx.c }, uG: { value: tx.g },
       uOrigin: { value: new THREE.Vector2(this.x0, this.z0) }, uSize: { value: new THREE.Vector2(W, D) },
-      uWet: { value: this.spec.wet || 0 }, // chaussée mouillée et flaques (0 = sec)
     };
     patchShader(mat, 'apo-terrain', {
       uniforms: u,
       vertex: [['#include <common>', '#include <common>\nvarying vec3 vW;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;']],
       fragment: [
         ['#include <common>', `#include <common>
-varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2 uOrigin, uSize; uniform float uWet;
-float apoH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(apoH(i), apoH(i + vec2(1, 0)), f.x), mix(apoH(i + vec2(0, 1)), apoH(i + 1.), f.x), f.y); }`],
+varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2 uOrigin, uSize;`],
         ['#include <map_fragment>', `
   vec2 mu = (vW.xz - uOrigin) / uSize;
   vec3 w = texture2D(uMat, mu).rgb; w /= max(.001, w.r + w.g + w.b);
   vec3 c = texture2D(uA, vW.xz * .22).rgb * w.r + texture2D(uC, vW.xz * .5).rgb * w.g + texture2D(uG, vW.xz * .3).rgb * w.b;
   c *= .9 + .2 * texture2D(uA, vW.xz * .031).r;
   vec4 m = texture2D(uMarks, mu);
-  diffuseColor.rgb = mix(c, m.rgb, m.a);
-  float pud = 0.;
-  if (uWet > 0.) { // flaques sur la chaussée : bruit de valeur à 2 octaves, bords francs
-    pud = uWet * w.r * smoothstep(.7, .78, apoN(vW.xz * .21) * .55 + apoN(vW.xz * .7) * .3 + apoN(vW.xz * 2.1) * .15);
-    diffuseColor.rgb *= mix(1., .82, uWet * w.r) * (1. - .55 * pud); // asphalte mouillé plus sombre, eau encore plus
-  }`],
-        ['#include <opaque_fragment>', `vec3 glo = texture2D(uGlow, (vW.xz - uOrigin) / uSize).rgb;
-  outgoingLight += glo * diffuseColor.rgb * 2.2;
-#ifdef USE_FOG
-  if (pud > 0.) { // reflet du ciel (couleur de brume) selon l'angle, la lueur des lampadaires s'étire dans l'eau
-    float fr = .2 + .8 * pow(1. - max(normalize(cameraPosition - vW).y, 0.), 3.);
-    outgoingLight = mix(outgoingLight, fogColor * .42 + glo * 1.3, pud * fr * .75);
-  }
-#endif
-#include <opaque_fragment>`],
+  diffuseColor.rgb = mix(c, m.rgb, m.a);`],
+        ['#include <opaque_fragment>', 'outgoingLight += texture2D(uGlow, (vW.xz - uOrigin) / uSize).rgb * diffuseColor.rgb * 2.2;\n#include <opaque_fragment>'],
       ],
     });
     for (const geo of geos) { const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; root.add(mesh); }

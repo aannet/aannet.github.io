@@ -69,7 +69,6 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
     const marks = T.paintMarks;
     terrain.spec.paintMarks = (x, P) => { marks?.(x, P); paintContact(x, P, contactList(def, foot)); };
   }
-  terrain.spec.wet = def.ambiance?.wet || 0;
   if (night) terrain.spec.glow = lights.map((l) => ({ x: l.x, z: l.z, r: night.poolRadius ?? 5, color: night.lamp ?? [1, 0.78, 0.48], a: night.poolStrength ?? 0.9 }));
   root.add(terrain.build(scene, phys));
 
