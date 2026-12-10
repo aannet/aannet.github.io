@@ -78,6 +78,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - **Niveau** : 450 m, cinq zones, cinq rencontres ; la halle se tient 40 s pendant l'ouverture de la grille (trois vagues, jusqu'à ~70 marcheurs) ; finale sur le parvis en trois vagues avant l'évacuation.
 - **Mesures headless** : 96 à 138 draw calls et 213 à 378 k triangles pour le décor selon la zone, avant zombies. Parcours complet au vert, niveaux 1 et 2 inchangés (parité), campagne à trois niveaux au vert.
 - **Limites connues** : façade de gare et halle encore sommaires ; plantes isolées qui se lisent parfois comme de grandes feuilles posées au sol ; pas encore de lierre sur les murs ni de décalques de coulures ; équilibrage des hordes non testé sur S23.
+- **Artefact claude.ai** : il ne sert pas les fichiers `.glb` ; le niveau 3 s'y charge sans les props photo. La référence est GitHub Pages.
 
 ### 2026-12-10 — Mesures du banc de horde sur S23
 
