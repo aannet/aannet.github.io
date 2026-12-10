@@ -61,6 +61,7 @@
 - [x] v0.18.0 : niveau 3 « La Traversée » (450 m, cinq zones, hordes), pipeline d'assets Poly Haven, props photo instanciés, couche de reprise par la nature, apparitions étalées
 - [x] v0.19.0 : les zombies attaquent aussi les pillards, butin des humains tués, escalier monumental et plateau de la halle, façades en retrait
 - [x] v0.19.1 : ombres gardées en qualité automatique (palier auto, hystérésis), halle au toit troué (taches de soleil), plantes posées sur la surface réelle, variantes « feuille isolée » écartées
+- [x] v0.21.0 : herbe repoussée par touffes (brins Poly Haven verts et secs + tache d'herbe au sol), `?grass=0`
 - [x] v0.20.0 : démembrement aux articulations (tête, avant-bras, jambes) selon l'arme et le point d'impact, membres physiques, moignons, sang
 - [ ] Niveau 3, passe 2 : gare et halle plus détaillées, lierre sur les façades, décalques de coulures (ambientCG), équilibrage des hordes sur S23
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai

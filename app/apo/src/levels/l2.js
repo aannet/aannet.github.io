@@ -61,6 +61,7 @@ export default {
   ],
   barrels: [[4.6, 18], [-1.2, 45.5], [0.2, 65.4], [-5.5, 61]],
   props: [['cone', 1, 4], ['cone', 1.6, 4.5], ['bin', -6, 22], ['box', 2, 34], ['tire', -2, 52], ['box', 5, 56], ['bin', -6.2, 75]],
+  grass: { count: 60, seed: 21, dry: 0.3 },
   pickups: [['shotgun', 1.5, -2], ['ammo', -6.5, 9], ['shells', 6.4, 31], ['med', -10.5, 49], ['ammo', 10.6, 43], ['shells', -6.4, 68], ['ammo', 6.4, 78]],
   fires: [[-10.5, 41], [10.5, 51]],
   emitters: [{ fx: 'flareSmoke', rate: 22, at: [0, -1.2 + 0.35, 86] }],

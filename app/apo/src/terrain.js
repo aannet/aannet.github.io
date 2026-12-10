@@ -114,7 +114,7 @@ export class Terrain {
       }
     }
     const glTex = new THREE.CanvasTexture(gl); glTex.flipY = false; glTex.colorSpace = THREE.SRGBColorSpace;
-    // couche de reprise par la nature (2 px/m) : R = litière de feuilles, G = boue et pousses ; peinte par spec.paintGrowth
+    // couche de reprise par la nature (2 px/m) : R = litière de feuilles, G = boue et pousses, B = herbe ; peinte par spec.paintGrowth
     const grC = document.createElement('canvas'); grC.width = this.spec.paintGrowth ? W * 2 : 1; grC.height = this.spec.paintGrowth ? D * 2 : 1;
     { const g = grC.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, grC.width, grC.height); this.spec.paintGrowth?.(g, toPx(2)); }
     const grTex = new THREE.CanvasTexture(grC); grTex.flipY = false; grTex.colorSpace = THREE.NoColorSpace;
@@ -154,7 +154,8 @@ float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   vec3 c = ca * .88 * w.r + texture2D(uC, p * .33).rgb * 2.2 * w.g + cg * w.b; // béton photo sombre (moyenne 0,4) remonté
   c *= .86 + .28 * apoN(p * .045);
   vec3 gr = texture2D(uGrow, mu).rgb; // la nature reprend : litière de feuilles et boue à pousses, bords rongés par le bruit
-  if (gr.r + gr.g > .02) { float e = apoN(p * 1.7) * .5 + .25; c = mix(c, texture2D(uLv, p * .55).rgb * .95, smoothstep(e - .2, e + .2, gr.r)); c = mix(c, texture2D(uMud, p * .4).rgb, smoothstep(e - .2, e + .2, gr.g)); }
+  if (gr.r + gr.g + gr.b > .02) { float e = apoN(p * 1.7) * .5 + .25; c = mix(c, texture2D(uLv, p * .55).rgb * .95, smoothstep(e - .2, e + .2, gr.r)); c = mix(c, texture2D(uMud, p * .4).rgb, smoothstep(e - .2, e + .2, gr.g));
+    c = mix(c, texture2D(uG, p * .5).rgb * vec3(.7, 1.0, .55), smoothstep(e - .15, e + .25, gr.b)); } // B : herbe repoussée sous les touffes
 #else
   vec3 c = texture2D(uA, vW.xz * .22).rgb * w.r + texture2D(uC, vW.xz * .5).rgb * w.g + texture2D(uG, vW.xz * .3).rgb * w.b;
   c *= .9 + .2 * texture2D(uA, vW.xz * .031).r;

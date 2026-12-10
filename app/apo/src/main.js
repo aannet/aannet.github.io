@@ -43,6 +43,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   // Campagne : niveaux débloqués en gagnant (localStorage apo.progress = index du dernier niveau ouvert) ; ?level=n pour les tests
   const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* indisponible */ } } };
   const forced = +new URLSearchParams(location.search).get('level') || 0;
+  if (new URLSearchParams(location.search).get('grass') === '0') for (const L of LEVELS) delete L.grass; // ?grass=0 : sans herbe repoussée (mesure perf)
   let unlocked = Math.min(LEVELS.length - 1, Math.max(+store.get('apo.progress', 0) || 0, forced ? forced - 1 : 0));
   let cur = forced ? Math.min(LEVELS.length - 1, forced - 1) : unlocked;
   const level = LEVELS[cur];
@@ -61,7 +62,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     try {
       await initPhysics(); await initTerrainSimplifier();
       // assets photo CC0 (D-22, go) : sol, sapins, buissons ; ?assets=proc garde le rendu procédural d'avant (comparaison, secours)
-      if (new URLSearchParams(location.search).get('assets') !== 'proc') await Promise.all([loadPhotoTextures(renderer), loadFir(renderer).catch((e) => console.warn('sapins indisponibles', e)), loadProps(LEVELS.flatMap((L) => (L.scenery || []).map((d) => d.p)), renderer)]);
+      if (new URLSearchParams(location.search).get('assets') !== 'proc') await Promise.all([loadPhotoTextures(renderer), loadFir(renderer).catch((e) => console.warn('sapins indisponibles', e)), loadProps(LEVELS.flatMap((L) => (L.scenery || []).map((d) => d.p).concat(L.grass ? ['grass_medium_02', 'grass_dry'] : [])), renderer)]);
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);

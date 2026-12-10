@@ -34,7 +34,8 @@ function lambert(m, an) {
   if (MATS.has(m)) return MATS.get(m);
   if (m.map) { m.map.anisotropy = an; m.map.userData.shared = true; }
   const alpha = m.alphaTest > 0 || m.transparent;
-  const out = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color, alphaTest: alpha ? Math.max(0.4, m.alphaTest) : 0, side: alpha ? THREE.DoubleSide : THREE.FrontSide });
+  // brins fins : avec un seuil haut, les mipmaps font disparaître l'herbe au-delà de quelques mètres ; seuil bas + alpha to coverage (MSAA)
+  const out = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color, alphaTest: alpha ? 0.22 : 0, alphaToCoverage: alpha, side: alpha ? THREE.DoubleSide : THREE.FrontSide });
   if (alpha) out.color.multiply(new THREE.Color(0.84, 0.9, 0.8)); // feuillage photo un peu désaturé : moins « plastique » sous le soleil
   out.userData.shared = true; MATS.set(m, out); return out;
 }

@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.20.0 (démembrement), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.21.0 (herbe repoussée), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -58,6 +58,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-32 | 2026-12-10 | Herbe repoussée par touffes sur les trois niveaux : brins 3D légers sans ombre + tache d'herbe peinte au sol ; budget plafonné à environ +100 k triangles au niveau 3 | Demande d'Alec, pack `grass_medium_02` fourni | Actée, livrée (v0.21.0) |
 | D-31 | 2026-12-10 | Démembrement aux articulations avant le lot « bruit » ; pas de zombie rampant (aucune animation de reptation disponible) | Demande d'Alec (go) | Actée, livrée (v0.20.0) |
 | D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Proposée, choix du premier lot attendu |
 | D-29 | 2026-12-10 | Niveau 3 moins plat et moins rectangulaire : plateau de la halle et escalier monumental, avenue en pente, façades en retrait | Retour d'Alec : level design « simple, rectangulaire et plat », demande d'une zone sur escalier | Actée, livrée (v0.19.0) |
@@ -73,6 +74,16 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.21.0 : herbe repoussée
+
+- **Décision** : D-32. Alec valide le démembrement (« on garde, ça marche bien ») et demande de l'herbe qui a poussé ici et là ; il fournit le pack Poly Haven `grass_medium_02`.
+- **Premier essai raté** : brins à la taille réelle, invisibles depuis la caméra haute ; agrandis, toujours à peine lisibles, et les mipmaps effaçaient les cartes alpha au-delà de quelques mètres.
+- **Solution** : seuil alpha abaissé (0,22) avec alpha to coverage ; touffes plus denses ; surtout une tache d'herbe peinte au sol sous chaque touffe (nouveau canal B de la couche de reprise). Version sèche fabriquée à partir de la texture sèche du même pack.
+- **Coût** : niveau 3 de 452 k à 549 k triangles au pire point de vue (+4 à +10 draw calls) après abandon de la variante la plus lourde ; densités 90, 60 et 190 touffes selon le niveau. `?grass=0` pour comparer sur le S23.
+- **Correctif au passage** : `def.terrain` était modifié en place par `buildLevel` ; à chaque relance, les ombres de contact se peignaient une fois de plus. Le terrain reçoit maintenant une copie.
+- **Vérification** : parcours des trois niveaux gagnés, parité, destruction, changement de niveau, démembrement, factions au vert.
+- **Limites** : pas d'herbe sur les dalles des trottoirs (maillage à part, sans couche de reprise) en dehors des brins ; les brins ne plient pas au passage.
 
 ### 2026-12-10 — v0.20.0 : démembrement
 

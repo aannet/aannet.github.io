@@ -70,7 +70,7 @@ export class Game {
     this.cc.setApplyImpulsesToDynamicBodies(true);
     this.cc.setCharacterMass(75);
     this.cc.setSlideEnabled(true);
-    this.terrain = new Terrain(def.terrain);
+    this.terrain = new Terrain({ ...def.terrain }); // copie : buildLevel enveloppe paintMarks/paintGrowth, sans empiler les enveloppes à chaque relance
     const hAt = (x, z) => this.terrain.heightAt(x, z);
     this.fx.ground = hAt;
     this.psx = this.psx || new PSXKit(this.assets.psx);

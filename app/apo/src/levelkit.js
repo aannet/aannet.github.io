@@ -78,6 +78,17 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
     const marks = T.paintMarks;
     terrain.spec.paintMarks = (x, P) => { marks?.(x, P); paintContact(x, P, contactList(def, foot)); };
   }
+  // herbe repoussée : touffes 3D + tache d'herbe au sol (canal B de la couche de reprise), sinon les brins fins ne se lisent pas de la caméra haute
+  const grass = def.grass ? grassPatches(def.grass, def.nav, b.colliders) : [];
+  if (grass.patches?.length) {
+    const growth = T.paintGrowth;
+    terrain.spec.paintGrowth = (x, P) => {
+      growth?.(x, P);
+      x.filter = `blur(${P.s(0.5)}px)`; x.globalCompositeOperation = 'lighten';
+      for (const g of grass.patches) { x.fillStyle = `rgba(0,0,255,${0.55 + 0.4 * hash2(g.x, g.z)})`; x.beginPath(); x.ellipse(P.x(g.x), P.z(g.z), P.s(g.R * 1.25), P.s(g.R * (0.8 + 0.5 * hash2(g.z, g.x))), hash2(g.x, 3) * 3, 0, 6.28); x.fill(); }
+      x.filter = 'none'; x.globalCompositeOperation = 'source-over';
+    };
+  }
   if (night) terrain.spec.glow = lights.map((l) => ({ x: l.x, z: l.z, r: night.poolRadius ?? 5, color: night.lamp ?? [1, 0.78, 0.48], a: night.poolStrength ?? 0.9 }));
   root.add(terrain.build(scene, phys));
 
@@ -91,7 +102,8 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   const decorMat = decorMaterial();
   for (const m of b.meshes(decorMat)) { m.castShadow = true; m.receiveShadow = true; root.add(m); } // tranches de 16 m, cullées
   for (const m of firMeshes(firs)) root.add(m);
-  if (def.scenery) { const P = propMeshes(def.scenery, hAt); for (const m of P.meshes) root.add(m); b.colliders.push(...P.colliders); } // props photo CC0
+  const scenery = [...(def.scenery || []), ...grass];
+  if (scenery.length) { const P = propMeshes(scenery, hAt); for (const m of P.meshes) root.add(m); b.colliders.push(...P.colliders); } // props photo CC0
   for (const m of firMeshes(bushes, FIR.bushes)) root.add(m);
   const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
@@ -147,4 +159,33 @@ export function paintContact(x, P, list) {
     g.addColorStop(0, `rgba(12,11,10,${a})`); g.addColorStop(0.55, `rgba(12,11,10,${a * 0.8})`); g.addColorStop(1, 'rgba(12,11,10,0)');
     x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
   }
+}
+
+// Herbe qui a repoussé ici et là : touffes groupées (fraîches ou sèches), surtout le long des bords des zones praticables
+// (bordures, pieds de murs), jamais dans un collider. def.grass = { count, seed, dry (part sèche), areas? [x0, z0, x1, z1][] }
+export function grassPatches({ count = 120, seed = 1, dry = 0.4, areas }, nav, colliders) {
+  const rects = areas || nav?.walkable || [], out = [];
+  out.patches = [];
+  if (!rects.length) return out;
+  const blocked = (x, z) => colliders.some(([cx, , cz, hx, , hz, ry]) => {
+    const c = Math.cos(ry || 0), s = Math.sin(ry || 0), dx = x - cx, dz = z - cz;
+    return Math.abs(dx * c - dz * s) < hx + 0.25 && Math.abs(dx * s + dz * c) < hz + 0.25;
+  });
+  for (let i = 0; i < count; i++) {
+    const [x0, z0, x1, z1] = rects[Math.floor(hash2(i, seed) * rects.length) % rects.length];
+    let x = x0 + hash2(seed, i) * (x1 - x0), z = z0 + hash2(i, seed + 7) * (z1 - z0);
+    if (hash2(i, seed + 1) < 0.55) { // le long d'un bord : l'herbe pousse là où personne ne marche
+      const e = Math.floor(hash2(i, seed + 2) * 4), m = 0.2 + hash2(i, seed + 3) * 0.7;
+      if (e === 0) x = x0 + m; else if (e === 1) x = x1 - m; else if (e === 2) z = z0 + m; else z = z1 - m;
+    }
+    if (blocked(x, z)) continue;
+    const k = 6 + Math.floor(hash2(i, seed + 4) * 7), R = 0.45 + hash2(i, seed + 5) * 0.8, p = hash2(i, seed + 6) < dry ? 'grass_dry' : 'grass_medium_02';
+    out.patches.push({ x, z, R });
+    for (let j = 0; j < k; j++) {
+      const a = hash2(j, i + seed) * 6.283, d = R * Math.sqrt(hash2(i + seed, j)), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (blocked(px, pz)) continue;
+      out.push({ p, x: px, z: pz, v: [3, 4, 0][j % 3], h: (0.8 + hash2(i, j + 9) * 0.5) * (1.15 - 0.4 * d / R), yaw: a * 3, shadow: false }); // variantes légères (200-300 tris) ; la tache au sol fait la lecture de loin
+    }
+  }
+  return out;
 }
