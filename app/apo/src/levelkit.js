@@ -5,6 +5,7 @@ import { Builder, building, KIT } from './kit.js';
 import { NavGrid } from './navgrid.js';
 import { STRUCT } from './structures.js';
 import { coverFoot } from './covers.js';
+import { FIR, firMeshes } from './fir.js';
 import { buildPickups } from './pickups.js';
 
 // Chargeur générique : construit un niveau à partir de sa définition (données + build() optionnel).
@@ -15,6 +16,7 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   const b = new Builder(), root = new THREE.Group(); scene.add(root);
   const hAt = (x, z) => terrain.heightAt(x, z), gAt = (x, z) => terrain.groundAt(x, z);
   const foot = []; // empreintes au sol {x, z, yaw, hl, hw, a} : ombres de contact, dégagement de la végétation
+  const firs = []; // essai ?tree=fir : arbres du kit remplacés par des sapins instanciés
   const night = def.ambiance?.night, lights = []; // nuit : lampadaires allumés (lumière peinte au sol + halos, sans vraie lumière)
   const ctx = {
     b, root, phys, dest, terrain, psx, hAt, gAt, foot, def,
@@ -46,7 +48,11 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
       if (d.clear && !ctx.clear(d.x, d.z, d.clear)) return;
       const k = d.psx ? null : KIT[d.k], f = d.walk ? hAt : gAt, y = d.y ?? (d.low ? ctx.low(f, d.x, d.z, d.low) : f(d.x, d.z));
       if (d.psx) ctx.put(d.psx, d.x, d.z, { rotY: d.yaw || 0, y });
-      else {
+      else if (d.k === 'tree' && FIR.ready) {
+        const sc = d.scale ?? 1, seed = d.seed ?? 0;
+        firs.push({ x: d.x, y, z: d.z, h: 6.2 * sc * (0.85 + 0.3 * hash2(seed, 9)), rot: hash2(seed, 4) * 6.28, v: seed });
+        b.colliders.push([d.x, y + 1.3 * sc, d.z, 0.16 * sc, 1.3 * sc, 0.16 * sc, 0]);
+      } else {
         if (d.k === 'lamp' && night) { d = { ...d, lit: true }; lights.push({ x: d.x + (d.dir ?? 1) * 1.35, y: y + 5.15, z: d.z }); }
         k.make(b, d.x, y, d.z, d);
       }
@@ -81,6 +87,7 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
   psx.build(root);
   const decorMat = decorMaterial();
   for (const m of b.meshes(decorMat)) { m.castShadow = true; m.receiveShadow = true; root.add(m); } // tranches de 16 m, cullées
+  for (const m of firMeshes(firs)) root.add(m);
   const litMesh = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), b.lit); if (litMesh) root.add(litMesh); // lampes, fumigène
   for (const [x, y, z, hx, hy, hz, ry] of b.colliders) phys.addStaticBox(x, y, z, hx, hy, hz, ry);
 

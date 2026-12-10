@@ -14,6 +14,8 @@ const grain = (x, s, base, amp, n, sz = 2) => {
   for (let i = 0; i < n; i++) { const v = base + (Math.random() - 0.5) * amp | 0; x.fillStyle = `rgb(${v},${v},${v - 2})`; x.fillRect(Math.random() * s, Math.random() * s, sz, sz); }
 };
 let TERRAIN_TEX = null;
+// textures photo du sol (CC0, ?tex=photo) : { asphalt, grass } posées par main.js avant le premier niveau
+export const PHOTO = { asphalt: null, grass: null };
 const _n = new THREE.Vector3();
 // Simplification du terrain (meshoptimizer, chargé au démarrage par main.js) : erreur absolue en mètres
 function simplifyTerrain(geo, err) {
@@ -114,24 +116,42 @@ export class Terrain {
     }
     const glTex = new THREE.CanvasTexture(gl); glTex.flipY = false; glTex.colorSpace = THREE.SRGBColorSpace;
     const mkTex = new THREE.CanvasTexture(mk); mkTex.flipY = false; mkTex.colorSpace = THREE.SRGBColorSpace; mkTex.anisotropy = 4;
-    const tx = TERRAIN_TEX ||= { a: TEX.asphalt(), c: TEX.concrete(), g: TEX.grass() }; // textures de session
+    const photo = !!PHOTO.asphalt;
+    TERRAIN_TEX ||= { a: TEX.asphalt(), c: TEX.concrete(), g: TEX.grass() }; // textures de session
+    const tx = photo ? { a: PHOTO.asphalt, c: TERRAIN_TEX.c, g: PHOTO.grass || TERRAIN_TEX.g } : TERRAIN_TEX;
     for (const t of Object.values(tx)) t.userData.shared = true;
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    if (photo) mat.defines = { APO_PHOTO: '' };
     const u = {
       uMat: { value: matTex }, uMarks: { value: mkTex }, uGlow: { value: glTex }, uA: { value: tx.a }, uC: { value: tx.c }, uG: { value: tx.g },
       uOrigin: { value: new THREE.Vector2(this.x0, this.z0) }, uSize: { value: new THREE.Vector2(W, D) },
     };
-    patchShader(mat, 'apo-terrain', {
+    patchShader(mat, photo ? 'apo-terrain-photo' : 'apo-terrain', {
       uniforms: u,
       vertex: [['#include <common>', '#include <common>\nvarying vec3 vW;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;']],
       fragment: [
         ['#include <common>', `#include <common>
-varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2 uOrigin, uSize;`],
+varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2 uOrigin, uSize;
+#ifdef APO_PHOTO
+float apoH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float apoN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(apoH(i), apoH(i + vec2(1, 0)), f.x), mix(apoH(i + vec2(0, 1)), apoH(i + 1.), f.x), f.y); }
+#endif`],
         ['#include <map_fragment>', `
   vec2 mu = (vW.xz - uOrigin) / uSize;
   vec3 w = texture2D(uMat, mu).rgb; w /= max(.001, w.r + w.g + w.b);
+#ifdef APO_PHOTO
+  // photo tuilée tous les 2,2 m (asphalte) et 2,5 m (herbe) ; deux tirages tournés de 90° mêlés par un bruit large : la répétition ne se voit plus
+  vec2 p = vW.xz; float an = smoothstep(.35, .65, apoN(p * .11));
+  vec3 ca = mix(texture2D(uA, p * .45).rgb, texture2D(uA, vec2(p.y, -p.x) * .45 + .37).rgb, an);
+  vec3 cg = mix(texture2D(uG, p * .4).rgb, texture2D(uG, vec2(-p.y, p.x) * .4 + .61).rgb, an);
+  cg = mix(vec3(dot(cg, vec3(.3, .55, .15))), cg, .75) * vec3(.9, 1.04, 1.); // herbe sèche moins orangée
+  vec3 c = ca * .88 * w.r + texture2D(uC, p * .5).rgb * w.g + cg * w.b;
+  c *= .86 + .28 * apoN(p * .045);
+#else
   vec3 c = texture2D(uA, vW.xz * .22).rgb * w.r + texture2D(uC, vW.xz * .5).rgb * w.g + texture2D(uG, vW.xz * .3).rgb * w.b;
   c *= .9 + .2 * texture2D(uA, vW.xz * .031).r;
+#endif
   vec4 m = texture2D(uMarks, mu);
   diffuseColor.rgb = mix(c, m.rgb, m.a);`],
         ['#include <opaque_fragment>', 'outgoingLight += texture2D(uGlow, (vW.xz - uOrigin) / uSize).rgb * diffuseColor.rgb * 2.2;\n#include <opaque_fragment>'],

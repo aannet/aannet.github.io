@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.13.3, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.13.4 (essai CC0 sur `?tex=photo&tree=fir`, en attente de verdict), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -57,12 +57,22 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
-| D-22 | 2026-12-10 | Test de textures photo CC0 (Poly Haven, ambientCG) sur le sol et les façades du niveau 1 | Autre levier de réalisme que l'heure du jour | Demandé ; bloqué tant que les domaines ne sont pas autorisés dans la session |
+| D-22 | 2026-12-10 | Test d'assets photo CC0 Poly Haven fournis par Alec : asphalte, herbe, sapin (v0.13.4, `?tex=photo&tree=fir`) | Autre levier de réalisme que l'heure du jour | Essai en ligne, verdict attendu |
 | D-21 | 2026-12-10 | Maquette « crépuscule après la pluie » (v0.13.1, v0.13.2) : no-go, code retiré (v0.13.3) | Trop sombre en vue de jeu, même après renforcement du contraste | No-go ; essai conservé sous le tag git `essai-da-crepuscule` |
 
 ---
 
 ## Entrées
+
+### 2026-12-10 — v0.13.4 : essai d'assets photo CC0
+
+- **Contexte** : les sites Poly Haven et ambientCG ne sont pas joignables depuis la session ; Alec a fourni trois packs Poly Haven (asphalt_02, sparse_grass, fir_tree_01).
+- **Action** :
+  - sol : asphalte et herbe photo en WebP 1K, anti-répétition par deux tirages tournés, herbe sèche désaturée vers le vert ;
+  - arbres : sapin traité hors ligne avec Blender en Python (bpy installé dans la session). Le LOD2 Poly Haven fait 55 à 70 k triangles : 1 carte d'aiguilles sur 6 gardée et agrandie, tronc décimé, 1 branche sur 4, soit environ 5 k triangles. Instancié par tranches de 16 m, ombre portée par les aiguilles seules.
+- **Mesures** (niveau 1, quatre points du parcours) : +80 à +100 k triangles, +13 à +16 draw calls ; téléchargement +0,8 Mo pour l'essai complet.
+- **Constat** : l'asphalte gagne en matière (fissures, grain) ; les sapins sont nettement plus crédibles que les arbres low-poly, mais font ressortir les buissons et les façades restés en low-poly. L'herbe sèche donne un ton d'abandon.
+- **Suite** : verdict d'Alec sur S23. En cas de go : décliner les textures au béton et aux façades, remplacer les buissons, LOD ou imposteur pour les sapins lointains.
 
 ### 2026-12-10 — v0.13.3 : no-go sur le crépuscule, journal
 

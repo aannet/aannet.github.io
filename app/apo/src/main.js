@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { initTerrainSimplifier } from './terrain.js';
+import { initTerrainSimplifier, PHOTO } from './terrain.js';
+import { loadFir } from './fir.js';
 import { initPhysics } from './physics.js';
 import { loadAssets } from './assets.js';
 import { Game } from './game.js';
@@ -54,6 +55,8 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   const boot = async () => {
     try {
       await initPhysics(); await initTerrainSimplifier();
+      if (new URLSearchParams(location.search).get('tex') === 'photo') await loadPhotoTextures(renderer); // essai D-22 : sol en textures photo CC0
+      if (new URLSearchParams(location.search).get('tree') === 'fir') await loadFir(renderer).catch((e) => console.warn('sapins indisponibles', e)); // essai D-22 : sapins CC0
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);
@@ -140,4 +143,11 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud.toast('Affichage perdu, rechargement…'); });
   renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
   boot();
+}
+
+// Textures photo du sol (Poly Haven, CC0), chargées seulement pour l'essai ?tex=photo
+async function loadPhotoTextures(renderer) {
+  const L = new THREE.TextureLoader(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const get = async (f) => { const t = await L.loadAsync('assets/tex/' + f); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.userData.shared = true; return t; };
+  try { [PHOTO.asphalt, PHOTO.grass] = await Promise.all([get('asphalt.webp'), get('grass.webp')]); } catch (e) { console.warn('textures photo indisponibles', e); }
 }
