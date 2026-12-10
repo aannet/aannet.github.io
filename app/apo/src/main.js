@@ -45,7 +45,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     LEVELS.forEach((L, i) => {
       const bt = document.createElement('button'); bt.className = 'ghost' + (i === cur ? ' sel' : ''); bt.disabled = i > unlocked;
       bt.textContent = `${i + 1}. ${L.name}`;
-      bt.addEventListener('click', () => { if (i === cur || !game) return; cur = i; game.start(LEVELS[cur]); game.state = 'menu'; game.hasNext = cur < LEVELS.length - 1; renderLevels(); });
+      bt.addEventListener('click', () => { if (i === cur || !game) return; cur = i; game.start(LEVELS[cur]); game.state = 'menu'; renderLevels(); });
       box.appendChild(bt);
     });
   };
@@ -66,8 +66,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       loadTxt.textContent = 'Prêt';
       $('btnPlay').disabled = false;
       // Une première partie en arrière-plan sert de décor au menu
-      game.start(level); game.state = 'menu'; window.__L2 = LEVELS[1]; // test : bascule de niveau
-      game.hasNext = cur < LEVELS.length - 1;
+      game.levels = LEVELS; game.start(level); game.state = 'menu';
       game.onWin = () => { if (cur + 1 > unlocked && cur + 1 < LEVELS.length) { unlocked = cur + 1; store.set('apo.progress', unlocked); renderLevels(); } };
       renderLevels();
       requestAnimationFrame(loop);
@@ -119,7 +118,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   $('btnRestart').addEventListener('click', play);
   $('btnNext').addEventListener('click', () => { // niveau suivant : construit puis joué tout de suite
     if (cur + 1 >= LEVELS.length) return;
-    cur++; game.start(LEVELS[cur]); game.state = 'menu'; game.hasNext = cur < LEVELS.length - 1; renderLevels(); play();
+    cur++; game.start(LEVELS[cur]); game.state = 'menu'; renderLevels(); play();
   });
   $('btnQuality').addEventListener('click', () => {
     quality = quality === 'high' ? 'low' : 'high';

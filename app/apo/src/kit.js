@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hash2 } from './terrain.js';
+import { hash2 } from './noise.js';
 
 // Kit de décor procédural : tout est en couleurs de sommets, fusionné par le niveau.
 

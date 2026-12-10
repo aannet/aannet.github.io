@@ -1,6 +1,6 @@
 // Niveau 2 « Les Halles, de nuit » (maquette) : uniquement des données.
 // Une rue droite qui descend doucement vers une place, des pillards retranchés au-delà, extraction au fumigène.
-import { smooth, vnoise } from '../terrain.js';
+import { smooth, vnoise } from '../noise.js';
 import { encounter } from '../director.js';
 
 const ground = (x, z) => {

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { decorMaterial } from './proctex.js';
-import { hash2 } from './terrain.js';
+import { hash2 } from './noise.js';
 import { Builder, building, KIT } from './kit.js';
 import { NavGrid } from './navgrid.js';
+import { STRUCT } from './structures.js';
+import { coverFoot } from './covers.js';
 import { buildPickups } from './pickups.js';
 
 // Chargeur générique : construit un niveau à partir de sa définition (données + build() optionnel).
@@ -39,16 +41,23 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
       if (shadow) foot.push({ x, z, yaw, hl: 2.9, hw: 1.35, a: 0.68 });
     },
     // objet du kit procédural : { k: 'lamp', x, z, yaw, ... } ; y = sol (ou point bas avec low: r)
+    // ou pièce PSX : { psx: 'wood_pile', x, z, yaw }. foot: empreinte (a: 0 = dégagement sans ombre), then: posé seulement si celui-ci l'est
     decor(d) {
       if (d.clear && !ctx.clear(d.x, d.z, d.clear)) return;
-      const k = KIT[d.k], f = d.walk ? hAt : gAt, y = d.y ?? (d.low ? ctx.low(f, d.x, d.z, d.low) : f(d.x, d.z));
-      if (d.k === 'lamp' && night) { d = { ...d, lit: true }; lights.push({ x: d.x + (d.dir ?? 1) * 1.35, y: y + 5.15, z: d.z }); }
-      k.make(b, d.x, y, d.z, d);
-      if (k.foot) foot.push({ x: d.x, z: d.z, yaw: d.yaw || 0, ...k.foot });
+      const k = d.psx ? null : KIT[d.k], f = d.walk ? hAt : gAt, y = d.y ?? (d.low ? ctx.low(f, d.x, d.z, d.low) : f(d.x, d.z));
+      if (d.psx) ctx.put(d.psx, d.x, d.z, { rotY: d.yaw || 0, y });
+      else {
+        if (d.k === 'lamp' && night) { d = { ...d, lit: true }; lights.push({ x: d.x + (d.dir ?? 1) * 1.35, y: y + 5.15, z: d.z }); }
+        k.make(b, d.x, y, d.z, d);
+      }
+      const fp = d.foot ?? k?.foot;
+      if (fp) foot.push({ x: d.x, z: d.z, yaw: d.yaw || 0, ...fp });
+      if (d.then) ctx.decor(d.then);
     },
   };
 
   def.build?.(ctx);
+  for (const st of def.structures || []) STRUCT[st.k](b, st, ctx);
   for (const d of def.decor || []) ctx.decor(d);
   for (const w of def.wrecks || []) ctx.wreck(w);
   for (const [names, x0, z0, x1, z1, o] of def.runs || []) ctx.run(names, x0, z0, x1, z1, o);
@@ -113,19 +122,14 @@ export function streetRow(b, gAt, { side, x, depth = 7, z0, z1, w = [5, 4], h = 
 
 function contactList(def, foot) {
   const out = [...foot];
-  for (const c of def.covers || []) {
-    const yaw = c.yaw ?? 0;
-    if (c.type === 'car') out.push({ x: c.x, z: c.z, yaw, hl: 2.9, hw: 1.35, a: 0.68 });
-    else if (c.type === 'sandbags') out.push({ x: c.x, z: c.z, yaw, hl: (c.len || 5) * 0.31 + 0.5, hw: 0.65, a: 0.45 });
-    else if (c.type === 'concrete') out.push({ x: c.x, z: c.z, yaw, hl: 1.6, hw: 0.7, a: 0.45 });
-    else if (c.type === 'crate') out.push({ x: c.x + (c.dx || 0) * 0.5 * Math.cos(yaw), z: c.z - (c.dx || 0) * 0.5 * Math.sin(yaw), yaw, hl: 1.4, hw: 0.85, a: 0.42 });
-  }
+  for (const c of def.covers || []) { const f = coverFoot(c); if (f) out.push(f); }
   for (const [x, z] of def.barrels || []) out.push({ x, z, yaw: 0, hl: 0.55, hw: 0.55, a: 0.4 });
   return out;
 }
 // ombre de contact : ellipse douce peinte dans la carte de marquages (tient lieu d'ombre en qualité économie)
 export function paintContact(x, P, list) {
   for (const { x: cx, z: cz, yaw, hl, hw, a } of list) {
+    if (!(a > 0)) continue;
     x.save(); x.translate(P.x(cx), P.z(cz)); x.rotate(-yaw); x.scale(P.s(hl), P.s(hw));
     const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0, `rgba(12,11,10,${a})`); g.addColorStop(0.55, `rgba(12,11,10,${a * 0.8})`); g.addColorStop(1, 'rgba(12,11,10,0)');

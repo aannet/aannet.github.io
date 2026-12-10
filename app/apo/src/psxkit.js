@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { patchShader } from './shader.js';
 
 // Bibliothèque des pièces PSX (CC0 : murs et clôtures de valsekamerplant, voitures de GGBot).
 // Décor statique : un InstancedMesh par (pièce, primitive), quel que soit le nombre de placements.
@@ -10,9 +11,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 function carMat(mat, tint) {
   const m = mat.clone(); m.color.setScalar(tint);
   m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.13, 0.12, 0.11);'); };
-  m.customProgramCacheKey = () => 'psx-car-inside';
-  return m;
+  return patchShader(m, 'psx-car-inside', { fragment: [['#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.13, 0.12, 0.11);']] });
 }
 
 export class PSXKit {

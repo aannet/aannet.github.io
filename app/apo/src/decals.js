@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { rng } from './proctex.js';
+import { rng, atlasCanvas, canvasTexture } from './canvas.js';
+import { patchShader, tileUv } from './shader.js';
 
 // Décalques persistants (sang, impacts de balles, brûlures) : un seul InstancedMesh de quads,
 // atlas de 8 tuiles (6 taches de sang différentes, trou de balle, brûlure), tampon circulaire.
@@ -47,16 +48,8 @@ function scorch(x, r) {
 }
 
 function atlas() {
-  const cv = document.createElement('canvas'); cv.width = T * 4; cv.height = T * 2;
-  const x = cv.getContext('2d');
-  for (let t = 0; t < 8; t++) {
-    x.save(); x.translate((t % 4) * T, (1 - Math.floor(t / 4)) * T); x.beginPath(); x.rect(0, 0, T, T); x.clip();
-    const r = rng(500 + t * 31);
-    if (t <= 5) bloodSplat(x, r, t); else if (t === 6) hole(x, r); else scorch(x, r);
-    x.restore();
-  }
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return tex;
+  const c = atlasCanvas(4, 2, T, (x, t) => { const r = rng(500 + t * 31); if (t <= 5) bloodSplat(x, r, t); else if (t === 6) hole(x, r); else scorch(x, r); });
+  return canvasTexture(c);
 }
 
 export class Decals {
@@ -68,10 +61,7 @@ export class Decals {
     this.gen = new Uint32Array(max);
     this.map = atlas();
     const mat = new THREE.MeshLambertMaterial({ map: this.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTile;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = vMapUv * vec2(0.25, 0.5) + vec2(mod(aTile, 4.0) * 0.25, floor(aTile / 4.0) * 0.5);');
-    };
+    patchShader(mat, 'apo-decals', { vertex: tileUv(4, 2) });
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1;
     this.mesh.setColorAt(0, _c.set(0xffffff));

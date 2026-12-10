@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
-import { G, groups, ALL, COVER_HP, PHYS_BUDGET, BARREL } from './config.js';
+import { G, groups, ALL, PHYS_BUDGET, BARREL } from './config.js';
+import { COVERS, coverYaw } from './covers.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { coverAtlas, atlasMaterial, TILE } from './coverTex.js';
+import { hash3 } from './noise.js';
 
 // Couverts pré-fracturés en blocs (un seul InstancedMesh pour tous les blocs),
 // débris dynamiques, accessoires poussables et barils explosifs.
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const _e = new THREE.Euler();
-const hash3 = (x, y, z) => { const s = Math.sin(Math.round(x * 40) * 12.9898 + Math.round(y * 40) * 78.233 + Math.round(z * 40) * 37.719) * 43758.5453; return s - Math.floor(s); };
+
 
 export class Destruction {
   constructor(scene, phys, heightAt = () => 0, psx = null) {
@@ -44,54 +46,24 @@ export class Destruction {
 
   // ---------- Couverts ----------
   // spec: {type, x, z, yaw (radians, orientation libre), ...}. Tout est calculé dans le repère local du couvert.
+  // Couvert destructible décrit par le registre COVERS (src/covers.js) : blocs instanciés ou voiture PSX en sections
   addCover(spec) {
-    const baseY = this.heightAt(spec.x, spec.z);
-    const yaw = spec.yaw ?? (spec.rot ? Math.PI / 2 : 0);
+    const T = COVERS[spec.type]; if (!T) { console.warn('couvert inconnu', spec.type); return null; }
+    const baseY = this.heightAt(spec.x, spec.z), yaw = coverYaw(spec);
     const cover = { type: spec.type, chunks: [], x: spec.x, z: spec.z, baseY, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw) };
     const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     const toWorld = (lx, lz) => [spec.x + lx * cover.cos + lz * cover.sin, spec.z - lx * cover.sin + lz * cover.cos];
-    const register = (ch) => { this.phys.owner.set(ch.col.handle, { type: 'chunk', chunk: ch }); cover.chunks.push(ch); this.chunks.push(ch); };
-    const tile = TILE[spec.type] ?? TILE.plain;
+    const register = (ch) => {
+      ch.col = this.phys.addStaticBox(ch.pos.x, ch.pos.y, ch.pos.z, ch.half.x, ch.half.y, ch.half.z, yaw, G.COVER); ch.state = 'fixed';
+      this.phys.owner.set(ch.col.handle, { type: 'chunk', chunk: ch }); cover.chunks.push(ch); this.chunks.push(ch);
+    };
     const add = (lx, ly, lz, sx, sy, sz, color) => {
-      const [wx, wz] = toWorld(lx, lz);
-      const pos = new THREE.Vector3(wx, ly + baseY, wz);
-      const idx = this._boxInstance(color, sx, sy, sz, pos, quat, tile);
-      const col = this.phys.addStaticBox(wx, ly + baseY, wz, sx / 2, sy / 2, sz / 2, yaw, G.COVER);
-      register({ cover, idx, pos, quat, lpos: new THREE.Vector3(lx, ly, lz), lsize: new THREE.Vector3(sx, sy, sz), half: new THREE.Vector3(sx / 2, sy / 2, sz / 2), hp: COVER_HP[spec.type], hp0: COVER_HP[spec.type], color, col, state: 'fixed' });
+      const [wx, wz] = toWorld(lx, lz), pos = new THREE.Vector3(wx, ly + baseY, wz);
+      const idx = this._boxInstance(color, sx, sy, sz, pos, quat, T.tile);
+      register({ cover, idx, pos, quat, lpos: new THREE.Vector3(lx, ly, lz), lsize: new THREE.Vector3(sx, sy, sz), half: new THREE.Vector3(sx / 2, sy / 2, sz / 2), hp: T.hp, hp0: T.hp, color });
     };
     const jit = (c, a = 0.08) => _c.set(c).offsetHSL(0, 0, (Math.random() - 0.5) * a).getHex();
-    if (spec.type === 'sandbags') {
-      const n = spec.len || 5, L = 0.62, H = 0.34, D = 0.5;
-      for (let r = 0; r < 3; r++) for (let i = 0; i < n - (r === 2 ? 1 : 0); i++) {
-        const off = r % 2 ? L / 2 : 0;
-        add((i - (n - 1) / 2) * L + off, H / 2 + r * H, 0, L * 0.97, H * 0.95, D - r * 0.05, jit(0xc4b696, 0.1));
-      }
-    } else if (spec.type === 'crate') {
-      const stack = spec.stack || 1;
-      for (let s = 0; s < stack; s++) {
-        const ox = (spec.dx || 0) * s;
-        for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++)
-          add(ox + (a - 0.5) * 0.5, 0.25 + b * 0.5, (c - 0.5) * 0.5, 0.49, 0.49, 0.49, jit(0xd6ccbc, 0.12));
-      }
-    } else if (spec.type === 'concrete') {
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++)
-        add((i - 1.5) * 0.6, 0.27 + j * 0.52, 0, 0.59, 0.51 - j * 0.04, 0.6 - j * 0.12, jit(0xc6c2ba, 0.06));
-    } else if (spec.type === 'car') {
-      // voiture PSX d'un seul tenant, 3 sections destructibles (arrière, habitacle, avant) :
-      // une section détruite s'écrase sur place (pas de coque creuse qui s'envole)
-      const model = this.psx.carPieces(spec.model || 'car1', spec.tint ?? 0.8);
-      const car = model.whole(); car.position.set(spec.x, baseY, spec.z); car.quaternion.copy(quat); this.root.add(car);
-      cover.car = car;
-      for (const pc of model.pieces) {
-        if (pc.bb.isEmpty()) continue;
-        const c = pc.bb.getCenter(new THREE.Vector3()), size = pc.bb.getSize(new THREE.Vector3());
-        const [wx, wz] = toWorld(c.x, c.z);
-        const pos = new THREE.Vector3(wx, baseY + c.y, wz);
-        const half = size.clone().multiplyScalar(0.5);
-        const col = this.phys.addStaticBox(wx, pos.y, wz, half.x, half.y, half.z, yaw, G.COVER);
-        register({ cover, idx: -1, car, sec: [pc.bb.min.x, pc.bb.max.x], pos, quat, lpos: c, lsize: size, half, hp: COVER_HP.car, hp0: COVER_HP.car, color: 0xffffff, col, state: 'fixed' });
-      }
-    }
+    T.build({ add, jit, spec, dest: this, cover, baseY, quat, toWorld, register, hp: T.hp });
     this.covers.push(cover);
     return cover;
   }

@@ -49,7 +49,7 @@
 - [x] v0.11.0 : optimisations rapides (terrain en tranches simplifié, décor en tranches, culling et squelettes des personnages, Jouer instantané, HUD)
 - [ ] Optimisations suivantes : patchs d'allocation Rapier (figer la version), uploads partiels, LOD zombies, murs PSX en DataArrayTexture, ombres statiques bakées (prérequis nuit)
 - [x] v0.12.0 : migration multi-niveaux (étapes 1 à 4, 7 et 8 de `docs/revue-architecture-v0.10.2.md`) : code mort retiré, directeur de script, chargeur générique, niveaux en modules, minuteurs en temps de jeu, nuit par lumière peinte, campagne avec progression ; niveau 2 « Les Halles, de nuit »
-- [ ] Reste de la migration : étape 5 (helpers canvas/bruit communs à coverTex, proctex, decals, terrain), étape 6 (décor du niveau 1 en données : murs de fosse, quai, escalier, entrepôt, conteneurs comme structures du kit), étape 9 (registre des couverts), retrait des cales flow3
+- [x] v0.13.0 : fin de la migration : étape 5 (noise.js, canvas.js, shader.js communs à coverTex, proctex, decals, terrain, psxkit, assets), étape 6 (décor du niveau 1 en données, registre de structures, empreintes à la place de FURNITURE, ombres de contact automatiques), étape 9 (registre des couverts, tuile jute des sacs de sable rétablie), cales de test retirées (tests pilotés par le directeur, `game.hasNext` déduit de `game.levels`)
 - [ ] Suite de la revue (`docs/revue-level-design-v0.5.1.md`) : munitions moins abondantes, bâtiments plus profonds (îlots), camp des pillards sur le quai
 - [ ] Barrières routières PSX (pack « PSX style barriers » du même auteur) si fourni
 - [ ] Glissade au sol avec les clips Slide de UAL2 à la place de la roulade

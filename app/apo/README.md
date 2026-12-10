@@ -1,6 +1,6 @@
 # APO — README de reprise
 
-Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.12.0** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné, architecture multi-niveaux, niveau 2 de nuit, campagne, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
+Shooter à la 3e personne, survival zombie à couverture façon Gears of War, jouable sur téléphone dans une page web. Version **0.13.0** (M0 + M1, glissade, terrain en relief, niveau 1 redessiné, architecture multi-niveaux achevée (décor en données, registres de structures et de couverts), niveau 2 de nuit, campagne, textures voitures HD, corrections de la revue level design `docs/revue-level-design-v0.5.1.md`, couverts texturés, éclairage contrasté, escalier de flanc du quai, nouvelle fin de niveau, décor texturé, sang et impacts persistants, voitures froissées par les explosions, fusil à canon scié). Brief : `BRIEF.md`. Feuille de route : `ROADMAP.md`.
 
 ## Lancer
 
@@ -38,20 +38,25 @@ Depuis la v0.12.0, le moteur ne connaît plus aucun niveau : un niveau est un mo
 src/
   levels/
     index.js      ordre de la campagne (LEVELS)
-    l1.js         « La côte Marceau » : données + build(ctx) pour le décor encore procédural (fosse, quai, entrepôt, façades)
+    l1.js         « La côte Marceau » : données (structures, épaves, clôtures, mobilier, couverts, script) + build(ctx) réduit aux façades qui suivent la pente
     l2.js         « Les Halles, de nuit » : données seules (aucune fonction de construction)
   director.js     script de niveau : événements { id, when, do } ; conditions start | zone | after (+delay) | cleared | doorOpen | doorElapsed | all ;
                   actions objective | banner | toast | sfx | spawn (+group, dormant) | engage | openDoor (time, countdown) | win | call ;
                   encounter({ id, triggerZ, label, idle, raiders, spawn, wave2 }) génère les événements d'une rencontre type
-  levelkit.js     chargeur générique buildLevel(def, ctx) : build() du niveau, decor (KIT), wrecks, runs PSX, streetRows, terrain peint
+  levelkit.js     chargeur générique buildLevel(def, ctx) : build() du niveau, structures, decor (KIT ou pièce PSX, empreinte foot, then), wrecks, runs PSX, streetRows, terrain peint
                   (+ ombres de contact automatiques depuis les empreintes), couverts, barils, accessoires, fusion du décor en tranches,
                   portes (maillage + collider qui coulissent), ramassables, NavGrid ; nuit : lampadaires allumés et flaques de lumière
   navgrid.js      grille 1 m + champ de flux BFS, cellules étiquetées (openTag à l'ouverture d'une porte)
   pickups.js      ramassables (maillages, anneaux)
   kit.js          Builder (fusion, aMat, colliders, meshes() en tranches) + kit procédural (arbres, mobilier, façades…) + registre KIT
+  structures.js   registre STRUCT des structures paramétrées : box, collider, retainingWall, stairs, hazardStripe, bumpers, wheelStops,
+                  rollerDoor, warehouse, container, flare
+  covers.js       registre COVERS des couverts destructibles : build en blocs, PV, tuile d'atlas, empreinte au sol (coverFoot)
+  noise.js        hash2, hash3, vnoise, smooth, rng (LCG) ; canvas.js : canvas, canvasTexture, grain, blotches, cellNoise, vignette, atlasCanvas
+  shader.js       patchShader(mat, key, { uniforms, vertex, fragment }) et tileUv(cols, rows) : tous les shaders patchés passent par là
   psxkit.js       pièces PSX, voitures de couvert d'un seul tenant, épaves
   terrain.js      heightfield Rapier + sol peint (matières 2 px/m, marquages 8 px/m, lumière peinte 2 px/m la nuit), tranches simplifiées
-  destruction.js  couverts destructibles, débris, accessoires, barils, voitures froissées
+  destruction.js  couverts (délégués au registre COVERS), débris, accessoires, barils, voitures froissées
   actors.js       Hero, Walker, Raider ; ragdoll.js ragdoll articulé
   game.js         monde courant : start(def), boucle à pas fixe, caméra, combat (resolveHit, hitEnemy, explode), minuteurs after(s, fn),
                   ambiance (dont heroLight, toujours présente et éteinte le jour : le nombre de lumières ne change jamais)
@@ -60,7 +65,7 @@ src/
 
 ### Écrire un niveau
 
-Format (voir `levels/l2.js`, 90 lignes) : `id, name, endText, start {x, z, yaw}, ambiance {bg, fog, hemi, sun, exposure, night?}`, `terrain {x0, x1, z0, z1, res, curb, ground(x, z), sidewalk, sidewalks, paintMaterials, paintMarks, autoContact}`, `nav {bounds, walkable, blocked}`, `streetRows, runs, wrecks, decor, covers, barrels, props, pickups, fires, doors, emitters, script`, et `build(ctx)` facultatif. `ambiance.night` : `{ lamp: [r, g, b], poolRadius, poolStrength, halo, heroLight: { intensity, distance, color } }` allume les lampadaires du `decor`, peint leurs flaques de lumière dans le sol (coût fixe) et allume la lumière qui suit le héros.
+Format (voir `levels/l2.js`, 90 lignes) : `id, name, endText, start {x, z, yaw}, ambiance {bg, fog, hemi, sun, exposure, night?}`, `terrain {x0, x1, z0, z1, res, curb, ground(x, z), sidewalk, sidewalks, paintMaterials, paintMarks, autoContact}`, `nav {bounds, walkable, blocked}`, `structures, streetRows, runs, wrecks, decor, covers, barrels, props, pickups, fires, doors, emitters, script`, et `build(ctx)` facultatif. Une entrée de `decor` est `{ k: 'lamp', x, z, ... }` (registre KIT) ou `{ psx: 'wood_pile', x, z, yaw }` (pièce PSX) ; `clear: r` la saute si une empreinte est à moins de r + 1 m, `foot: { hl, hw, a }` déclare une empreinte (a = 0 : dégagement sans ombre), `then` pose un second objet seulement si le premier l'est. Nouvelle structure : une entrée dans `structures.js` ; nouveau couvert : une entrée dans `covers.js`. `ambiance.night` : `{ lamp: [r, g, b], poolRadius, poolStrength, halo, heroLight: { intensity, distance, color } }` allume les lampadaires du `decor`, peint leurs flaques de lumière dans le sol (coût fixe) et allume la lumière qui suit le héros.
 
 ### Campagne
 
@@ -68,7 +73,7 @@ Format (voir `levels/l2.js`, 90 lignes) : `id, name, endText, start {x, z, yaw},
 
 ### Tests de non-régression (`/home/claude/tools/tests/`, serveur `tools/srv.sh` sur 8765)
 
-`flow3.py` (dans `tools/`) parcours complet du niveau 1 (compteurs d'ennemis 19, 17, 3, 9, 8, 0), `flow-l2.py` niveau 2 jusqu'à la victoire, `campaign.py` enchaînement l1 → l2 et progression, `smoke-destruction.py`, `switch.py 8765` (mémoire GPU stable en alternant les niveaux), `parity.py` (colliders 399, cellules bloquées 2 983 pour l1), `measure.py 8765`. Les champs `game.encounters`, `gateT`, `gateOpen` sont des cales pour flow3.
+`flow4.py` parcours complet du niveau 1 (compteurs d'ennemis 19, 17, 3, 9, 8, 0, pilote le directeur : `director.byId`, `group('E1')`, `doors.get('gate')`), `flow-l2.py` niveau 2 jusqu'à la victoire, `campaign.py` enchaînement l1 → l2 et progression, `smoke-destruction.py`, `switch.py 8765` (mémoire GPU stable en alternant les niveaux), `parity.py` (colliders 399, cellules bloquées 2 983 pour l1), `measure.py 8765`, `objdump.py` (inventaire de scène à comparer entre deux builds).
 
 ## Fonctionnel
 

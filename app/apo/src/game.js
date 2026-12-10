@@ -121,11 +121,8 @@ export class Game {
     const e = kind === 'raider' ? new Raider(this, x, z) : new Walker(this, x, z, !!f, dormant);
     e.encounter = group; group.members.push(e); this.enemies.push(e); return e;
   }
-  // compat tests (tools/flow3.py) : anciens champs encounters / gateT / gateOpen
-  get encounters() { const d = this.director, e2 = d.group('E2'); if (!('wave2Done' in e2)) Object.defineProperty(e2, 'wave2Done', { get: () => d.byId.get('E2.wave2').done, set: (v) => { if (v) d.byId.get('E2.wave2').done = true; } }); return [d.group('E1'), e2]; }
-  get gateT() { const g = this.director.doors.get('gate'); return g.opening ? g.t : 0; }
-  set gateT(v) { this.director.doors.get('gate').t = v; }
-  get gateOpen() { return this.director.doors.get('gate').open; }
+  // campagne : liste des niveaux fournie par main.js (bouton « Niveau suivant »)
+  get hasNext() { const L = this.levels || [], i = L.indexOf(this.def); return i >= 0 && i < L.length - 1; }
 
   _camOffset() {
     const portrait = innerHeight > innerWidth;

@@ -1,7 +1,7 @@
 // Niveau 1 « La côte Marceau » : données + build() pour le décor qui reste du code.
-import { vnoise, smooth, hash2 } from '../terrain.js';
+import { vnoise, smooth, hash2 } from '../noise.js';
 import { encounter } from '../director.js';
-import { tree, deadTree, bush, lamp, trafficLight, hydrant, bench, dumpster, trashBags, barricade, tires, building } from '../kit.js';
+import { building } from '../kit.js';
 
 // ================================================================== Niveau 1 « La côte Marceau »
 // Une rue qui monte, un carrefour sur le plateau, une rampe qui plonge vers un parking en contrebas,
@@ -31,12 +31,20 @@ function ground(x, z) {
   if (z < -8) h += smooth((-8 - z) / 6) * 2.5;
   return h;
 }
+const DTOP = PIT + 1.1; // dessus du quai
+const CLEAR = { hl: 0.5, hw: 0.5, a: 0 }; // empreinte sans ombre : la végétation garde ses distances
+// arbres des bandes enherbées de la côte, buisson au pied d'un arbre sur deux (hash déterministes)
+function coastTrees(s) {
+  const out = [];
+  for (let z = -10, i = 0; z < 41; z += 6.5 + hash2(i, s) * 3, i++) {
+    const x = s * (8.0 + hash2(s, i) * 0.4);
+    const t = hash2(i, s + 4) > 0.82 ? { k: 'deadTree', x, z, scale: 1.1, seed: i, clear: 1.8 } : { k: 'tree', x, z, scale: 0.9 + hash2(i, 2) * 0.3, seed: i + (s > 0 ? 50 : 0), clear: 1.8 };
+    if (hash2(i, 8) > 0.5) t.then = { k: 'bush', x: x + s * 0.9, z: z + 2.6, seed: i, clear: 1.2 };
+    out.push(t);
+  }
+  return out;
+}
 const FACADE = 11.5; // façades de la côte, reculées : jardinets de 1,7 m derrière clôtures et murets
-// épaves garées le long de la côte : x, z, modèle, écart de cap, enfoncement
-const COAST_WRECKS = [[-3.8, 19, 'car3', 0.18, 0.1], [3.9, 23.6, 'car6', -0.12, 0], [-3.5, 31.2, 'car5', 0.32, 0.08], [3.7, 37.2, 'car2', -0.25, 0.1]];
-const OTHER_WRECKS = [[-13.6, 48.4, -0.6], [13.6, 48.4, 0.6], [-2.4, -7.2, 0.35], [3.4, -8, -0.5]]; // x, z, cap
-// mobilier posé dans les bandes enherbées : la végétation garde ses distances
-const FURNITURE = [[-9.0, 5], [9.0, 34.5], [-8.7, 7.5], [8.7, 32], [-6.6, 12], [6.6, 27], [-7.6, 3.2], [8.4, 11.2], [7.8, 26]];
 const SIDEWALKS = [];
 for (const s of [-1, 1]) {
   const r = (a, b, z0, z1) => SIDEWALKS.push({ x0: Math.min(s * a, s * b), x1: Math.max(s * a, s * b), z0, z1 });
@@ -57,7 +65,7 @@ const LEVEL1 = {
     sun: { color: 0xfff0dc, intensity: 2.8, offset: [-9, 16, -8], shadow: 1.0 }, exposure: 1.0,
   },
   terrain: {
-    x0: -30, x1: 30, z0: -16, z1: 124, res: 0.5, curb: 0.15, ground, sidewalk: sidewalkAt, sidewalks: SIDEWALKS,
+    x0: -30, x1: 30, z0: -16, z1: 124, res: 0.5, curb: 0.15, autoContact: true, ground, sidewalk: sidewalkAt, sidewalks: SIDEWALKS,
     paintMaterials: (x, P) => {
       const rect = (x0, x1, z0, z1, c) => { x.fillStyle = c; x.fillRect(P.x(x0), P.z(z0), P.s(x1 - x0), P.s(z1 - z0)); };
       rect(-30, 30, -16, 124, '#0000ff');                 // herbe partout
@@ -114,24 +122,6 @@ const LEVEL1 = {
       hgrime(-12, -5.5, 67.1, 67.8, 0.38); hgrime(5.5, 12, 67.1, 67.8, 0.38);              // mur nord de la fosse
       hgrime(-4, -3, 99.5, 98.8, 0.38); hgrime(3, 12, 99.5, 98.8, 0.38);                  // mur sud
       hgrime(-12.5, -4, 92.5, 91.8, 0.4);                                                  // face du quai
-      // ombres de contact : ellipse douce sous chaque voiture, couvert, benne (tient lieu d'ombre en qualité économie)
-      const contact = (cx, cz, yaw, hl, hw, a = 0.5) => {
-        x.save(); x.translate(P.x(cx), P.z(cz)); x.rotate(-yaw); x.scale(P.s(hl), P.s(hw));
-        const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
-        g.addColorStop(0, `rgba(12,11,10,${a})`); g.addColorStop(0.55, `rgba(12,11,10,${a * 0.8})`); g.addColorStop(1, 'rgba(12,11,10,0)');
-        x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
-      };
-      for (const c of LV.covers) {
-        const yaw = c.yaw ?? 0;
-        if (c.type === 'car') contact(c.x, c.z, yaw, 2.9, 1.35, 0.68);
-        else if (c.type === 'sandbags') contact(c.x, c.z, yaw, (c.len || 5) * 0.31 + 0.5, 0.65, 0.45);
-        else if (c.type === 'concrete') contact(c.x, c.z, yaw, 1.6, 0.7, 0.45);
-        else if (c.type === 'crate') contact(c.x + (c.dx || 0) * 0.5 * Math.cos(yaw), c.z - (c.dx || 0) * 0.5 * Math.sin(yaw), yaw, 1.4, 0.85, 0.42);
-      }
-      for (const [xx, zz, , off] of COAST_WRECKS) contact(xx, zz, -Math.PI / 2 + off, 2.9, 1.35, 0.68);
-      for (const [xx, zz, yaw] of OTHER_WRECKS) contact(xx, zz, yaw, 2.9, 1.35, 0.68);
-      for (const [xx, zz] of [[-9.0, 5], [9.0, 34.5], [-10.9, 98.5]]) contact(xx, zz, xx < 0 && zz > 90 ? 0 : Math.PI / 2, 1.3, 0.8, 0.45);
-      for (const [xx, zz] of LV.barrels) contact(xx, zz, 0, 0.55, 0.55, 0.4);
       // taches d'huile sous les places du parking
       for (const c of LV.covers) if (c.type === 'car' && c.z > 66) { x.fillStyle = 'rgba(16,15,14,.35)'; x.beginPath(); x.ellipse(P.x(c.x + 0.4), P.z(c.z + 0.2), P.s(0.5), P.s(0.32), 0.3, 0, 7); x.fill(); }
     },
@@ -201,41 +191,69 @@ const LEVEL1 = {
     { id: 'exit', when: { doorOpen: 'gate' }, do: [{ banner: 'La sortie est ouverte' }, { objective: 'Monte la rampe et rejoins le fourgon au fumigène rouge.' }] },
     { id: 'extract', when: { all: [{ after: 'exit' }, { zone: { z: [117, Infinity] } }] }, do: [{ win: true }] },
   ],
-  // Code propre au niveau : relief maçonné, façades procédurales, entrepôt, épaves, mobilier.
-  build({ b, root, psx, hAt, gAt, low, put, run }) {
-    const clear = (x, z, r) => FURNITURE.every(([fx, fz]) => Math.hypot(fx - x, fz - z) > r + 1.0);
-    // ---- murs de soutènement du parking (avec parapet côté rue)
-    const wall = (x0, x1, z0, z1) => {
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y0 = PIT - 0.6, y1 = TOP + 0.95;
-      b.box(cx, (y0 + y1) / 2, cz, x1 - x0, y1 - y0, z1 - z0, 0x8b877e, { collide: true, mat: 1 });
-      b.box(cx, y1 + 0.04, cz, x1 - x0 + 0.06, 0.08, z1 - z0 + 0.06, 0xa8a49a, { mat: 1 });
-    };
-    for (const s of [-1, 1]) {
-      wall(s > 0 ? 5.0 : -5.6, s > 0 ? 5.6 : -5.0, 58, 67);
-      wall(s > 0 ? 12.0 : -12.6, s > 0 ? 12.6 : -12.0, 66.5, 100.1);
-      wall(s > 0 ? 5.0 : -12.6, s > 0 ? 12.6 : -5.0, 66.5, 67.1);
-      wall(s > 0 ? 3.0 : -12.6, s > 0 ? 12.6 : -3.0, 99.5, 100.1);
-      wall(s > 0 ? 3.0 : -3.6, s > 0 ? 3.6 : -3.0, 100, 114);
-    }
-    // quai de chargement : faces en béton, bande jaune et noire
-    const dTop = PIT + 1.1;
-    b.box((DOCK[0] + DOCK[1]) / 2, (PIT - 0.3 + dTop) / 2, 92.8, DOCK[1] - DOCK[0], dTop - PIT + 0.3, 0.6, 0x77736b, { collide: true, mat: 1 });
-    b.box(-3.8, (PIT - 0.3 + dTop) / 2, 94.9, 0.6, dTop - PIT + 0.3, 4.2, 0x77736b, { collide: true, mat: 1 });
-    b.box(-3.8, (PIT - 0.3 + dTop) / 2, 99.8, 0.6, dTop - PIT + 0.3, 0.8, 0x77736b, { collide: true, mat: 1 });
-    // escalier de 3 marches vers le quai, nez de marche jaune
-    for (let i = 0; i < 3; i++) {
-      const x0 = STAIRS[0] + i * 0.6, top = PIT + 1.1 * (STAIRS[1] - (x0 + 0.3)) / 1.8 + 0.04;
-      b.box(x0 + 0.3, (PIT - 0.1 + top) / 2, 98.2, 0.6, top - PIT + 0.1, 2.4, 0x86827a, { mat: 1 });
-      b.box(x0 + 0.57, top + 0.005, 98.2, 0.06, 0.02, 2.4, 0xc9a22a);
-    }
-    for (let xx = DOCK[0] + 0.3; xx < DOCK[1]; xx += 0.6) b.box(xx, dTop - 0.06, 92.49, 0.3, 0.12, 0.02, 0xc9a22a);
-    for (const xx of [-11, -8.5, -6]) b.box(xx, dTop - 0.45, 92.45, 0.5, 0.3, 0.1, 0x1c1c1c);
-    for (const s of [-1, 1]) {
-      run(['metal_fence'], s * 12.3, 67.2, s * 12.3, 100, { seg: 2.7, y: TOP + 1.03, seed: 2 + s });
-      run(['metal_fence_1'], s * 5.3, 58.3, s * 5.3, 66.8, { seg: 2.7, y: TOP + 1.03, seed: 4 + s });
-    }
-
-    // ---- bâtiments
+  // Relief maçonné, quai, entrepôt, conteneurs : structures paramétrées (src/structures.js)
+  structures: [
+    ...[-1, 1].flatMap((s) => [[5.0, 5.6, 58, 67], [12.0, 12.6, 66.5, 100.1], [5.0, 12.6, 66.5, 67.1], [3.0, 12.6, 99.5, 100.1], [3.0, 3.6, 100, 114]]
+      .map(([a, c, z0, z1]) => ({ k: 'retainingWall', x0: s > 0 ? a : -c, x1: s > 0 ? c : -a, z0, z1, y0: PIT - 0.6, y1: TOP + 0.95 }))),
+    // quai de chargement : faces en béton, escalier, bande jaune, butoirs
+    { k: 'box', x: (DOCK[0] + DOCK[1]) / 2, y: (PIT - 0.3 + DTOP) / 2, z: 92.8, sx: DOCK[1] - DOCK[0], sy: DTOP - PIT + 0.3, sz: 0.6, color: 0x77736b, collide: true, mat: 1 },
+    { k: 'box', x: -3.8, y: (PIT - 0.3 + DTOP) / 2, z: 94.9, sx: 0.6, sy: DTOP - PIT + 0.3, sz: 4.2, color: 0x77736b, collide: true, mat: 1 },
+    { k: 'box', x: -3.8, y: (PIT - 0.3 + DTOP) / 2, z: 99.8, sx: 0.6, sy: DTOP - PIT + 0.3, sz: 0.8, color: 0x77736b, collide: true, mat: 1 },
+    { k: 'stairs', x0: STAIRS[0], x1: STAIRS[1], z: 98.2, depth: 2.4, base: PIT, rise: 1.1, steps: 3 },
+    { k: 'hazardStripe', x0: DOCK[0], x1: DOCK[1], y: DTOP - 0.06, z: 92.49 },
+    { k: 'bumpers', xs: [-11, -8.5, -6], y: DTOP - 0.45, z: 92.45 },
+    ...[-1, 1].map((s) => ({ k: 'wheelStops', x: s * 11.7, z0: 69.4, z1: 91, step: 2.75, y: PIT + 0.06 })),
+    { k: 'collider', x: 0, y: 1.5, z: -9.4, hx: FACADE + 0.1, hy: 1.5, hz: 0.5 }, // fond du cul-de-sac
+    // fin de niveau : entrepôt derrière le quai, portes roulantes, conteneurs, murets de la rue de sortie, fumigène
+    { k: 'warehouse', x0: -12.6, x1: -3.6, z0: 99.5, z1: 112, y0: TOP + 0.95, h: 5.2 },
+    { k: 'rollerDoor', x: -10.4, y: DTOP, z: 99.47 }, { k: 'rollerDoor', x: -6.4, y: DTOP, z: 99.47 },
+    { k: 'container', x: 8.6, y: TOP + 1.3, z: 104.2, rotY: 0.12, color: 0x7a3b2a, rib: 0x66301f },
+    { k: 'container', x: 7.9, y: TOP + 1.3, z: 108.6, rotY: -0.05, color: 0x2f4f6a, rib: 0x26425a },
+    { k: 'container', x: 9.4, y: TOP + 3.9, z: 104.4, rotY: 0.12, color: 0x3d5a40, rib: 0x324b35 },
+    ...[-6, 5.4].map((x) => ({ k: 'box', x, y: TOP + 0.5, z: 119, sx: 0.3, sy: 1.0, sz: 9, color: 0x8b877e, collide: true, mat: 1 })),
+    { k: 'flare', x: FINALE.flare[0], y: TOP, z: FINALE.flare[1] },
+  ],
+  // épaves PSX statiques, froissables (ombre de contact automatique sauf fourgon et police)
+  wrecks: [
+    ...[-1, 1].map((s) => ({ model: s > 0 ? 'car1' : 'car4', x: s * 13.6, z: 48.4, yaw: s * 0.6, roll: 0.04, sink: 0.08 })), // rue transversale
+    { model: 'car8', x: -2.4, z: -7.2, yaw: 0.35, sink: 0.08, roll: -0.04 }, { model: 'car1', x: 3.4, z: -8, yaw: -0.5, sink: 0.1, roll: 0.06 }, // cul-de-sac
+    // garées le long de la côte, nez vers le haut (+Z), légèrement de travers
+    ...[[-3.8, 19, 'car3', 0.18, 0.1], [3.9, 23.6, 'car6', -0.12, 0], [-3.5, 31.2, 'car5', 0.32, 0.08], [3.7, 37.2, 'car2', -0.25, 0.1]]
+      .map(([x, z, model, off, sink]) => ({ model, x, z, yaw: -Math.PI / 2 + off, sink, roll: sink ? 0.04 : 0 })),
+    { model: 'car4', x: FINALE.van[0], z: FINALE.van[1], yaw: 0.28, tint: 0.85, shadow: false },
+    { model: 'police', x: -3.3, z: 122.3, yaw: -0.45, tint: 0.85, shadow: false },
+  ],
+  // clôtures et murets : pièces PSX le long d'un segment
+  runs: [
+    ...[-1, 1].flatMap((s) => [
+      [['metal_fence'], s * 12.3, 67.2, s * 12.3, 100, { seg: 2.7, y: TOP + 1.03, seed: 2 + s }],
+      [['metal_fence_1'], s * 5.3, 58.3, s * 5.3, 66.8, { seg: 2.7, y: TOP + 1.03, seed: 4 + s }],
+      [['metal_fence', 'metal_fence_1'], s * 16.4, 44.6, s * 16.1, 55.4, { seg: 2.7, seed: 11 + s, jitter: 0.05 }],
+      [['picket'], s * 9.8, -9, s * 9.8, 15.5, { seg: 2.39, skip: 0.15, broken: 'picket_open', brokenP: 0.15, jitter: 0.12, seed: 30 + s }],
+      [['brick_wall_small'], s * 9.9, 16.5, s * 9.9, 41.5, { seg: 2.0, skip: 0.1, post: 'brick_pole', jitter: 0.03, seed: 40 + s, step: true }],
+    ]),
+    [['plk_closed', 'plk_full'], -9.5, -10.2, 9.5, -10.2, { seg: 3.05, broken: 'plk_slanted', brokenP: 0.2, seed: 21 }],
+  ],
+  // mobilier d'abord (ses empreintes écartent la végétation), puis arbres
+  decor: [
+    { k: 'bench', x: -6.6, z: 12, yaw: Math.PI / 2, walk: true, low: 0.8, foot: CLEAR }, { k: 'bench', x: 6.6, z: 27, yaw: -Math.PI / 2, walk: true, low: 0.8, foot: CLEAR },
+    { k: 'dumpster', x: -9.0, z: 5, yaw: Math.PI / 2, low: 1.0 }, { k: 'trashBags', x: -8.7, z: 7.5, low: 0.6, seed: 1, foot: CLEAR },
+    { k: 'dumpster', x: 9.0, z: 34.5, yaw: Math.PI / 2, color: 0x5a4636, low: 1.0 }, { k: 'trashBags', x: 8.7, z: 32, low: 0.6, seed: 2, foot: CLEAR },
+    { k: 'tires', x: 11, z: 72, y: PIT }, { k: 'trashBags', x: -11.3, z: 69, y: PIT, seed: 3 }, { k: 'trashBags', x: 11.5, z: 92, y: PIT, seed: 4 },
+    { k: 'dumpster', x: -10.9, z: 98.5, y: DTOP, color: 0x5a4636 },
+    ...[['wood_broken', -7.6, 3.2, -0.3, CLEAR], ['wood_broken2', 8.4, 11.2, -0.8, CLEAR], ['wood_pile', 7.8, 26, 1.1, CLEAR], ['plk_slab', 10.6, 71, 0.4], ['plk_slab', -11.6, 97.5, Math.PI / 2], ['wood_pile', -6.4, 64.2, 0.3], ['dry_wall', 8.2, 61.5, 0.7], ['dry_half', -7.4, 58.8, -0.5]]
+      .map(([psx, x, z, yaw, foot]) => ({ psx, x, z, yaw, foot })),
+    ...[-1, 1].map((s) => ({ k: 'barricade', x: s * 13.2, z: 52.6, yaw: Math.PI / 2 + s * 0.4 })),
+    ...[-1, 1].flatMap((s) => [
+      ...[-12, 1, 14, 27, 40].map((z) => ({ k: 'lamp', x: s * 6.9, z: z + (s > 0 ? 6 : 0), dir: -s, walk: true })),
+      { k: 'trafficLight', x: s * 6.8, z: s > 0 ? 44 : 56, dir: -s, walk: true }, { k: 'hydrant', x: s * 6.0, z: 15 + s * 3, walk: true },
+      ...coastTrees(s),
+      ...[61, 70, 79, 88, 97, 106, 115].map((z) => ({ k: 'tree', x: s * 13.5, z: z + (s > 0 ? 4 : 0), y: TOP, scale: 0.7, seed: z + s * 3 })),
+    ]),
+    ...[[-6.5, 75], [6.5, 86], [2.7, 109]].map(([x, z]) => ({ k: 'lamp', x, z, dir: x < 0 ? 1 : -1, walk: true })),
+  ],
+  // Seul code propre au niveau : les façades procédurales qui suivent la pente de la côte.
+  build({ b, gAt }) {
     let seed = 3;
     for (const s of [-1, 1]) {
       // le long de la côte (jusqu'au carrefour)
@@ -254,75 +272,6 @@ const LEVEL1 = {
         z += w;
       }
     }
-    // fond de la rue transversale : barricades et épaves
-    for (const s of [-1, 1]) {
-      run(['metal_fence', 'metal_fence_1'], s * 16.4, 44.6, s * 16.1, 55.4, { seg: 2.7, seed: 11 + s, jitter: 0.05 });
-      b.colliders.push(psx.carStatic(root, s > 0 ? 'car1' : 'car4', s * 13.6, 0, 48.4, { rotY: s * 0.6, roll: 0.04, sink: 0.08, ground: gAt }));
-      barricade(b, s * 13.2, gAt(s * 13.2, 52.6), 52.6, Math.PI / 2 + s * 0.4);
-    }
-    // cul-de-sac derrière le départ
-    run(['plk_closed', 'plk_full'], -9.5, -10.2, 9.5, -10.2, { seg: 3.05, broken: 'plk_slanted', brokenP: 0.2, seed: 21 });
-    b.colliders.push(psx.carStatic(root, 'car8', -2.4, 0, -7.2, { rotY: 0.35, sink: 0.08, roll: -0.04, ground: gAt }));
-    b.colliders.push(psx.carStatic(root, 'car1', 3.4, 0, -8, { rotY: -0.5, sink: 0.1, roll: 0.06, ground: gAt }));
-    b.colliders.push([0, 1.5, -9.4, FACADE + 0.1, 1.5, 0.5, 0]);
-
-    // ---- épaves garées le long de la côte (inclinées selon la pente)
-    for (const [xx, zz, m, yawOff, sink] of COAST_WRECKS) {
-      // nez vers le haut de la côte (+Z), légèrement de travers ; tangage et roulis pris sur le sol
-      b.colliders.push(psx.carStatic(root, m, xx, 0, zz, { rotY: -Math.PI / 2 + yawOff, sink, roll: sink ? 0.04 : 0, ground: gAt }));
-    }
-    // clôtures de jardin (départ) et murets de brique (côte), avec trous et pièces cassées
-    for (const s of [-1, 1]) {
-      run(['picket'], s * 9.8, -9, s * 9.8, 15.5, { seg: 2.39, skip: 0.15, broken: 'picket_open', brokenP: 0.15, jitter: 0.12, seed: 30 + s });
-      run(['brick_wall_small'], s * 9.9, 16.5, s * 9.9, 41.5, { seg: 2.0, skip: 0.1, post: 'brick_pole', jitter: 0.03, seed: 40 + s, step: true });
-    }
-    for (const [n, x, z, r] of [['wood_broken', -7.6, 3.2, -0.3], ['wood_broken2', 8.4, 11.2, -0.8], ['wood_pile', 7.8, 26, 1.1], ['plk_slab', 10.6, 71, 0.4], ['plk_slab', -11.6, 97.5, Math.PI / 2], ['wood_pile', -6.4, 64.2, 0.3], ['dry_wall', 8.2, 61.5, 0.7], ['dry_half', -7.4, 58.8, -0.5]]) put(n, x, z, { rotY: r });
-
-    // ---- mobilier, végétation
-    for (const s of [-1, 1]) {
-      for (let z = -12; z < 42; z += 13) lamp(b, s * 6.9, hAt(s * 6.9, z + (s > 0 ? 6 : 0)), z + (s > 0 ? 6 : 0), -s);
-      for (let z = -10, i = 0; z < 41; z += 6.5 + hash2(i, s) * 3, i++) {
-        const xx = s * (8.0 + hash2(s, i) * 0.4), y = gAt(xx, z);
-        if (!clear(xx, z, 1.8)) continue;
-        if (hash2(i, s + 4) > 0.82) deadTree(b, xx, y, z, 1.1, i); else tree(b, xx, y, z, 0.9 + hash2(i, 2) * 0.3, i + (s > 0 ? 50 : 0));
-        if (hash2(i, 8) > 0.5 && clear(xx + s * 0.9, z + 2.6, 1.2)) bush(b, xx + s * 0.9, gAt(xx + s * 0.9, z + 2.6), z + 2.6, i);
-      }
-      trafficLight(b, s * 6.8, hAt(s * 6.8, s > 0 ? 44 : 56), s > 0 ? 44 : 56, -s);
-      hydrant(b, s * 6.0, hAt(s * 6, 15 + s * 3), 15 + s * 3);
-    }
-    bench(b, -6.6, low(hAt, -6.6, 12, 0.8), 12, Math.PI / 2); bench(b, 6.6, low(hAt, 6.6, 27, 0.8), 27, -Math.PI / 2);
-    dumpster(b, -9.0, low(gAt, -9.0, 5, 1.0), 5, Math.PI / 2); trashBags(b, -8.7, low(gAt, -8.7, 7.5, 0.6), 7.5, 1);
-    dumpster(b, 9.0, low(gAt, 9.0, 34.5, 1.0), 34.5, Math.PI / 2, 0x5a4636); trashBags(b, 8.7, low(gAt, 8.7, 32, 0.6), 32, 2);
-    tires(b, 11, PIT, 72); trashBags(b, -11.3, PIT, 69, 3); trashBags(b, 11.5, PIT, 92, 4);
-    dumpster(b, -10.9, dTop, 98.5, 0, 0x5a4636);
-    for (const [xx, zz] of [[-6.5, 75], [6.5, 86], [2.7, 109]]) lamp(b, xx, hAt(xx, zz), zz, xx < 0 ? 1 : -1);
-    for (const s of [-1, 1]) for (let z = 61; z < 116; z += 9) tree(b, s * 13.5, TOP, z + (s > 0 ? 4 : 0), 0.7, z + s * 3);
-    // butées de parking
-    for (const s of [-1, 1]) for (let z = 69.4; z <= 91; z += 2.75) b.box(s * 11.7, PIT + 0.06, z, 0.2, 0.12, 1.4, 0x8a8780, { mat: 1 });
-
-    // ---- fin de niveau : entrepôt derrière le quai, conteneurs, rue de sortie, fourgon d'extraction
-    const W0 = TOP + 0.95, wh = [-12.6, -3.6, 99.5, 112], WH = 5.2;
-    b.box((wh[0] + wh[1]) / 2, W0 + WH / 2, (wh[2] + wh[3]) / 2, wh[1] - wh[0], WH, wh[3] - wh[2], 0x6c7774, { mat: 4 });
-    b.box((wh[0] + wh[1]) / 2, W0 + WH + 0.15, (wh[2] + wh[3]) / 2, wh[1] - wh[0] + 0.4, 0.3, wh[3] - wh[2] + 0.4, 0x4a4f4e);
-    for (let xx = wh[0] + 0.25; xx < wh[1]; xx += 0.5) b.box(xx, W0 + WH / 2, wh[2] - 0.04, 0.12, WH, 0.08, 0x5c6663, { mat: 4 }); // tôle ondulée
-    for (let zz = wh[2] + 0.5; zz < wh[3]; zz += 0.5) b.box(wh[1] + 0.04, W0 + WH / 2, zz, 0.08, WH, 0.12, 0x5c6663, { mat: 4 });
-    for (const dx of [-10.4, -6.4]) { // portes roulantes sur le mur du quai
-      b.box(dx, dTop + 1.45, 99.47, 3.2, 2.9, 0.06, 0x2c2f2e, { mat: 4 });
-      for (let yy = dTop + 0.1; yy < dTop + 2.85; yy += 0.16) b.box(dx, yy, 99.43, 3.0, 0.07, 0.03, 0x7b827e, { mat: 4 });
-      b.box(dx, dTop + 3.05, 99.42, 3.4, 0.3, 0.12, 0x3a3d3c);
-      b.box(dx, dTop + 3.35, 99.38, 0.4, 0.12, 0.16, 0xfff3c0, { lit: true });
-    }
-    b.colliders.push([(wh[0] + wh[1]) / 2, W0 + WH / 2, (wh[2] + wh[3]) / 2, (wh[1] - wh[0]) / 2, WH / 2 + 1, (wh[3] - wh[2]) / 2, 0]);
-    for (const [cx, cz, ry, col] of [[8.6, 104.2, 0.12, 0x7a3b2a], [7.9, 108.6, -0.05, 0x2f4f6a], [9.4, 104.4, 0.12, 0x3d5a40]]) {
-      const cy = TOP + (col === 0x3d5a40 ? 2.6 + 1.3 : 1.3), c = Math.cos(ry), sn = Math.sin(ry);
-      b.box(cx, cy, cz, 6.0, 2.5, 2.4, col, { rotY: ry, collide: true, mat: 4 });
-      for (let t = -2.8; t <= 2.8; t += 0.35) for (const side of [-1, 1]) b.box(cx + t * c + side * 1.22 * sn, cy, cz - t * sn + side * 1.22 * c, 0.1, 2.3, 0.06, col === 0x2f4f6a ? 0x26425a : col === 0x7a3b2a ? 0x66301f : 0x324b35, { rotY: ry, mat: 4 });
-    }
-    b.colliders.push(psx.carStatic(root, 'car4', FINALE.van[0], 0, FINALE.van[1], { rotY: 0.28, tint: 0.85, ground: gAt }));
-    b.colliders.push(psx.carStatic(root, 'police', -3.3, 0, 122.3, { rotY: -0.45, tint: 0.85, ground: gAt }));
-    for (const [x0, z0] of [[-6, 114.5], [5.4, 114.5]]) b.box(x0, TOP + 0.5, z0 + 4.5, 0.3, 1.0, 9, 0x8b877e, { collide: true, mat: 1 }); // murets qui bordent la rue
-    b.cyl(FINALE.flare[0], TOP + 0.12, FINALE.flare[1], 0.05, 0.25, 0xff3020);
-    b.box(FINALE.flare[0], TOP + 0.3, FINALE.flare[1], 0.12, 0.12, 0.12, 0xff5030, { lit: true });
   },
 };
 const LV = LEVEL1;

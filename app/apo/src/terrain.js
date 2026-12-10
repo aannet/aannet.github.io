@@ -1,27 +1,15 @@
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
+import { canvas, canvasTexture } from './canvas.js';
+import { patchShader } from './shader.js';
 import { RAPIER } from './physics.js';
 import { G, groups } from './config.js';
 
-// Bruit de valeur 2D déterministe (aucun Math.random : le terrain est identique à chaque partie)
-export function hash2(x, y) { let h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); }
-export function vnoise(x, y) {
-  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-export const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+import { hash2, vnoise, smooth } from './noise.js';
+export { hash2, vnoise, smooth }; // compat : les niveaux importaient le bruit d'ici
 
 // Textures de détail procédurales (tuilées en coordonnées monde)
-function canvasTex(size, draw, repeat = true) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  draw(c.getContext('2d'), size);
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
+function canvasTex(size, draw, repeat = true) { const [c, x] = canvas(size); draw(x, size); return canvasTexture(c, { repeat }); }
 const grain = (x, s, base, amp, n, sz = 2) => {
   for (let i = 0; i < n; i++) { const v = base + (Math.random() - 0.5) * amp | 0; x.fillStyle = `rgb(${v},${v},${v - 2})`; x.fillRect(Math.random() * s, Math.random() * s, sz, sz); }
 };
@@ -133,23 +121,22 @@ export class Terrain {
       uMat: { value: matTex }, uMarks: { value: mkTex }, uGlow: { value: glTex }, uA: { value: tx.a }, uC: { value: tx.c }, uG: { value: tx.g },
       uOrigin: { value: new THREE.Vector2(this.x0, this.z0) }, uSize: { value: new THREE.Vector2(W, D) },
     };
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2 uOrigin, uSize;`)
-        .replace('#include <map_fragment>', `
+    patchShader(mat, 'apo-terrain', {
+      uniforms: u,
+      vertex: [['#include <common>', '#include <common>\nvarying vec3 vW;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;']],
+      fragment: [
+        ['#include <common>', `#include <common>
+varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2 uOrigin, uSize;`],
+        ['#include <map_fragment>', `
   vec2 mu = (vW.xz - uOrigin) / uSize;
   vec3 w = texture2D(uMat, mu).rgb; w /= max(.001, w.r + w.g + w.b);
   vec3 c = texture2D(uA, vW.xz * .22).rgb * w.r + texture2D(uC, vW.xz * .5).rgb * w.g + texture2D(uG, vW.xz * .3).rgb * w.b;
   c *= .9 + .2 * texture2D(uA, vW.xz * .031).r;
   vec4 m = texture2D(uMarks, mu);
-  diffuseColor.rgb = mix(c, m.rgb, m.a);`)
-        .replace('#include <opaque_fragment>', 'outgoingLight += texture2D(uGlow, (vW.xz - uOrigin) / uSize).rgb * diffuseColor.rgb * 2.2;\n#include <opaque_fragment>');
-    };
-    mat.customProgramCacheKey = () => 'apo-terrain';
-    mat.userData.u = u;
+  diffuseColor.rgb = mix(c, m.rgb, m.a);`],
+        ['#include <opaque_fragment>', 'outgoingLight += texture2D(uGlow, (vW.xz - uOrigin) / uSize).rgb * diffuseColor.rgb * 2.2;\n#include <opaque_fragment>'],
+      ],
+    });
     for (const geo of geos) { const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; root.add(mesh); }
 
     // ---- trottoirs : dalle qui suit le terrain + bordure verticale
@@ -186,15 +173,11 @@ varying vec3 vW; uniform sampler2D uMat, uMarks, uA, uC, uG, uGlow; uniform vec2
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    m.onBeforeCompile = (s) => {
-      s.uniforms.uC = { value: concreteTex };
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW2 = (modelMatrix * vec4(position, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2; uniform sampler2D uC;')
-        .replace('#include <map_fragment>', 'diffuseColor.rgb *= texture2D(uC, vW2.xz * .5 + vW2.y * .5).rgb * 1.15;');
-    };
-    m.customProgramCacheKey = () => 'apo-sidewalk';
-    m.userData.u = { uC: { value: concreteTex } };
+    patchShader(m, 'apo-sidewalk', {
+      uniforms: { uC: { value: concreteTex } },
+      vertex: [['#include <common>', '#include <common>\nvarying vec3 vW2;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvW2 = (modelMatrix * vec4(position, 1.0)).xyz;']],
+      fragment: [['#include <common>', '#include <common>\nvarying vec3 vW2; uniform sampler2D uC;'], ['#include <map_fragment>', 'diffuseColor.rgb *= texture2D(uC, vW2.xz * .5 + vW2.y * .5).rgb * 1.15;']],
+    });
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = false;
     return mesh;
   }

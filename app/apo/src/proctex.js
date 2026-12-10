@@ -1,24 +1,10 @@
 import * as THREE from 'three';
+import { rng, canvas, canvasTexture, grain, blotches } from './canvas.js';
+import { patchShader } from './shader.js';
+export { rng }; // compat
 
 // Textures procédurales du décor fusionné (dessinées au chargement, aucune image livrée).
 // Elles portent la luminance (moyenne ~0,87) : la couleur de sommet reste la teinte.
-export function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-
-// bruit en taches, raccordable (on peint aussi les copies décalées d'une période)
-export function blotches(x, S, r, n, rmin, rmax, a, dark = true) {
-  for (let i = 0; i < n; i++) {
-    const cx = r() * S, cy = r() * S, rad = rmin + r() * (rmax - rmin), al = a * (0.4 + r() * 0.6);
-    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-      const g = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rad);
-      const c = dark ? '0,0,0' : '255,255,255';
-      g.addColorStop(0, `rgba(${c},${al})`); g.addColorStop(1, `rgba(${c},0)`);
-      x.fillStyle = g; x.fillRect(cx + ox - rad, cy + oy - rad, rad * 2, rad * 2);
-    }
-  }
-}
-export function grain(x, S, r, a, n) {
-  for (let i = 0; i < n; i++) { x.fillStyle = r() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; x.fillRect(r() * S, r() * S, 1 + r() * 1.5, 1 + r() * 1.5); }
-}
 function streaks(x, S, r, n, a, wmin = 4, wmax = 22) { // coulures verticales depuis le haut de la tuile (raccord vertical)
   for (let i = 0; i < n; i++) {
     const sx = r() * S, w = wmin + r() * (wmax - wmin), y0 = r() * S, len = S * (0.2 + r() * 0.5);
@@ -30,11 +16,7 @@ function streaks(x, S, r, n, a, wmin = 4, wmax = 22) { // coulures verticales de
   }
 }
 
-function canvas(S) { const c = document.createElement('canvas'); c.width = c.height = S; return [c, c.getContext('2d')]; }
-function tex(c) {
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
+const tex = (c) => canvasTexture(c, { repeat: true });
 
 export function concreteTex(S = 512) { // 4 m par tuile : banches, trous de serrage, coulures
   const [c, x] = canvas(S), r = rng(11);
@@ -45,7 +27,7 @@ export function concreteTex(S = 512) { // 4 m par tuile : banches, trous de serr
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = 'rgba(30,28,25,.5)'; x.beginPath(); x.arc(S / 8 + i * S / 4, S / 8 + j * S / 4, 2.4, 0, 7); x.fill(); }
   for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(50,48,44,${0.15 + r() * 0.3})`; x.beginPath(); x.arc(r() * S, r() * S, 0.6 + r() * 1.6, 0, 7); x.fill(); }
   streaks(x, S, r, 10, 0.13);
-  grain(x, S, r, 0.1, 9000);
+  grain(x, S, S, r, 0.1, 9000);
   return tex(c);
 }
 
@@ -62,7 +44,7 @@ export function brickTex(S = 512) { // 2 m par tuile : 8 briques par rangée, 24
     }
   }
   blotches(x, S, r, 24, 30, 110, 0.14); streaks(x, S, r, 8, 0.18, 8, 30);
-  grain(x, S, r, 0.1, 7000);
+  grain(x, S, S, r, 0.1, 7000);
   return tex(c);
 }
 
@@ -79,7 +61,7 @@ export function plasterTex(S = 512) { // 4 m par tuile : enduit taché, fissures
   x.strokeStyle = 'rgba(50,45,40,.45)'; x.lineWidth = 1.1;
   for (let k = 0; k < 6; k++) { x.beginPath(); let px = r() * S, py = r() * S; x.moveTo(px, py); for (let s = 0; s < 8; s++) { px += (r() - 0.5) * 30; py += 6 + r() * 14; x.lineTo(px, py); } x.stroke(); }
   streaks(x, S, r, 12, 0.16);
-  grain(x, S, r, 0.08, 8000);
+  grain(x, S, S, r, 0.08, 8000);
   return tex(c);
 }
 
@@ -91,7 +73,7 @@ export function metalTex(S = 512) { // 2 m par tuile : tôle ondulée, coulures 
     for (const oy of [0, -S]) { const g = x.createLinearGradient(0, y0 + oy, 0, y0 + oy + len); g.addColorStop(0, 'rgba(120,60,25,.5)'); g.addColorStop(1, 'rgba(120,60,25,0)'); x.fillStyle = g; x.fillRect(sx, y0 + oy, w, len); }
   }
   blotches(x, S, r, 20, 20, 80, 0.12); for (let k = 0; k < 2; k++) { x.fillStyle = 'rgba(40,40,40,.3)'; x.fillRect(0, k * S / 2, S, 2); }
-  grain(x, S, r, 0.08, 5000);
+  grain(x, S, S, r, 0.08, 5000);
   return tex(c);
 }
 
@@ -111,16 +93,16 @@ let SESSION = null;
 export function shared(t) { t.userData.shared = true; return t; }
 export function decorMaterial() {
   const T = SESSION ||= { tC: shared(concreteTex()), tB: shared(brickTex()), tP: shared(plasterTex()), tM: shared(metalTex()), tR: shared(roofTex()) };
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  m.userData.u = {};
-  m.onBeforeCompile = (sh) => {
-    for (const [k, t] of Object.entries(T)) { sh.uniforms[k] = { value: t }; m.userData.u[k] = sh.uniforms[k]; }
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vWP; varying vec3 vWN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMat = aMat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tC, tB, tP, tM, tR; varying float vMat; varying vec3 vWP; varying vec3 vWN;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
+  const u = Object.fromEntries(Object.entries(T).map(([k, t]) => [k, { value: t }]));
+  return patchShader(new THREE.MeshLambertMaterial({ vertexColors: true }), 'apo-decor', {
+    uniforms: u,
+    vertex: [
+      ['#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vWP; varying vec3 vWN;'],
+      ['#include <begin_vertex>', '#include <begin_vertex>\n  vMat = aMat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);'],
+    ],
+    fragment: [
+      ['#include <common>', '#include <common>\nuniform sampler2D tC, tB, tP, tM, tR; varying float vMat; varying vec3 vWP; varying vec3 vWN;'],
+      ['#include <color_fragment>', `#include <color_fragment>
   {
     vec3 an = abs(normalize(vWN));
     bool top = an.y > 0.7;
@@ -134,8 +116,7 @@ export function decorMaterial() {
     else if (mt < 4.5) d = texture2D(tM, (top ? uv : vec2(uv.x, uv.y)) * 0.5).rgb * 1.12;
     else if (mt > 5.5) d = texture2D(tR, uv * 0.25).rgb * 1.12;
     diffuseColor.rgb *= d;
-  }`);
-  };
-  m.customProgramCacheKey = () => 'apo-decor';
-  return m;
+  }`],
+    ],
+  });
 }

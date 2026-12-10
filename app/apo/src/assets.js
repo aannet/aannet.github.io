@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { patchShader } from './shader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -58,19 +59,16 @@ function clothingMaterial(base, o) {
     uMask: { value: new THREE.Color(o.mask < 0 ? 0 : o.mask) }, uHasMask: { value: o.mask < 0 ? 0 : 1 },
     uZombie: { value: o.zombie }, uHat: { value: new THREE.Color(o.hat || 0) }, uHasHat: { value: o.hat ? 1 : 0 }, uSeed: { value: Math.random() * 10 }, uFlash: { value: 0 },
   };
-  m.userData.u = u;
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+  return patchShader(m, 'apo-cloth', {
+    uniforms: u,
+    vertex: [['#include <common>', '#include <common>\nvarying vec3 vBind;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;']],
+    fragment: [['#include <common>', `#include <common>
 varying vec3 vBind;
 uniform vec3 uPants,uBoots,uShirt,uVest,uMask,uHat; uniform float uHasHat; uniform vec3 uSkin; uniform float uSleeve,uHasMask,uZombie,uSeed,uFlash;
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
-            mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
+            mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`], ['#include <map_fragment>', `#include <map_fragment>
 {
   vec3 b=vBind; float ax=abs(b.x);
   vec3 skin=diffuseColor.rgb*uSkin;
@@ -92,10 +90,8 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     col=mix(col,vec3(.22,.03,.02),smoothstep(.74,.84,bl)*.8);
   }
   diffuseColor.rgb=mix(col,vec3(1.,.35,.25),uFlash);
-}`);
-  };
-  m.customProgramCacheKey = () => 'apo-cloth';
-  return m;
+}`]],
+  });
 }
 
 const gunGeo = (() => {
