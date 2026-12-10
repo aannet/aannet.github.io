@@ -8,7 +8,7 @@ Shooter zombie à couverture, 3e personne, jouable sur téléphone dans une page
 2. `README.md` : fonctionnement actuel, architecture par domaine, format d'un niveau, tests de non-régression.
 3. `ROADMAP.md` : jalons, fait et à faire.
 4. `BRIEF.md` : intention d'origine (certaines décisions l'ont depuis remplacé, voir le registre du journal).
-5. `docs/` : revues (level design v0.5.1, bugs, architecture, optimisations v0.10.2).
+5. `docs/` : revues (level design v0.5.1, bugs, architecture, optimisations v0.10.2) et analyse du gameplay de The Last of Us (`analyse-gameplay-tlou.md`, lots A à E).
 
 ## Règles de travail
 

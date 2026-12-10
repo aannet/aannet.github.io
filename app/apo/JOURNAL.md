@@ -21,6 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
+- Premier lot de gameplay inspiré de The Last of Us à lancer (D-30, analyse dans `docs/analyse-gameplay-tlou.md`).
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -57,6 +58,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Proposée, choix du premier lot attendu |
 | D-29 | 2026-12-10 | Niveau 3 moins plat et moins rectangulaire : plateau de la halle et escalier monumental, avenue en pente, façades en retrait | Retour d'Alec : level design « simple, rectangulaire et plat », demande d'une zone sur escalier | Actée, livrée (v0.19.0) |
 | D-28 | 2026-12-10 | Les zombies attaquent aussi les humains (pillards) ; les humains tués lâchent arme et munitions | Demande d'Alec | Actée, livrée (v0.19.0) |
 | D-27 | 2026-12-10 | Niveau 3 : 12 à 15 min sur 450 m, cinq zones (rue envahie, barrage, halle, rue de la gare, parvis), jour gris, poids 20 à 40 Mo accepté ; assets Poly Haven téléchargés et allégés par Claude | Choix d'Alec sur la proposition D-26 ; domaines autorisés | Actée, première passe livrée |
@@ -70,6 +72,12 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — Analyse des composantes de gameplay de The Last of Us
+
+- **Demande d'Alec** : analyser le gameplay de The Last of Us pour en importer des idées.
+- **Livrable** : `docs/analyse-gameplay-tlou.md`. On y trouve les sept piliers et quinze composantes, chacune avec l'état d'APO, sa transposition, l'effort et l'impact, ainsi que ce qui ne se transpose pas (caméra haute, contrôles tactiles, horde de cent), un ordre de chantier et les risques.
+- **Proposition** : D-30. Commencer par le lot A, « le bruit » : c'est le système le moins cher qui change le plus de choses, et il conditionne le Claqueur du lot B.
 
 ### 2026-12-10 — v0.19.1 : ombres et plantes
 
