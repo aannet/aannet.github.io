@@ -15,15 +15,15 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 **Cap demandé par Alec** : plus de zombies à l'écran, un level design et une direction artistique plus réalistes.
 
 **Prochaines actions proposées** (non arbitrées) :
-1. Banc de horde (30 / 60 / 100 zombies) : outil en ligne (v0.17.0), mesures S23 attendues d'Alec.
-2. Optimisations de foule : zombies lointains en maillage instancié avec animation précalculée (VAT), zombies sans contrôleur physique (champ de flux + séparation), pool de zombies, résolution dynamique.
+1. Banc de horde : mesuré sur S23 le 2026-12-10, 100 zombies à 60 fps (voir l'entrée du jour). Reste à mesurer les morts en masse (ragdolls) et l'endurance (chauffe du téléphone).
+2. Optimisations de foule : apparitions étalées sur plusieurs frames (accroc de 54 à 119 ms aujourd'hui). VAT et zombies sans contrôleur physique reportés : pas nécessaires d'après les mesures.
 3. Direction artistique : assets photo CC0 en place sur tout le décor sauf les toits ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
 4. Level design pour hordes : niveau 3 comme tranche verticale (couloir → arène → goulet, hauteur, positions de tenue).
 
 **Questions ouvertes** :
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
-- Nombre de zombies visé à 60 fps (60 ? 100 ?).
+- Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
 
 **Dette et restes connus** :
 - Revue d'architecture : trottoirs sur le matériau béton du décor (R7), petites duplications (R13 teinte des voitures, R14 repère des couverts, R15 boîte englobante), nettoyage par registre de propriété (R17), textures du sol à graine, 8 numéros de matière en dur (R19).
@@ -57,7 +57,8 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
-| D-24 | 2026-12-10 | Retour au cap horde : mesurer avant d'optimiser, avec un banc sur l'appareil | Ne pas deviner où ça casse sur S23 | Actée ; mesures attendues |
+| D-25 | 2026-12-10 | Reporter VAT et zombies sans contrôleur physique ; priorité aux apparitions étalées et aux mesures de morts en masse et d'endurance | 100 zombies à 60 fps mesurés sur S23 | Proposée |
+| D-24 | 2026-12-10 | Retour au cap horde : mesurer avant d'optimiser, avec un banc sur l'appareil | Ne pas deviner où ça casse sur S23 | Actée ; mesures faites |
 | D-23 | 2026-12-10 | Assets photo CC0 par défaut (v0.14.0) ; buissons en cartes de rameaux du sapin ; extension au béton, aux façades, à la tôle et aux toits | Go d'Alec sur l'essai D-22 | Actée ; extension en attente des packs |
 | D-22 | 2026-12-10 | Test d'assets photo CC0 Poly Haven fournis par Alec : asphalte, herbe, sapin (v0.13.4, `?tex=photo&tree=fir`) | Autre levier de réalisme que l'heure du jour | Go (voir D-23) |
 | D-21 | 2026-12-10 | Maquette « crépuscule après la pluie » (v0.13.1, v0.13.2) : no-go, code retiré (v0.13.3) | Trop sombre en vue de jeu, même après renforcement du contraste | No-go ; essai conservé sous le tag git `essai-da-crepuscule` |
@@ -65,6 +66,25 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-10 — Mesures du banc de horde sur S23
+
+- **Appareil** : Samsung S23, Adreno 740, 411×694 CSS px, dpr 2,63.
+
+| N | Debout | fps | p95 | > 20 ms | Logique | Rendu CPU | Physique | Draws | Triangles | Apparition (pic suivant) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 30 | 30 | 59,9 | 20,4 ms | 6,2 % | 3,1 ms | 6,5 ms | 0,7 ms | 164 | 446 k | 54 ms (57 ms) |
+| 60 | 57 | 59,9 | 20,3 ms | 6,0 % | 6,2 ms | 6,1 ms | 0,9 ms | 199 | 627 k | 78 ms (22 ms) |
+| 100 | 86 | 59,7 | 20,0 ms | 4,4 % | 6,0 ms | 6,9 ms | 0,8 ms | 276 | 1 058 k | 119 ms (30 ms) |
+
+- **Lecture** :
+  - 100 marcheurs tiennent 60 fps. CPU ≈ 13 ms sur 16,7 ms : environ 3,5 ms de marge. Le GPU encaisse 1 M de triangles. Ma prévision (décrochage dès 60) était fausse : le S23 est bien plus capable que supposé.
+  - La logique plafonne vers 6 ms entre 60 et 100 : les zombies hors champ sont déjà allégés (culling, animation à 8 Hz).
+  - Les 4 à 6 % de frames au-delà de 20 ms ne dépendent pas de N : bruit de fond (ramasse-miettes ou rythme d'affichage), pas un effet de la foule.
+  - L'apparition d'une vague bloque une frame de 54 à 119 ms : accroc visible.
+  - Quelques zombies tombent sans être touchés (57/60, 86/100) : probablement des apparitions hors sol (quai, fosse). À vérifier.
+- **Non mesuré** : morts en masse (ragdolls), tir continu (effets, sang), endurance de plusieurs minutes (chauffe et baisse de fréquence).
+- **Proposition** : D-25.
 
 ### 2026-12-10 — v0.17.0 : banc de horde
 
