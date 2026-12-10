@@ -12,7 +12,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
-**Cap demandé par Alec** : plus de zombies à l'écran, un level design et une direction artistique plus réalistes.
+**Cap demandé par Alec** : plus de zombies à l'écran, un level design et une direction artistique plus réalistes ; un niveau plus long avec un niveau de détail « à la The Last of Us » (demande du 2026-12-10, besoins en cours de cadrage).
 
 **Prochaines actions proposées** (non arbitrées) :
 1. Banc de horde : mesuré sur S23 le 2026-12-10, 100 zombies à 60 fps (voir l'entrée du jour). Reste à mesurer les morts en masse (ragdolls) et l'endurance (chauffe du téléphone).
@@ -57,6 +57,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-26 | 2026-12-10 | Niveau plus long, densité de détail inspirée de The Last of Us (nature qui reprend la ville, narration par le décor) | Demande d'Alec | Cadrage : besoins en assets et décisions demandés |
 | D-25 | 2026-12-10 | Reporter VAT et zombies sans contrôleur physique ; priorité aux apparitions étalées et aux mesures de morts en masse et d'endurance | 100 zombies à 60 fps mesurés sur S23 | Proposée |
 | D-24 | 2026-12-10 | Retour au cap horde : mesurer avant d'optimiser, avec un banc sur l'appareil | Ne pas deviner où ça casse sur S23 | Actée ; mesures faites |
 | D-23 | 2026-12-10 | Assets photo CC0 par défaut (v0.14.0) ; buissons en cartes de rameaux du sapin ; extension au béton, aux façades, à la tôle et aux toits | Go d'Alec sur l'essai D-22 | Actée ; extension en attente des packs |
