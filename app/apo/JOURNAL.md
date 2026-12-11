@@ -21,7 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
-- Lots 1 et 2 livrés (v0.24.0). En cours : trois revues techniques par sous-agents (architecture, chasse aux bugs, feintes et optimisations). Ensuite : lots 3 à 6 de D-33.
+- Lots 1 et 2 livrés (v0.24.0). Trois revues techniques rendues (`docs/revue-architecture-v0.24.0.md`, `revue-bugs-v0.24.0.md`, `revue-optimisations-v0.24.0.md`) ; plan d'action proposé (D-36), en attente d'Alec. Préalable : banc `?bench=1` sur S23, niveaux 1 et 3. Ensuite : lots 3 à 6 de D-33.
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -58,6 +58,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-36 | 2026-12-11 | Plan issu des trois revues v0.24.0. T1 (sûr, S) : tests versionnés dans le dépôt, code mort, bugs majeurs B01-B04 (frappes et lancers à travers les murs, bonbonne sur le héros, bouton Glisser qui disparaît), ramassables hors de portée, panoramique audio, patchs Rapier. T2 (M) : registres ENEMIES et PICKUPS lus par le jeu et la bibliothèque, séparation zombie-zombie en JS, ombres et LOD des personnages, pool et lissage des pics. Feintes à valider sur S23 (herbe allégée, animation et ombres réduites au loin) | Revues architecture, bugs, optimisations | Proposée |
 | D-35 | 2026-12-11 | Réglage du lot 1 après essai : Hurleur 1,35 fois plus grand ; appels de 2-3 Coureurs (2-4 pour le Hurleur) au lieu de 3-5 (4-6), grâce 35 s. Lot 2 lancé. Après le lot 2, trois revues techniques en sous-agents | Retour d'Alec sur S23 | Actée |
 | D-34 | 2026-12-10 | Bibliothèque des textures et modèles accessible depuis l'accueil, marqueur « utilisé » calculé depuis les données des niveaux, chargée à la demande | Demande d'Alec | Actée, livrée (v0.22.0) |
 | D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Actée : lot 1 livré (v0.23.0), lot 2 livré (v0.24.0) ; lots 3 à 6 proposés |
@@ -77,6 +78,14 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-11 — Revues techniques v0.24.0
+
+- **Demande d'Alec** : après le lot 2, les trois revues techniques en sous-agents, comme en v0.10.2.
+- **Architecture** : environ 20 lignes de code mort et 21 exports inutiles (le nettoyage de la v0.10.2 a tenu), environ 260 lignes dupliquées. Points durs : les tests vivent hors du dépôt ; la bibliothèque recopie 12 règles du moteur, dont 3 déjà fausses (Coureurs absents, objets du lot 2 absents) ; ajouter un ennemi touche 4 à 6 fichiers ; panoramique audio de signe opposé entre `groan` et `scream`.
+- **Bugs** : 20 bugs, 0 bloquant, 4 majeurs, 18 reproduits. Majeurs : zombies et crosse qui frappent à travers les murs et les étages, bonbonne qui explose sur le héros (aide au lancer sans ligne de vue), bouton « Glisser » qui disparaît pendant la roulade et fait tirer le second appui. Aucun niveau impossible à finir, aucune fuite à la relance.
+- **Optimisations** : patchs Rapier (logique −20 %, allocations ÷3), séparation zombie-zombie en JS (contrôleur de 3,3 à 0,36 ms à 100 zombies), ombres et LOD des personnages (−80 à −100 draws estimés), herbe allégée (54 % des triangles de la passe principale au niveau 3), lissage des pics d'explosion (16 à 51 ms). Préalable : nouveau banc sur S23.
+- **Proposition** : D-36, en deux temps (T1 sûr, T2 structurant), feintes à valider sur l'appareil.
 
 ### 2026-12-11 — v0.24.0 : lot 2 « Tout est une arme » ; réglage du lot 1
 
