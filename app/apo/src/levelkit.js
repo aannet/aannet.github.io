@@ -26,7 +26,14 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
     terrain.spec.paintMarks = (x, P) => { marks?.(x, P); paintContact(x, P, contactList(def, foot)); };
   }
   // herbe repoussée : touffes 3D + tache d'herbe au sol (canal B de la couche de reprise), sinon les brins fins ne se lisent pas de la caméra haute
-  const grass = def.grass ? grassPatches(def.grass, def.nav, b.colliders) : [];
+  // l'herbe évite aussi ce qui sera posé ensuite : couverts, barils, portes, props photo solides
+  const later = () => [
+    ...(def.covers || []).map(coverFoot).filter(Boolean).map((f) => [f.x, 0, f.z, f.hl, 1, f.hw, f.yaw]),
+    ...(def.barrels || []).map(([x, z]) => [x, 0, z, 0.55, 1, 0.55, 0]),
+    ...Object.values(def.doors || {}).map((d) => [d.x, 0, d.z, d.hx, 1, d.hz, 0]),
+    ...(def.scenery || []).filter((d) => d.solid).map((d) => [d.x, 0, d.z, 0.8, 1, 0.8, 0]),
+  ];
+  const grass = def.grass ? grassPatches(def.grass, def.nav, [...b.colliders, ...later()]) : [];
   if (grass.patches?.length) {
     const growth = T.paintGrowth;
     terrain.spec.paintGrowth = (x, P) => {
@@ -152,7 +159,7 @@ export function levelContext(def, { b, root, phys, dest, terrain, psx, fir = FIR
 }
 
 // Rangée de façades le long d'une rue (côté side, façade en x), modules de largeur tirée au sort.
-export function streetRow(b, gAt, { side, x, depth = 7, z0, z1, w = [5, 4], h = [7, 7], shop = 0.5, escape = 0.4, seed = 1 }) {
+function streetRow(b, gAt, { side, x, depth = 7, z0, z1, w = [5, 4], h = [7, 7], shop = 0.5, escape = 0.4, seed = 1 }) {
   let z = z0;
   while (z < z1) {
     let wd = Math.min(z1 - z, w[0] + hash2(seed, side) * w[1]); if (z1 - z - wd < 3) wd = z1 - z;
@@ -169,7 +176,7 @@ function contactList(def, foot) {
   return out;
 }
 // ombre de contact : ellipse douce peinte dans la carte de marquages (tient lieu d'ombre en qualité économie)
-export function paintContact(x, P, list) {
+function paintContact(x, P, list) {
   for (const { x: cx, z: cz, yaw, hl, hw, a } of list) {
     if (!(a > 0)) continue;
     x.save(); x.translate(P.x(cx), P.z(cz)); x.rotate(-yaw); x.scale(P.s(hl), P.s(hw));

@@ -6,8 +6,6 @@ import { PHOTO } from './photo.js';
 import { RAPIER } from './physics.js';
 import { G, groups } from './config.js';
 
-import { hash2, vnoise, smooth } from './noise.js';
-export { hash2, vnoise, smooth }; // compat : les niveaux importaient le bruit d'ici
 
 // Textures de détail procédurales (tuilées en coordonnées monde)
 function canvasTex(size, draw, repeat = true) { const [c, x] = canvas(size); draw(x, size); return canvasTexture(c, { repeat }); }
@@ -24,7 +22,7 @@ function simplifyTerrain(geo, err) {
   geo.setIndex(new THREE.BufferAttribute(pos.length / 3 > 65535 ? out : new Uint16Array(out), 1));
 }
 export async function initTerrainSimplifier() { try { await MeshoptSimplifier.ready; MeshoptSimplifier._ok = true; } catch { /* pas de simplification */ } }
-export const TEX = {
+const TEX = {
   asphalt: () => canvasTex(256, (x, s) => {
     x.fillStyle = '#56575a'; x.fillRect(0, 0, s, s); grain(x, s, 88, 40, 5000);
     x.strokeStyle = 'rgba(30,30,32,.55)'; x.lineWidth = 1;

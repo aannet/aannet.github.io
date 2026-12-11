@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { rng, canvas, canvasTexture, grain, blotches } from './canvas.js';
 import { patchShader } from './shader.js';
-export { rng }; // compat
 
 // Textures procédurales du décor fusionné (dessinées au chargement, aucune image livrée).
 // Elles portent la luminance (moyenne ~0,87) : la couleur de sommet reste la teinte.

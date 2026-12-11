@@ -9,10 +9,10 @@ const b64 = (s, T) => { const bin = atob(s), u8 = new Uint8Array(bin.length); fo
 export async function loadFir(renderer) {
   const L = new THREE.TextureLoader(), an = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const tex = async (f) => { const t = await L.loadAsync('assets/fir/' + f); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = an; t.userData.shared = true; return t; }; // flipY false : UV exportés avec v depuis le haut (convention glTF)
-  const [data, twig, bark, ta, tb] = await Promise.all([fetch('assets/fir/fir.json').then((r) => r.json()), tex('twig.webp'), tex('bark.webp'), tex('trunk_a.webp'), tex('trunk_b.webp')]);
+  const [data, twig, bark, tb] = await Promise.all([fetch('assets/fir/fir.json').then((r) => r.json()), tex('twig.webp'), tex('bark.webp'), tex('trunk_b.webp')]);
   const mat = (map, opts = {}) => { const m = new THREE.MeshLambertMaterial({ map, ...opts }); m.userData.shared = true; return m; };
   const mTwig = mat(twig, { alphaTest: 0.3, side: THREE.DoubleSide }), mBark = mat(bark);
-  const trunks = { a: mat(ta), b: mat(tb) };
+  const trunks = { b: mat(tb) }; // le tronc de la variante a n'est plus chargé (variante écartée)
   for (const [k, v] of Object.entries(data)) {
     if (k === 'a') continue; // variante a (8 k triangles) écartée : b (5 k) suffit, la variété vient de l'échelle et de la rotation
     const parts = [];
@@ -67,7 +67,7 @@ export function firMeshes(list, variants = FIR.variants) {
     for (const { geo, mat } of V.parts) {
       const im = new THREE.InstancedMesh(geo, mat, mine.length);
       mine.forEach((t, i) => { q.setFromAxisAngle(up, t.rot); im.setMatrixAt(i, M.compose(p.set(t.x, t.y - 0.05, t.z), q, s.setScalar(t.h))); });
-      im.castShadow = mat === V.parts[0].mat; im.receiveShadow = true; // seules les aiguilles portent ombre im.computeBoundingSphere();
+      im.castShadow = mat === V.parts[0].mat; im.receiveShadow = true; im.computeBoundingSphere(); // seules les aiguilles portent ombre
       out.push(im);
     }
   }

@@ -1,7 +1,7 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.24.0';
+export const VERSION = '0.24.1';
 
-export const PHYS_HZ = 60;
+const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
 export const MAX_SUBSTEPS = 4;
 
@@ -14,8 +14,7 @@ export const ALL = 0xffff;
 
 export const HERO = {
   hp: 100, speed: 2.1, sprintSpeed: 4.3, rollDist: 4.2, rollTime: 0.78, coverSpeed: 1.3, aimSpeed: 1.9, radius: 0.32, halfHeight: 0.55,
-  mag: 12, reserve: 36, fireDelay: 0.2, damage: 35,
-  aimAssistDeg: 11, range: 40,
+  mag: 12, reserve: 36, aimAssistDeg: 11,
 };
 // Armes du héros. Fusil à canon scié : 2 coups, salve de plombs (dispersion gaussienne), dégâts dégressifs au-delà de 6 m,
 // une grosse salve tue en ragdoll projeté dans l'axe du tir.

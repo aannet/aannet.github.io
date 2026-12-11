@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.24.0 (lot 2 « Tout est une arme »), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.24.1 (T1 des revues), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -21,7 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
-- Lots 1 et 2 livrés (v0.24.0). Trois revues techniques rendues (`docs/revue-architecture-v0.24.0.md`, `revue-bugs-v0.24.0.md`, `revue-optimisations-v0.24.0.md`) ; plan d'action proposé (D-36), en attente d'Alec. Préalable : banc `?bench=1` sur S23, niveaux 1 et 3. Ensuite : lots 3 à 6 de D-33.
+- T1 livré (v0.24.1). En cours : T2 (séparation zombie-zombie en JS d'abord : le banc S23 v0.24.0 montre la logique à 10,4 ms pour 100 zombies, 47,8 fps). Ensuite : lots 3 à 6 de D-33.
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -58,7 +58,8 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
-| D-36 | 2026-12-11 | Plan issu des trois revues v0.24.0. T1 (sûr, S) : tests versionnés dans le dépôt, code mort, bugs majeurs B01-B04 (frappes et lancers à travers les murs, bonbonne sur le héros, bouton Glisser qui disparaît), ramassables hors de portée, panoramique audio, patchs Rapier. T2 (M) : registres ENEMIES et PICKUPS lus par le jeu et la bibliothèque, séparation zombie-zombie en JS, ombres et LOD des personnages, pool et lissage des pics. Feintes à valider sur S23 (herbe allégée, animation et ombres réduites au loin) | Revues architecture, bugs, optimisations | Proposée |
+| D-37 | 2026-12-11 | Arbitrages par défaut, faute de réponse : `MELEE.max` et `cut` branchés (la hachette touche 2 ennemis au plus, arrache plus souvent) ; pillards non étourdissables par la mêlée (inchangé) ; bonbonne trop proche du héros : mèche de 1,5 s au lieu d'une explosion immédiate | Revues v0.24.0 (M5, 6.2, B03) | Actée, réversible sur avis d'Alec |
+| D-36 | 2026-12-11 | Plan issu des trois revues v0.24.0. T1 (sûr, S) : tests versionnés dans le dépôt, code mort, bugs majeurs B01-B04 (frappes et lancers à travers les murs, bonbonne sur le héros, bouton Glisser qui disparaît), ramassables hors de portée, panoramique audio, patchs Rapier. T2 (M) : registres ENEMIES et PICKUPS lus par le jeu et la bibliothèque, séparation zombie-zombie en JS, ombres et LOD des personnages, pool et lissage des pics. Feintes à valider sur S23 (herbe allégée, animation et ombres réduites au loin) | Revues architecture, bugs, optimisations | Actée par Alec (T1 puis T2) ; T1 livré en v0.24.1 |
 | D-35 | 2026-12-11 | Réglage du lot 1 après essai : Hurleur 1,35 fois plus grand ; appels de 2-3 Coureurs (2-4 pour le Hurleur) au lieu de 3-5 (4-6), grâce 35 s. Lot 2 lancé. Après le lot 2, trois revues techniques en sous-agents | Retour d'Alec sur S23 | Actée |
 | D-34 | 2026-12-10 | Bibliothèque des textures et modèles accessible depuis l'accueil, marqueur « utilisé » calculé depuis les données des niveaux, chargée à la demande | Demande d'Alec | Actée, livrée (v0.22.0) |
 | D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Actée : lot 1 livré (v0.23.0), lot 2 livré (v0.24.0) ; lots 3 à 6 proposés |
@@ -78,6 +79,23 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-11 — v0.24.1 : T1 des revues
+
+- **Banc S23 v0.24.0** (Alec, portrait 411×694) : 30 zombies 59,9 fps, 60 zombies 59,4 fps, 100 zombies 47,8 fps (p95 39,6 ms, 27 % de frames au-delà de 20 ms). À 100, logique 10,4 ms, rendu CPU 8,7 ms, physique 0,9 ms, 378 draws, 1,3 M triangles. La logique double de 60 à 100 : le contrôleur Rapier entre zombies est le goulot, ce qui place la séparation en JS (C1) en tête de T2. Le plan n'a pas besoin d'autre ajustement.
+- **Bugs corrigés** (revue `docs/revue-bugs-v0.24.0.md`) :
+  - B01 et B02 : zombies et crosse ne frappent plus au travers d'un mur ou d'un étage (ligne de vue sur le décor fixe et moins de 1,2 m d'écart de hauteur ; résultat gardé 0,15 s).
+  - B03 : aide au lancer avec ligne de vue, bonbonne visant à plus de 4 m, mèche de 1,5 s si elle tombe à moins de 3 m du héros, lancer depuis la position penchée.
+  - B04 : « Glisser » et « Recharger » restent affichés, grisés pendant l'action.
+  - B05 : quatre ramassables déplacés, plus un pétard du niveau 1 sur un couvert ; nouveau test `placement.py`.
+  - B06, B07 et B08 à B17 : précision limitée aux armes à feu, second doigt qui reprend le stick, tout étourdissement coupe le cri du Hurleur, pétard qui s'éteint quand la horde est coupée, herbe hors des couverts, barils et portes, pas de pétard lancé face à un mur, arme de fortune encore bonne gardée, membre détaché avec son propre matériau, éliminations comptées pour le héros seul, Blindé percé seulement par une salve rapprochée, `def.horde` pris en compte partout, pas de lancer pendant la roulade.
+  - B18 : « Frapper » remonté au-dessus de « Recharger » en portrait.
+  - B19 : un zombie sans chemin vers le leurre n'est pas attiré.
+  - B20 : `MELEE.max` et `cut` branchés (D-37).
+- **Architecture** : tests versionnés dans `tools/tests/` avec `tools/run-tests.sh` ; build aux chemins relatifs ; code mort retiré (imports, champs, exports, ré-exports, `trunk_a` non chargé, calcul de sphère avalé par un commentaire) ; panoramique audio unique (`audio.panOf`), `groan` et `scream` remis du bon côté ; teinte des voitures en une seule formule.
+- **Performances** : patchs d'allocation Rapier (G1 : `castClosure`, `mapNewSoftBodies`, cibles réutilisées) ; ombre des personnages seulement près du champ (G2) ; apparitions à 2 par frame (G8) ; pillard au poste sans appel au contrôleur (G14).
+- **Vérification** : batterie complète au vert. Scripts de la revue des bugs rejoués : B01, B02, B04, B06, B08, B09, B11, B12, B13, B14, B15, B16 et B17 ne se reproduisent plus. B03 se reproduit encore quand le héros reste immobile sur la bonbonne : la mèche laisse 1,5 s pour s'éloigner. Herbe dans les colliders du niveau 3 : 42 brins sur 5 573, contre 115 avant.
+- **À mesurer** : nouveau banc S23, pour chiffrer G1 et G2 avant T2.
 
 ### 2026-12-11 — Revues techniques v0.24.0
 

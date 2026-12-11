@@ -37,6 +37,8 @@ export class Audio {
   click() { this._tone(1200, 900, 0.04, 0.15, 'square'); }
   reload() { this._tone(700, 500, 0.06, 0.12, 'square'); setTimeout(() => this._tone(900, 1300, 0.05, 0.12, 'square'), 600); }
   pickup() { this._tone(520, 1040, 0.15, 0.25, 'triangle'); }
+  // caméra derrière le héros, regard vers +Z : la droite de l'écran est −X. Source à gauche du héros (x plus grand) : panoramique négatif.
+  panOf(x, heroX) { return Math.max(-1, Math.min(1, (heroX - x) / 10)); }
   glass() { this._noise(0.25, 5200, 2.2, 0.5, 'highpass'); setTimeout(() => this._noise(0.12, 7000, 3, 0.25, 'highpass'), 60); }
   hiss() { this._noise(1.6, 3800, 0.4, 0.4, 'bandpass'); }
   swoosh() { this._noise(0.14, 900, 1.6, 0.25, 'bandpass'); }

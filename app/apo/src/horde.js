@@ -9,9 +9,9 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Horde {
   constructor(game) {
-    this.g = game; this.heat = 0; this.cd = HORDE.firstGrace; this.calls = 0; this.lure = null; this.lureD = null;
+    this.g = game; this.heat = 0; this.calls = 0; this.lure = null; this.lureD = null;
     const o = game.def.horde; this.on = o !== false && !game.benchMode;
-    this.C = { ...HORDE, ...(o || {}) };
+    this.C = { ...HORDE, ...(o || {}) }; this.cd = this.C.firstGrace;
   }
   // loud : 1 = un tir de pistolet. heat:false pour un bruit qui réveille sans compter (tirs des pillards)
   noise(x, z, loud, { heat = true } = {}) {
@@ -22,10 +22,11 @@ export class Horde {
   }
   get meter() { return this.on ? Math.min(1, this.heat / this.C.threshold) : 0; }
   update(dt) {
-    if (!this.on) return;
-    this.heat = Math.max(0, this.heat - this.C.decay * dt); this.cd -= dt;
-    if (this.heat >= this.C.threshold && this.cd <= 0 && this._busy() < this.C.busy) this.call(this.C.runners, 'tirs');
-    const L = this.lure;
+    const L = this.lure; // le pétard s'éteint même quand la horde est coupée (banc, def.horde = false)
+    if (this.on) {
+      this.heat = Math.max(0, this.heat - this.C.decay * dt); this.cd -= dt;
+      if (this.heat >= this.C.threshold && this.cd <= 0 && this._busy() < this.C.busy) this.call(this.C.runners, 'tirs');
+    }
     if (L) {
       L.t -= dt; L.acc = (L.acc || 0) + dt;
       if (L.landed && L.mesh && L.acc > 0.12) { L.acc = 0; this.g.fx.impact(L.p.clone().setY(L.p.y + 0.1), _up, 'metal'); if (Math.random() < 0.6) this.g.audio.pop(); }
@@ -36,7 +37,7 @@ export class Horde {
   // Appel : n Coureurs (intervalle [a, b]) sur des cellules praticables à 16-34 m de chemin du héros, hors champ.
   call([a, b], why, force = false) {
     const g = this.g;
-    if (!force && this.cd > 0) return false;
+    if (!this.on || (!force && this.cd > 0)) return false;
     let alive = 0; for (const e of g.enemies) if (!e.dead) alive++;
     const n = Math.min(Math.round(rnd(a, b)), this.C.maxAlive - alive - g.spawnQ.length);
     this.heat = 0; this.cd = this.C.grace;
@@ -51,7 +52,7 @@ export class Horde {
     }
     if (!spots.length) return false;
     const grp = g.director.group('horde'); grp.started = true;
-    for (let i = 0; i < n; i++) { const [x, z] = spots[i % spots.length]; g.queueSpawn(['runner', x + rnd(-0.6, 0.6), z + rnd(-0.6, 0.6), Math.random() < 0.4], grp); }
+    for (let i = 0; i < n; i++) { const [x, z] = spots[i % spots.length]; g.queueSpawn(['runner', x + rnd(-0.2, 0.2), z + rnd(-0.2, 0.2), Math.random() < 0.4], grp); }
     this.calls++;
     g.audio.howl(); g.fx.shake = Math.max(g.fx.shake, 0.12);
     g.toast(why === 'hurleur' ? 'Un hurleur ameute la horde' : 'Le bruit attire des coureurs');
@@ -69,10 +70,11 @@ export class Horde {
     const L = this.lure, g = this.g; L.landed = true; L.mesh?.position.copy(L.p);
     (this.lureD ||= new Int32Array(g.grid.dist.length));
     g.grid.compute(L.p.x, L.p.z, this.lureD);
+    const maxPath = this.C.lureRadius * 1.6 / g.grid.cell; // attirés seulement s'il existe un chemin pas trop long jusqu'au leurre
     for (const e of g.enemies) {
       if (e.dead || e.kind !== 'zombie') continue;
-      const d = Math.hypot(e.pos.x - L.p.x, e.pos.z - L.p.z);
-      if (d < this.C.lureRadius) { e.wake(); e.lure = L; }
+      const d = Math.hypot(e.pos.x - L.p.x, e.pos.z - L.p.z), k = g.grid.idx(e.pos.x, e.pos.z), pd = k < 0 ? -1 : this.lureD[k];
+      if (d < this.C.lureRadius && pd >= 0 && pd < maxPath) { e.wake(); e.lure = L; }
     }
   }
   // leurre posé d'emblée, sans pétard (bris de bouteille, lot 2)

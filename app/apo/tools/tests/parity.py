@@ -1,6 +1,6 @@
 # Métriques de parité du niveau : colliders, cellules bloquées, objets de scène, ennemis, ramassables
 import asyncio, sys
-sys.path.insert(0, '/home/claude/work/ld')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from common import *
 async def main():
     async with async_playwright() as p:

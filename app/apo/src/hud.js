@@ -10,7 +10,7 @@ export class HUD {
     this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.meleeBtn = this.$('btnMelee');
     this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
     this.$('ver').textContent = 'v' + VERSION;
-    this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.banT = 0; this.dbgT = 0;
+    this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.dbgT = 0;
   }
   objective(t) { this.obj.textContent = t; }
   banner(t) { this.ban.textContent = t; this.ban.classList.remove('show'); void this.ban.offsetWidth; this.ban.classList.add('show'); }
@@ -35,8 +35,9 @@ export class HUD {
     this._cls(this.ammo, 'empty', h.ammo === 0);
     const st = h.dead ? '' : h.hidden ? 'À couvert' : Math.abs(h.lean) > 0.3 ? 'Penché' : '';
     this._txt(this.badge, st); this._cls(this.badge, 'show', !!st);
-    this._cls(this.slideBtn, 'show', g.state === 'play' && !h.dead && !h.slide);
-    this._cls(this.reloadBtn, 'show', h.ammo < h.W.mag && h.reserve > 0 && h.reloading <= 0 && !h.dead);
+    // boutons gardés sous le pouce pendant l'action (grisés) : un second appui ne tombe pas sur le stick de visée
+    this._cls(this.slideBtn, 'show', g.state === 'play' && !h.dead); this._cls(this.slideBtn, 'busy', !!h.slide);
+    this._cls(this.reloadBtn, 'show', h.ammo < h.W.mag && h.reserve > 0 && !h.dead); this._cls(this.reloadBtn, 'busy', h.reloading > 0);
     this._txt(this.wname, h.W.name);
     const other = h.weapon === 'pistol' ? 'shotgun' : 'pistol', canSwitch = g.state === 'play' && !h.dead && h.inv[other].owned;
     this._cls(this.wBtn, 'show', canSwitch);

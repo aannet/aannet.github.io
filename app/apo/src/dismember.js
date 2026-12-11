@@ -5,7 +5,7 @@ import { G, ALL } from './config.js';
 // Chaque membre = un os coupé et ses descendants. Au détachement : l'os est écrasé (échelle quasi nulle : ses sommets se replient
 // sur l'articulation), un double figé dans la pose du moment part dans la physique, un moignon bouche l'articulation.
 // Les sous-ensembles de triangles par membre sont calculés une fois par géométrie.
-export const LIMBS = {
+const LIMBS = {
   head: { cut: 'Head', stump: 'neck_01', end: 'Head', mid: 1.0 },
   armL: { cut: 'lowerarm_l', stump: 'upperarm_l', end: 'hand_l', mid: 0.5 },
   armR: { cut: 'lowerarm_r', stump: 'upperarm_r', end: 'hand_r', mid: 0.5 },
@@ -32,6 +32,15 @@ function subsetFor(mesh, limb) {
   const idx = geo.index ? geo.index.array : [...Array(n).keys()], tri = [], used = new Map();
   for (let t = 0; t < idx.length; t += 3) if (mine[idx[t]] && mine[idx[t + 1]] && mine[idx[t + 2]]) for (let k = 0; k < 3; k++) { const v = idx[t + k]; if (!used.has(v)) used.set(v, used.size); tri.push(used.get(v)); }
   return (per[limb] = { tri, verts: [...used.keys()] });
+}
+
+// matériau propre au membre détaché : mêmes couleurs, mais son flash de dégâts ne suit plus celui du corps
+function limbMat(mat) {
+  const u = mat.userData.u; if (!u) return mat;
+  const c = mat.clone(), u2 = { ...u, uFlash: { value: 0 } };
+  c.onBeforeCompile = (sh) => { mat.onBeforeCompile(sh); Object.assign(sh.uniforms, u2); };
+  c.customProgramCacheKey = mat.customProgramCacheKey; c.userData = { u: u2, limb: true };
+  return c;
 }
 
 export class Dismember {
@@ -67,6 +76,7 @@ export class Dismember {
     if (actor._cutT && t - actor._cutT < 0.15) return; // une salve n'arrache qu'un membre
     let p = 0;
     if (power >= 0.35) p = k === 'head' || k.startsWith('leg') ? (killed ? 0.4 + power * 0.5 : 0) : 0.3 + power * 0.45;
+    if (actor._cutBonus && (k.startsWith('arm') || killed)) p += actor._cutBonus; // hachette
     else if (killed && k === 'head') p = 0.35;
     if (Math.random() < p) { actor._cutT = t; this.detach(actor, k, dir, 0.6 + power); }
   }
@@ -74,7 +84,7 @@ export class Dismember {
   detach(actor, limb, dir, power = 1) {
     const ch = actor.char, L = LIMBS[limb], bone = ch.bones[L.cut], stumpBone = ch.bones[L.stump];
     if (!bone || actor.cut?.has(limb)) return;
-    const body = []; ch.root.traverse((o) => { if (o.isSkinnedMesh && o.castShadow) body.push(o); }); // corps vêtu (les yeux ne portent pas d'ombre)
+    const body = actor._casters || actor._findCasters?.() || []; // corps vêtu (les yeux ne portent pas d'ombre)
     ch.root.updateMatrixWorld(true);
     const g = this.g, center = new THREE.Vector3(), pieces = [];
     for (const mesh of body) {
@@ -89,7 +99,7 @@ export class Dismember {
         S.verts.forEach((vi, j) => { for (let c = 0; c < a.itemSize; c++) arr[j * a.itemSize + c] = a.array[vi * a.itemSize + c]; });
         geo.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
       }
-      geo.setIndex(S.tri); pieces.push({ geo, mat: mesh.material, n: S.verts.length });
+      geo.setIndex(S.tri); pieces.push({ geo, mat: limbMat(mesh.material), n: S.verts.length });
     }
     const nv = pieces.reduce((s, x) => s + x.n, 0); if (!nv) return;
     center.divideScalar(nv);
@@ -138,7 +148,7 @@ export class Dismember {
   }
   _kill(it) {
     const g = this.g; g.phys?.untrack(it); if (g.phys) g.phys.removeBody(it.body);
-    it.grp.parent?.remove(it.grp); it.grp.traverse((o) => o.geometry?.dispose());
+    it.grp.parent?.remove(it.grp); it.grp.traverse((o) => { o.geometry?.dispose(); if (o.material?.userData.limb) o.material.dispose(); });
     this.list.splice(this.list.indexOf(it), 1);
   }
 }

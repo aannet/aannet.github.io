@@ -1,6 +1,6 @@
 # Démembrement : membres détachés à la main sur des marcheurs figés, puis par des tirs (salves et tête), et par une explosion.
 import asyncio, sys
-sys.path.insert(0, '/home/claude/work/ld')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from common import *
 async def main():
     async with async_playwright() as p:
@@ -13,7 +13,7 @@ async def main():
         await pg.wait_for_timeout(400)
         await pg.evaluate("""(()=>{const A=__apo; A._camera=()=>{}; for (const id of ['ui','touch']) { const e=document.getElementById(id); if(e) e.style.display='none'; }
           const H=(x,z)=>A.terrain.heightAt(x,z); A.hero.char.root.visible=false; A.camera.fov=55; A.camera.updateProjectionMatrix(); A.camera.position.set(-1,H(0,67.5)+1.5,67.8); A.camera.lookAt(-1.5,H(0,64)+0.8,64.5); })()""")
-        await pg.wait_for_timeout(1500); await pg.screenshot(path='/home/claude/work/dm_manual.png')
+        await pg.wait_for_timeout(1500); await pg.screenshot(path=SHOTS + '/dm_manual.png')
         print('limbs', await pg.evaluate("__apo.dismember.list.length"), await pg.evaluate("__apo.enemies.filter(e=>e.encounter===__apo.director.group('d')).map(e=>[e.pos.x.toFixed(1),e.pos.z.toFixed(1)])"))
         # tirs : salve sur le bras de W[4], tir dans la tête qui achève W[5]
         r = await pg.evaluate("""(()=>{const g=__apo, W=g.enemies.filter(e=>e.encounter===g.director.group('d')); const V=g.hero.pos.constructor, D=new V(0,0,1), N=new V(0,0,-1); let n0=g.dismember.list.length;
@@ -21,7 +21,7 @@ async def main():
           for (let k=0;k<40 && !W[5].dead;k++){ const p=W[5].char.bones.Head.getWorldPosition(new V()); p.y+=0.08; g.time+=0.2; g.hitEnemy(W[5], p, N, D, 25, {power:0}); }
           return [g.dismember.list.length-n0, W[4].dead, [...(W[4].cut||[])], W[5].dead, [...(W[5].cut||[])]]})()""")
         print('tirs', r)
-        await pg.wait_for_timeout(2500); await pg.screenshot(path='/home/claude/work/dm_shots.png')
+        await pg.wait_for_timeout(2500); await pg.screenshot(path=SHOTS + '/dm_shots.png')
         # explosion : baril
         r = await pg.evaluate("(()=>{const g=__apo; const V=g.hero.pos.constructor; for (let i=0;i<5;i++) g.spawn(['walker', -2+i, 72, 0], g.director.group('x'), false); return g.enemies.length})()")
         await pg.wait_for_timeout(800)

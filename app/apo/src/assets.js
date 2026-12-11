@@ -171,7 +171,7 @@ export function makeCharacter(assets, kind, female = false, look = null) {
 // Animateur à deux couches (bas du corps / haut du corps) ou corps entier.
 export class Animator {
   constructor(char, clips, layered) {
-    this.mixer = char.mixer; this.clips = clips; this.layered = layered;
+    this.mixer = char.mixer; this.clips = clips;
     this.cur = { L: null, U: null, F: null };
     this.actions = new Map();
   }

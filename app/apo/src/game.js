@@ -88,12 +88,12 @@ export class Game {
     this.applyAmbiance(def.ambiance);
     this.level = lvl; this.pickups = lvl.pickups; this.grid = lvl.grid; this.fires = lvl.fires;
     if (lvl.lights?.length) lvl.root.add(makeHalos(lvl.lights, def.ambiance.night));
+    this.horde?.dispose(); this.horde = new Horde(this); // bruit, appels de Coureurs, leurres
+    this.thrown?.dispose(); this.thrown = new Thrown(this); // objets lancés (lot 2)
     this.hero = new Hero(this, def.start.x, def.start.z);
     this.hero.yaw = def.start.yaw || 0;
     this.enemies = []; this.spawnQ = []; this.emitters = (def.emitters || []).map((e) => ({ ...e, p: new THREE.Vector3(...e.at), acc: 0 }));
     this.director = new Director(this, def.script, lvl.doors);
-    this.horde?.dispose(); this.horde = new Horde(this); // bruit, appels de Coureurs, leurres
-    this.thrown?.dispose(); this.thrown = new Thrown(this); // objets lancés (lot 2)
     this.navDirty = true; this.navT = 0;
     this.kills = 0; this.time = 0; this.acc = 0;
     this.camTarget.set(this.hero.pos.x, this.hero.pos.y + 0.8, this.hero.pos.z + 2);
@@ -125,7 +125,7 @@ export class Game {
 
   // apparitions en file : SPAWN_PER_FRAME par frame, pour qu'une vague ne bloque pas une frame entière (banc S23 : 54 à 119 ms)
   queueSpawn(s, group, dormant = false) { group.pending = (group.pending || 0) + 1; this.spawnQ.push([s, group, dormant]); }
-  _spawnQueue() { for (let n = 0; n < 4 && this.spawnQ.length; n++) { const [s, g, d] = this.spawnQ.shift(); g.pending--; this.spawn(s, g, d); } }
+  _spawnQueue() { for (let n = 0; n < 2 && this.spawnQ.length; n++) { const [s, g, d] = this.spawnQ.shift(); g.pending--; this.spawn(s, g, d); } }
   // [kind, x, z, femme] dans un groupe du directeur
   spawn([kind, x, z, f], group, dormant = false) {
     const e = kind === 'raider' ? new Raider(this, x, z) : kind === 'runner' ? new Runner(this, x, z, !!f) : kind === 'screamer' ? new Screamer(this, x, z, !!f, dormant) : kind === 'armored' ? new Armored(this, x, z, !!f, dormant) : new Walker(this, x, z, !!f, dormant);
@@ -226,9 +226,9 @@ export class Game {
 
   // ---------- Combat ----------
   // Impact sur un ennemi : gerbe (splash > 1 pour une salve), sang au mur derrière, dégâts, recul (power)
-  hitEnemy(actor, point, normal, dir, dmg, { splash = 1, power = 0, fromHero = true, melee = false } = {}) {
-    actor._melee = melee; // mêlée ou objet lancé : le Blindé ne s'en protège pas
-    if (actor.deflect?.(dir, power, melee)) { this.fx.impact(point, normal, 'metal'); this.audio.impact(); if (fromHero) this.hud.hitMarker(false); dmg *= actor.C.front; }
+  hitEnemy(actor, point, normal, dir, dmg, { splash = 1, power = 0, fromHero = true, melee = false, close = false } = {}) {
+    actor._byHero = fromHero; // auteur du dernier coup
+    if (actor.deflect?.(dir, power, melee, close)) { this.fx.impact(point, normal, 'metal'); this.audio.impact(); if (fromHero) this.hud.hitMarker(false); dmg *= actor.C.front; }
     else { this.fx.impact(point, normal, 'flesh', dir); this.audio.flesh(); }
     if (splash > 1) this.fx.splash(point, dir, splash - 1);
     const back = this.phys.raycast(point.clone().addScaledVector(dir, 0.45), dir, 2.4 + power, groups(0xffff, G.STATIC | G.COVER));
@@ -282,7 +282,7 @@ export class Game {
       if (d > BARREL.radius) continue;
       const k = 1 - d / BARREL.radius;
       const away = _v.set(e.pos.x - p.x, 0, e.pos.z - p.z).normalize().clone(), was = !e.dead;
-      e.damage(BARREL.damage * (0.35 + 0.65 * k), away, true);
+      e._byHero = true; e.damage(BARREL.damage * (0.35 + 0.65 * k), away, true);
       // le souffle laisse aussi du sang : gerbe et flaque à l'endroit où le zombie est pris
       const at = new THREE.Vector3(e.pos.x, e.pos.y + 0.9, e.pos.z);
       if (was && e.dead) { this.fx.kill(at, away); this.fx.splash(at, away, 1.2); } else if (!e.dead) this.fx.splash(at, away, 0.7);
@@ -295,7 +295,8 @@ export class Game {
     this.navDirty = true;
   }
 
-  onEnemyKilled(e) { this.kills++; if (e.kind === 'zombie') this.audio.groan(0, 0.08); }
+  onEnemyKilled(e) { if (e._byHero) this.kills++; // seules les éliminations du héros (tir, mêlée, objet, explosion) comptent
+    if (e.kind === 'zombie') this.audio.groan(0, 0.08); }
   onHeroHurt(n, from) { this.hud.hurt(n); this.audio.hurt(); this.fx.shake = Math.max(this.fx.shake, 0.25); }
   onHeroDead() { if (this.state !== 'play') return; this.state = 'dead'; this.after(1.6, () => { if (this.state === 'dead') this.hud.showEnd(false, this); }); }
   // Minuteur en temps de jeu (remplace setTimeout) : purgé au changement de partie, jamais appelé sur un niveau déchargé
@@ -307,9 +308,10 @@ export class Game {
   win() { if (this.state !== 'play') return; this.state = 'won'; this.onWin?.(this.def); this.hero.lean = this.hero.leanTarget = 0; this.hud.showEnd(true, this); }
   toast(t) { this.hud.toast(t); }
   // Visibilité approximative (frustum de la frame précédente, sphère de 1,8 m autour du personnage)
-  inView(p) {
+  inView(p, margin = 0) {
     if (!this._frustum) return true;
-    _sph.center.set(p.x, p.y + 0.9, p.z); return this._frustum.intersectsSphere(_sph);
+    _sph.center.set(p.x, p.y + 0.9, p.z); const r = _sph.radius; _sph.radius += margin;
+    const v = this._frustum.intersectsSphere(_sph); _sph.radius = r; return v;
   }
   // Le niveau construit pour le décor du menu est intact (aucun pas de jeu) : on le joue tel quel
   beginFromMenu() { this.state = 'play'; this.input.consume(); this.input.fireHeld = false; this.hitStop = 0; this.fx.shake = 0; this.timers = []; }

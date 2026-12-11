@@ -4,7 +4,7 @@ import { patchShader } from './shader.js';
 // Bibliothèque des pièces PSX (CC0 : murs et clôtures de valsekamerplant, voitures de GGBot).
 // Décor statique : un InstancedMesh par (pièce, primitive), quel que soit le nombre de placements.
 // Voitures : géométrie découpée en 3 pièces destructibles le long de la longueur.
-export const CAR_SCALE = 0.75;
+const CAR_SCALE = 0.75;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
 // la carrosserie est une coque ouverte : faces arrière rendues sombres (intérieur) au lieu d'être invisibles

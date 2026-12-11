@@ -1,5 +1,6 @@
-import asyncio, sys
+import asyncio, sys, os
 from playwright.async_api import async_playwright
+SHOTS = os.environ.get('APO_SHOTS', '/tmp/apo-shots'); os.makedirs(SHOTS, exist_ok=True)
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
@@ -13,7 +14,7 @@ async def main():
         await pg.evaluate(tp(0,15)); await pg.wait_for_timeout(500)
         print('E1 start', await pg.evaluate(st))
         await pg.wait_for_timeout(7000); print('E1 +7s', await pg.evaluate(st))
-        await pg.screenshot(path='/home/claude/work/archi/shots/f_e1.png')
+        await pg.screenshot(path=SHOTS + '/f_e1.png')
         # tir continu vers le haut
         await pg.mouse.move(457, 80); await pg.mouse.down(); await pg.wait_for_timeout(3500); await pg.mouse.up()
         print('E1 shooting', await pg.evaluate(st))
@@ -22,11 +23,11 @@ async def main():
         await pg.wait_for_timeout(500)
         await pg.evaluate("__apo.hero.hp=100; __apo.enemies.forEach(e=>{ if(!e.dead && e.encounter===__apo.director.group('E1')) e.damage(999, new __apo.hero.aimDir.constructor(0,0,1), true) })")
         await pg.wait_for_timeout(1500); print('E1 cleared', await pg.evaluate(st))
-        await pg.screenshot(path='/home/claude/work/archi/shots/f_rag.png')
+        await pg.screenshot(path=SHOTS + '/f_rag.png')
         await pg.evaluate(tp(-2,74.5)); await pg.wait_for_timeout(300)
         await pg.keyboard.press('Space'); await pg.wait_for_timeout(5000)
         print('E2 in cover 5s', await pg.evaluate(st))
-        await pg.screenshot(path='/home/claude/work/archi/shots/f_e2.png')
+        await pg.screenshot(path=SHOTS + '/f_e2.png')
         await pg.evaluate("__apo.hero.hp=100; (()=>{const w=__apo.director.byId.get('E2.wave2'); w.done=true; w.at=__apo.director.t})(); __apo.enemies.forEach(e=>{ if(!e.dead) e.damage(999) })")
         await pg.wait_for_timeout(800); print('E2 cleared', await pg.evaluate(st), await pg.evaluate("[__apo.director.doors.get('gate').t.toFixed(1), document.getElementById('objective').textContent]"))
         await pg.evaluate("(()=>{const d=__apo.director.doors.get('gate'); d.t=Math.min(d.t,0.5); __apo.enemies.forEach(e=>{ if(!e.dead) e.damage(999) })})()"); await pg.wait_for_timeout(1500)

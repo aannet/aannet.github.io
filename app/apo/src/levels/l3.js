@@ -5,7 +5,6 @@ import { hash2, smooth, vnoise } from '../noise.js';
 import { encounter } from '../director.js';
 
 // ---------- géographie ----------
-const ZONES = { rue: [-12, 100], barrage: [100, 180], halle: [180, 280], gare: [280, 380], parvis: [380, 452] };
 const ROAD = (z) => (z < 100 ? 5 : z < 180 ? 14 : z < 280 ? 20 : z < 380 ? 6 : 18); // demi-largeur praticable (chaussée ou place)
 // la halle est sur un plateau : deux volées d'escalier depuis le barrage (paliers), puis l'avenue redescend en pente douce
 const RISE = 4.8, STAIR = [180, 187, 189, 196], STAIR_X = 9.5;

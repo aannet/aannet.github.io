@@ -4,7 +4,7 @@ import { hash2 } from './noise.js';
 
 // Kit de décor procédural : tout est en couleurs de sommets, fusionné par le niveau.
 
-export function paint(g, color, shade = true) {
+function paint(g, color, shade = true) {
   const c = new THREE.Color(color), n = g.attributes.position.count, arr = new Float32Array(n * 3), p = g.attributes.position.array;
   for (let i = 0; i < n; i++) {
     const k = shade ? 0.86 + Math.min(0.14, (p[i * 3 + 1] % 3) * 0.05) : 1;
@@ -55,7 +55,7 @@ export class Builder {
 }
 
 // ------------------------------------------------------------------ Mobilier, végétation
-export function tree(b, x, y, z, s = 1, seed = 0) {
+function tree(b, x, y, z, s = 1, seed = 0) {
   const lean = (hash2(seed, 3) - 0.5) * 0.15;
   b.cyl(x, y + 1.3 * s, z, 0.13 * s, 2.6 * s, 0x4a3b2e, { r2: 0.09 * s, seg: 6, collide: true, rotZ: lean });
   const greens = [0x56613a, 0x4c5a35, 0x66703f, 0x5a5136];
@@ -64,41 +64,41 @@ export function tree(b, x, y, z, s = 1, seed = 0) {
     b.blob(x + Math.cos(a) * 0.6 * s, y + (2.7 + hash2(seed + 1, i) * 1.1) * s, z + Math.sin(a) * 0.6 * s, r + 0.4 * s, greens[(seed + i) % 4]);
   }
 }
-export function deadTree(b, x, y, z, s = 1, seed = 0) {
+function deadTree(b, x, y, z, s = 1, seed = 0) {
   b.cyl(x, y + 1.4 * s, z, 0.14 * s, 2.8 * s, 0x3e352d, { r2: 0.08 * s, seg: 6, collide: true });
   for (let i = 0; i < 4; i++) { const a = hash2(seed, i) * 6.28; b.box(x + Math.cos(a) * 0.45 * s, y + (2 + i * 0.3) * s, z + Math.sin(a) * 0.45 * s, 0.06 * s, 1.1 * s, 0.06 * s, 0x3e352d, { rotY: a, rotZ: 0.8 }); }
 }
-export function bush(b, x, y, z, seed = 0) { for (let i = 0; i < 3; i++) b.blob(x + (hash2(seed, i) - 0.5) * 0.8, y + 0.35, z + (hash2(i, seed) - 0.5) * 0.8, 0.45 + hash2(seed + 2, i) * 0.2, i % 2 ? 0x55603a : 0x4a5534); }
-export function lamp(b, x, y, z, dir, lit = false) {
+function bush(b, x, y, z, seed = 0) { for (let i = 0; i < 3; i++) b.blob(x + (hash2(seed, i) - 0.5) * 0.8, y + 0.35, z + (hash2(i, seed) - 0.5) * 0.8, 0.45 + hash2(seed + 2, i) * 0.2, i % 2 ? 0x55603a : 0x4a5534); }
+function lamp(b, x, y, z, dir, lit = false) {
   b.cyl(x, y + 2.7, z, 0.08, 5.4, 0x3b3f42, { collide: true });
   b.box(x + dir * 0.7, y + 5.35, z, 1.4, 0.08, 0.1, 0x3b3f42);
   b.box(x + dir * 1.35, y + 5.25, z, 0.45, 0.12, 0.22, 0x5d6266);
   if (lit) b.box(x + dir * 1.35, y + 5.18, z, 0.36, 0.03, 0.16, 0xffe2a8, { lit: true }); // ampoule allumée (nuit)
 }
-export function trafficLight(b, x, y, z, dir) {
+function trafficLight(b, x, y, z, dir) {
   b.cyl(x, y + 2.2, z, 0.07, 4.4, 0x2f3234, { collide: true });
   b.box(x + dir * 1.6, y + 4.3, z, 3.2, 0.08, 0.08, 0x2f3234);
   b.box(x + dir * 3.0, y + 4.0, z, 0.3, 0.75, 0.3, 0x1c1e20);
   b.box(x + dir * 3.0, y + 4.18, z - 0.16, 0.14, 0.14, 0.02, 0x6b1b17);
 }
-export function hydrant(b, x, y, z) { b.cyl(x, y + 0.35, z, 0.13, 0.7, 0x9e2c22, { collide: true, seg: 8 }); b.cyl(x, y + 0.72, z, 0.1, 0.08, 0x7d231c, { seg: 8 }); }
-export function bench(b, x, y, z, rotY = 0) {
+function hydrant(b, x, y, z) { b.cyl(x, y + 0.35, z, 0.13, 0.7, 0x9e2c22, { collide: true, seg: 8 }); b.cyl(x, y + 0.72, z, 0.1, 0.08, 0x7d231c, { seg: 8 }); }
+function bench(b, x, y, z, rotY = 0) {
   b.box(x, y + 0.45, z, 1.6, 0.06, 0.45, 0x6b5638, { rotY, collide: true });
   const bx = Math.cos(rotY), bz = -Math.sin(rotY);
   b.box(x - Math.sin(rotY) * 0.2, y + 0.75, z - Math.cos(rotY) * 0.2, 1.6, 0.4, 0.05, 0x6b5638, { rotY });
   for (const s of [-1, 1]) b.box(x + bx * s * 0.7, y + 0.22, z + bz * s * 0.7, 0.06, 0.44, 0.42, 0x2d2f31, { rotY });
 }
-export function dumpster(b, x, y, z, rotY = 0, color = 0x355042) {
+function dumpster(b, x, y, z, rotY = 0, color = 0x355042) {
   b.box(x, y + 0.65, z, 1.9, 1.3, 1.1, color, { rotY, collide: true });
   b.box(x, y + 1.33, z, 1.95, 0.08, 1.15, 0x1d2420, { rotY, rotX: 0.08 });
 }
-export function trashBags(b, x, y, z, seed = 0) { for (let i = 0; i < 4; i++) b.blob(x + (hash2(seed, i) - 0.5) * 1.2, y + 0.25, z + (hash2(i, seed) - 0.5) * 1.0, 0.28 + hash2(seed, i + 9) * 0.12, i % 3 ? 0x1d1e20 : 0x3a4a3a); }
-export function barricade(b, x, y, z, rotY = 0) {
+function trashBags(b, x, y, z, seed = 0) { for (let i = 0; i < 4; i++) b.blob(x + (hash2(seed, i) - 0.5) * 1.2, y + 0.25, z + (hash2(i, seed) - 0.5) * 1.0, 0.28 + hash2(seed, i + 9) * 0.12, i % 3 ? 0x1d1e20 : 0x3a4a3a); }
+function barricade(b, x, y, z, rotY = 0) {
   const cx = Math.cos(rotY), cz = -Math.sin(rotY);
   for (const s of [-1, 1]) b.box(x + cx * s * 0.9, y + 0.5, z + cz * s * 0.9, 0.08, 1.0, 0.5, 0x5a4a34, { rotY });
   for (let i = 0; i < 2; i++) b.box(x, y + 0.55 + i * 0.3, z, 2.0, 0.18, 0.05, i ? 0xc9c3b6 : 0xb5361f, { rotY, collide: i === 0 });
 }
-export function tires(b, x, y, z) { for (let i = 0; i < 3; i++) b.cyl(x + (i % 2) * 0.3, y + 0.12 + i * 0.22, z, 0.36, 0.22, 0x1c1c1c, { seg: 10, r2: 0.36 }); }
+function tires(b, x, y, z) { for (let i = 0; i < 3; i++) b.cyl(x + (i % 2) * 0.3, y + 0.12 + i * 0.22, z, 0.36, 0.22, 0x1c1c1c, { seg: 10, r2: 0.36 }); }
 
 // ------------------------------------------------------------------ Bâtiments
 const FACADES = [0x8a6f60, 0x9b968b, 0x6f7174, 0xa39888, 0x7d6656, 0x8f8a80, 0x645f5a];
@@ -145,7 +145,7 @@ export function building(b, { x0, x1, z0, z1, y0, h, side, seed = 0, shop = true
 function addUV(g) { g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; }
 
 // Portail coulissant (porte de niveau) : vantail en tôle + barreaux, base à y.
-export function slidingGate(b, x, y, z, { hx, hz, h }) {
+function slidingGate(b, x, y, z, { hx, hz, h }) {
   b.box(x, y + h / 2, z, hx * 2, h, hz * 2, 0x5d6a5f, { mat: 4 });
   for (let i = -hx + 0.2; i <= hx; i += 0.35) b.box(x + i, y + h / 2, z - hz - 0.03, 0.05, h - 0.1, 0.05, 0x2f3632);
 }

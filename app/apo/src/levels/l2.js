@@ -62,8 +62,8 @@ export default {
   barrels: [[4.6, 18], [-1.2, 45.5], [0.2, 65.4], [-5.5, 61]],
   props: [['cone', 1, 4], ['cone', 1.6, 4.5], ['bin', -6, 22], ['box', 2, 34], ['tire', -2, 52], ['box', 5, 56], ['bin', -6.2, 75]],
   grass: { count: 60, seed: 21, dry: 0.3, open: 0.4 },
-  pickups: [['shotgun', 1.5, -2], ['ammo', -6.5, 9], ['shells', 6.4, 31], ['med', -10.5, 49], ['ammo', 10.6, 43], ['shells', -6.4, 68], ['ammo', 6.4, 78], ['lure', 6.4, 40],
-    ['m_planche', -4, 6], ['t_pot', 5, 20], ['t_bouteille', -10, 46], ['m_hache', 10, 50], ['t_bonbonne', -5, 62], ['t_brique', 4, 72]],
+  pickups: [['shotgun', 1.5, -2], ['ammo', -6.5, 9], ['shells', 6.4, 31], ['med', -9.5, 46], ['ammo', 10.6, 43], ['shells', -6.4, 68], ['ammo', 6.4, 78], ['lure', 6.4, 40],
+    ['m_planche', -5.5, 5.5], ['t_pot', 5, 20], ['t_bouteille', -10, 46], ['m_hache', 10, 50], ['t_bonbonne', -5, 62], ['t_brique', 4, 72]],
   fires: [[-10.5, 41], [10.5, 51]],
   emitters: [{ fx: 'flareSmoke', rate: 22, at: [0, -1.2 + 0.35, 86] }],
   script: [

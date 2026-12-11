@@ -7,6 +7,7 @@ import { vibrate } from './haptics.js';
 const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
+const _MV = { x: 0, y: 0, z: 0 }, _MM = { x: 0, y: 0, z: 0 }, _MT = { x: 0, y: 0, z: 0 }, _MN = { x: 0, y: 0, z: 0 }; // move() sans allocation
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const lerpAngle = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
@@ -39,24 +40,31 @@ class Actor {
   // Déplacement résolu par le contrôleur (glisse le long des obstacles, pousse les accessoires).
   move(dx, dz) {
     const cc = this.game.cc;
-    cc.computeColliderMovement(this.col, { x: dx, y: 0, z: dz }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, this.moveGroups);
-    const m = cc.computedMovement();
-    const t = this.body.translation();
+    _MV.x = dx; _MV.z = dz;
+    cc.computeColliderMovement(this.col, _MV, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, this.moveGroups);
+    const m = cc.computedMovement(_MM);
+    const t = this.body.translation(_MT);
     const nx = t.x + m.x, nz = t.z + m.z;
-    this.body.setNextKinematicTranslation({ x: nx, y: this.ground(nx, nz) + this.y0, z: nz });
+    _MN.x = nx; _MN.y = this.ground(nx, nz) + this.y0; _MN.z = nz;
+    this.body.setNextKinematicTranslation(_MN);
   }
-  syncPos() { if (!this.body) return; const t = this.body.translation(); this.pos.set(t.x, t.y - this.y0, t.z); }
+  syncPos() { if (!this.body) return; const t = this.body.translation(_MT); this.pos.set(t.x, t.y - this.y0, t.z); }
   faceTo(yaw, dt, speed = 12) { this.yaw = lerpAngle(this.yaw, yaw, Math.min(1, dt * speed)); this.char.root.rotation.y = this.yaw; }
   hitFlash() { this.flash = 1; }
+  _findCasters() { const out = []; this.char.root.traverse((o) => { if (o.isSkinnedMesh && o.castShadow) out.push(o); }); return out; }
   updateVisual(dt) {
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 6); for (const m of this.char.mats) m.userData.u.uFlash.value = this.flash * 0.7; }
+    if (this.kind !== 'hero') { // ombre portée seulement près du champ (marge : l'ombre tombe vers +x, +z)
+      const near = this.game.inView(this.pos, 3);
+      if (near !== this._shadowOn) { this._shadowOn = near; for (const m of (this._casters ||= this._findCasters())) m.castShadow = near; }
+    }
     if (this.char.frozenRagdoll || this.ragdoll) return;
     if (this.kind !== 'hero' && !this.game.inView(this.pos)) { // hors champ : animation à 8 Hz
       this._animAcc = (this._animAcc || 0) + dt; if (this._animAcc < 0.125) return;
       dt = this._animAcc; this._animAcc = 0;
     }
     this.anim.update(dt);
-    this.game.dismember?.enforce(this); // os coupés : l'animation ne doit pas les faire réapparaître
+    this.game.dismember.enforce(this); // os coupés : l'animation ne doit pas les faire réapparaître
   }
   removePhysics() {
     const phys = this.game.phys;
@@ -80,25 +88,31 @@ export class Hero extends Actor {
     this.inv = { pistol: { owned: true, ammo: HERO.mag, reserve: HERO.reserve }, shotgun: { owned: false, ammo: 0, reserve: 0 } };
     this.hp = HERO.hp;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
-    this.cover = null; this.peeking = false; this.hidden = false; this.nearCover = null;
+    this.peeking = false; this.hidden = false; this.nearCover = null;
     this.lean = 0; this.leanTarget = 0; this.leanSide = 1; this._leanInv = new THREE.Quaternion(); this._leanApplied = false;
-    this.slide = null; this.rollCd = 0; this.rollBuf = 0; this.lastAlong = 1;
-    this.shots = 0; this.hits = 0; this.kills = 0; this.hurtT = 0;
-    this.lures = HORDE.lureStart; // pétards (leurres), un en poche au début de chaque niveau
+    this.slide = null; this.rollCd = 0; this.rollBuf = 0;
+    this.shots = 0; this.hits = 0;
+    this.lures = game.horde.C.lureStart; // pétards (leurres), un en poche au début de chaque niveau
     this.meleeW = null; this.meleeCd = 0; this.held = null; // lot 2 : arme de fortune { kind, dur }, objet à lancer en main
     this.anim.play('L', 'idle'); this.anim.play('U', 'pistolIdle');
   }
   get facing() { return this.game.input.aim.active ? this.aimDir : _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   // ennemi le plus proche dans un cône devant soi (aide à la visée au pouce pour la mêlée et les lancers)
-  _assist(range, cosMax) {
-    const f = this.facing; let best = null, bd = 1e9;
+  _assist(range, cosMax, minD = 0) {
+    const f = this.facing, fx = f.x, fz = f.z; let best = null, bd = 1e9;
     for (const e of this.game.enemies) {
       if (e.dead) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
-      if (d > range || d < 0.01 || (dx * f.x + dz * f.z) / d < cosMax) continue;
-      if (d < bd) { bd = d; best = e; }
+      if (d > range || d < Math.max(0.01, minD) || (dx * fx + dz * fz) / d < cosMax) continue;
+      if (d < bd && this.sees(e)) { bd = d; best = e; }
     }
     return best;
+  }
+  // même étage et aucun décor fixe entre la poitrine du héros et l'ennemi (mêlée, aide à la visée des lancers)
+  sees(e) {
+    if (Math.abs(e.pos.y - this.pos.y) > 1.2) return false;
+    const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.3) return true;
+    return !this.game.phys.raycast(_t.set(this.pos.x, this.pos.y + 1.4, this.pos.z), _v.set(dx / d, 0, dz / d), d, groups(0xffff, G.STATIC));
   }
   // Mêlée : crosse par défaut, arme de fortune si on en tient une. Silencieuse (aucun bruit pour la horde).
   melee() {
@@ -118,15 +132,16 @@ export class Hero extends Actor {
     for (const e of g.enemies) {
       if (e.dead) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
-      if (d > M.range + 0.35 || (d > 0.7 && (dx * fx + dz * fz) / d < c)) continue;
+      if (d > M.range + 0.35 || (d > 0.7 && (dx * fx + dz * fz) / d < c) || !this.sees(e)) continue;
       hits.push([d, e, dx / (d || 1), dz / (d || 1)]);
     }
     hits.sort((a, b) => a[0] - b[0]);
-    for (const [, e, ux, uz] of hits.slice(0, 3)) {
+    for (const [, e, ux, uz] of hits.slice(0, M.max || 3)) { // max : ennemis touchés par coup
       const dir = new THREE.Vector3(ux, 0, uz), pt = new THREE.Vector3(e.pos.x - ux * 0.25, e.pos.y + 1.25, e.pos.z - uz * 0.25);
+      e._cutBonus = M.cut || 0; // hachette : arrache plus souvent un membre
       g.hitEnemy(e, pt, dir.clone().negate(), dir, M.dmg, { power: M.power, melee: true });
-      if (!e.dead && e.stun !== undefined) e.stun = Math.max(e.stun, M.stun);
-      this.hits++;
+      e._cutBonus = 0;
+      if (!e.dead && e.stun !== undefined) { e.stun = Math.max(e.stun, M.stun); e.onStun?.(); }
     }
     if (!hits.length) return;
     g.audio.thud(); g.hitStop = Math.max(g.hitStop || 0, 0.035); vibrate(25);
@@ -139,21 +154,23 @@ export class Hero extends Actor {
     if (this._mMesh) this._mMesh.visible = on;
   }
   // bouton de lancer : l'objet en main d'abord, sinon un pétard
-  throwTap() { if (this.held) this.throwHeld(); else this.throwLure(); }
+  throwTap() { if (this.slide) return; if (this.held) this.throwHeld(); else this.throwLure(); }
   throwHeld() {
     const g = this.game, type = this.held; if (!type || this.dead) return;
-    const t = this._assist(13, 0.9), d = t ? _w.set(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z).normalize() : this.facing.clone();
+    const t = this._assist(13, 0.9, THROWN[type].boom ? 4 : 0), d = t ? _w.set(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z).normalize() : this.facing.clone();
     this.yaw = yawOf(d.x, d.z); this.char.root.rotation.y = this.yaw;
-    g.thrown.launch(type, _v.set(this.pos.x + d.x * 0.4, this.pos.y + 1.5, this.pos.z + d.z * 0.4), d);
+    const rt = this.right(_t), lo = this.lean * 0.6; // depuis la position penchée, comme le tir
+    g.thrown.launch(type, _v.set(this.pos.x + d.x * 0.4 + rt.x * lo, this.pos.y + 1.5, this.pos.z + d.z * 0.4 + rt.z * lo), d);
     this.held = null; g.audio.swoosh();
     this.anim.play('U', 'throw', { fade: 0.05, restart: true, once: true, speed: 1.8 }); this.upperBackT = 0.45;
   }
   // Pétard lancé dans l'axe de visée (sinon devant soi), jusqu'à 10 m, arrêté avant le premier obstacle de la grille
   throwLure() {
     const g = this.game; if (this.lures <= 0 || this.dead) return;
-    const d = g.input.aim.active ? this.aimDir : _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    let x = this.pos.x, z = this.pos.z;
-    for (let s = 0.5; s <= HORDE.lureThrow; s += 0.5) { const k = g.grid.idx(this.pos.x + d.x * s, this.pos.z + d.z * s); if (k < 0 || g.grid.block[k]) break; x = this.pos.x + d.x * s; z = this.pos.z + d.z * s; }
+    const d = this.facing;
+    let x = this.pos.x, z = this.pos.z, s = 0.5;
+    for (; s <= g.horde.C.lureThrow; s += 0.5) { const k = g.grid.idx(this.pos.x + d.x * s, this.pos.z + d.z * s); if (k < 0 || g.grid.block[k]) break; x = this.pos.x + d.x * s; z = this.pos.z + d.z * s; }
+    if (s < 2.5) { g.toast('Pas de place pour lancer'); return; } // face à un mur : on garde le pétard
     this.lures--; g.horde.throwLure(_v.set(this.pos.x, this.pos.y + 1.4, this.pos.z), _w.set(x, 0, z));
     this.anim.play('U', 'shoot', { fade: 0.05, restart: true, speed: 1.2, once: true }); this.upperBackT = 0.25;
   }
@@ -184,7 +201,7 @@ export class Hero extends Actor {
         if (p) this.aimDir.set(p.x - this.pos.x, 0, p.z - this.pos.z).normalize();
       } else if (Math.hypot(input.aim.x, input.aim.y) > 0.2) this.aimDir.set(-input.aim.x, 0, input.aim.y).normalize();
     }
-    this.fireCd -= dt; this.hurtT -= dt;
+    this.fireCd -= dt;
 
     // Recharge
     if (this.reloading > 0) {
@@ -277,7 +294,8 @@ export class Hero extends Actor {
       if (p.kind === 'ammo') { this.inv.pistol.reserve += WEAPONS.pistol.pickup; g.toast(`+${WEAPONS.pistol.pickup} balles`); }
       else if (p.kind === 'shells') { this.inv.shotgun.reserve += WEAPONS.shotgun.pickup; g.toast(`+${WEAPONS.shotgun.pickup} cartouches`); }
       else if (p.kind === 'lure') { this.lures++; g.toast('+1 pétard (leurre)'); }
-      else if (p.kind.startsWith('m_')) { const k = p.kind.slice(2); this.meleeW = { kind: k, dur: MELEE[k].dur }; g.toast(`${MELEE[k].name} ramassée : bouton Frapper`); }
+      else if (p.kind.startsWith('m_')) { if (this.meleeW && this.meleeW.dur > 2) continue; // on ne lâche pas une arme encore bonne
+        const k = p.kind.slice(2); this.meleeW = { kind: k, dur: MELEE[k].dur }; g.toast(`${MELEE[k].name} ramassée : bouton Frapper`); }
       else if (p.kind.startsWith('t_')) { this.held = p.kind.slice(2); g.toast(`${THROWN[this.held].name} en main : bouton Lancer`); }
       else if (p.kind === 'shotgun') { const s = this.inv.shotgun; s.owned = true; s.ammo = WEAPONS.shotgun.mag; s.reserve += 4; this.switchWeapon('shotgun'); g.toast('Canon scié ramassé'); }
       else { this.hp = Math.min(HERO.hp, this.hp + 45); g.toast('+45 santé'); }
@@ -419,7 +437,7 @@ export class Hero extends Actor {
     }
     for (const [a, acc] of onEnemy) {
       const power = acc.n >= 4 && acc.dist < 8 ? Math.min(2, 0.8 + acc.n * 0.14) * (acc.dist < 4 ? 1.25 : 1) : acc.n >= 2 ? 0.45 : 0;
-      g.hitEnemy(a, acc.p, acc.nrm, dir, acc.dmg, { splash: 0.6 + acc.n * 0.16, power });
+      g.hitEnemy(a, acc.p, acc.nrm, dir, acc.dmg, { splash: 0.6 + acc.n * 0.16, power, close: acc.dist < 8 });
     }
     if (onEnemy.size) this.hits++; // une touche par salve (précision ≤ 100 %)
     g.fx.muzzle(origin, dir, true); g.audio.shotgun(); vibrate(48);
@@ -432,7 +450,7 @@ export class Hero extends Actor {
 
   damage(n, from) {
     if (this.dead) return;
-    this.hp -= n; this.hitFlash(); this.hurtT = 0.4; vibrate(Math.min(120, 30 + n * 3));
+    this.hp -= n; this.hitFlash(); vibrate(Math.min(120, 30 + n * 3));
     if (!this.slide && this.reloading <= 0 && n >= 8) { this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.04, speed: 1.4 }); this.upperBackT = 0.22; }
     this.game.onHeroHurt(n, from);
     if (this.hp <= 0) { this.hp = 0; this.die(); }
@@ -458,7 +476,7 @@ class Enemy extends Actor {
     if (dir) this.knock = { x: dir.x, z: dir.z, t: 0.16 + power * 0.14, v: 3.8 + power * 5 }; // recul dans l'axe du tir
     this.onHurt?.();
     const recent = this._lastHit && this.game.time - this._lastHitT < 0.05;
-    this.game.dismember?.consider(this, { point: recent ? this._lastHit : null, dir, power, explosive, killed: this.hp <= 0 });
+    this.game.dismember.consider(this, { point: recent ? this._lastHit : null, dir, power, explosive, killed: this.hp <= 0 });
     this._lastHit = null;
     if (this.hp <= 0) this.die(dir, explosive, power);
   }
@@ -531,9 +549,18 @@ export class Walker extends Enemy {
     for (const r of this.game.enemies) {
       if (r.kind !== 'raider' || r.dead) continue;
       const d = Math.hypot(r.pos.x - this.pos.x, r.pos.z - this.pos.z);
-      if (d < 11 && d < bd && this.game.grid.los(this.pos.x, this.pos.z, r.pos.x, r.pos.z)) { best = r; bd = d; } // atteignable en ligne droite
+      if (d < 11 && d < bd && Math.abs(r.pos.y - this.pos.y) < 1.2 && this.game.grid.los(this.pos.x, this.pos.z, r.pos.x, r.pos.z)) { best = r; bd = d; } // atteignable en ligne droite, même étage
     }
     return best;
+  }
+  // atteignable : même étage et aucun décor fixe entre les deux (les couverts bas restent franchissables). Résultat gardé 0,15 s.
+  reach(T) {
+    if (this._reachT > 0 && this._reachOf === T) return this._reach;
+    this._reachT = 0.15; this._reachOf = T;
+    if (Math.abs(T.pos.y - this.pos.y) > 1.2) return (this._reach = false);
+    const dx = T.pos.x - this.pos.x, dz = T.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
+    _t.set(this.pos.x, this.pos.y + 1.2, this.pos.z); _d.set(dx / d, 0, dz / d);
+    return (this._reach = !this.game.phys.raycast(_t, _d, d, groups(0xffff, G.STATIC)));
   }
   update(dt) {
     if (this.dead) return this.updateDead(dt);
@@ -542,8 +569,8 @@ export class Walker extends Enemy {
     if (!this.target || this.target.dead) this.target = h;
     const T = this.target, onHero = T === h;
     const dx = T.pos.x - this.pos.x, dz = T.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
-    this.groanT -= dt;
-    if (this.groanT < 0 && dist < 18) { this.groanT = rnd(3, 8); g.audio.groan(Math.max(-1, Math.min(1, -dx / 10)), 0.12 * (1 - dist / 20)); }
+    this.groanT -= dt; this._reachT -= dt;
+    if (this.groanT < 0 && dist < 18) { this.groanT = rnd(3, 8); g.audio.groan(g.audio.panOf(this.pos.x, h.pos.x), 0.12 * (1 - dist / 20)); }
     if (this.state === 'dormant') { if (dist < 8 || (this.C.sight && dist < this.C.sight && onHero && g.grid.los(this.pos.x, this.pos.z, h.pos.x, h.pos.z))) this.wake(); return; }
     if (onHero && h.dead) { this.anim.play('F', 'zIdle'); return; }
     if (this.stun > 0) {
@@ -556,7 +583,7 @@ export class Walker extends Enemy {
       this.atk += dt; this.faceTo(yawOf(dx, dz), dt, 6);
       if (!this.didHit && this.atk > C.hitAt) {
         this.didHit = true;
-        if (dist < C.attackRange + 0.45) { const dmg = C.damage * (1 - 0.35 * (this.armsLost || 0)); if (onHero) h.damage(dmg, this.pos); else T.damage(dmg, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); }
+        if (dist < C.attackRange + 0.45 && this.reach(T)) { const dmg = C.damage * (1 - 0.35 * (this.armsLost || 0)); if (onHero) h.damage(dmg, this.pos); else { T._byHero = false; T.damage(dmg, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); } }
       }
       if (this.atk > C.attackTime * 0.85) { this.state = 'chase'; if (!this.afterAttack?.(dx, dz)) this.walkAnim(); }
       return;
@@ -576,13 +603,14 @@ export class Walker extends Enemy {
       }
     }
     if (this._atLure) { this._atLure = null; this.walkAnim(); }
-    if (dist < C.attackRange) {
+    const close = dist < 2.5 && this.reach(T); // ligne droite et attaque seulement si la cible est atteignable (pas au travers d'un mur ni d'un étage)
+    if (dist < C.attackRange && close) {
       this.state = 'attack'; this.atk = 0; this.didHit = false;
       this.anim.play('F', 'zAttack', { once: true, fade: 0.12, restart: true, speed: WALKER.attackTime / C.attackTime });
       return;
     }
     // champ de flux vers le héros, ligne droite vers une proie proche (pillard) ou quand le héros est à portée
-    if (!onHero || dist < 2.5 || !g.grid.dir(this.pos.x, this.pos.z, this.flow)) this.flow.set(dx / dist, 0, dz / dist);
+    if ((!onHero && dist < 11) || close || !g.grid.dir(this.pos.x, this.pos.z, this.flow)) this.flow.set(dx / dist, 0, dz / dist);
     this.move(this.flow.x * this.speed * dt, this.flow.z * this.speed * dt);
     this.faceTo(yawOf(this.flow.x, this.flow.z), dt, 5);
   }
@@ -611,21 +639,22 @@ export class Screamer extends Walker {
     game.dismember.strip(this, 'armL'); game.dismember.strip(this, 'armR'); this.armsLost = 2;
     this.char.root.scale.setScalar(1.35); this.screamCd = 1.5; this.screamT = 0;
   }
-  onHurt() { if (this.screamT > 0) { this.screamT = 0; this.screamCd = 4; } super.onHurt(); } // touché pendant le cri : interrompu, il recommence vite
+  onStun() { if (this.screamT > 0) { this.screamT = 0; this.screamCd = 4; } } // tout étourdissement (coup, nuage) coupe le cri
+  onHurt() { this.onStun(); super.onHurt(); } // touché pendant le cri : interrompu, il recommence vite
   special(dt, T, dx, dz, dist) {
     const g = this.game, h = g.hero, C = this.C;
     this.screamCd -= dt;
     if (this.screamT > 0) {
       const t0 = this.screamT; this.screamT -= dt; this.faceTo(yawOf(h.pos.x - this.pos.x, h.pos.z - this.pos.z), dt, 6);
       const el = C.screamTime - this.screamT;
-      if (el >= C.callAt && C.screamTime - t0 < C.callAt) { g.horde.noise(this.pos.x, this.pos.z, 2, { heat: false }); g.horde.call(HORDE.screamRunners, 'hurleur', true); }
+      if (el >= C.callAt && C.screamTime - t0 < C.callAt) { g.horde.noise(this.pos.x, this.pos.z, 2, { heat: false }); g.horde.call(g.horde.C.screamRunners, 'hurleur', true); }
       if (this.screamT <= 0) { this.screamCd = C.cooldown; this.walkAnim(0.2); }
       return true;
     }
     const hd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
     if (this.screamCd <= 0 && !h.dead && hd < C.sight && hd > 2.2 && g.grid.los(this.pos.x, this.pos.z, h.pos.x, h.pos.z)) {
       this.screamT = C.screamTime; this.anim.play('F', 'zIdle', { fade: 0.1, speed: 3.2 });
-      g.audio.scream(Math.max(-1, Math.min(1, (this.pos.x - h.pos.x) / 10)));
+      g.audio.scream(g.audio.panOf(this.pos.x, h.pos.x));
       return true;
     }
     return false;
@@ -646,8 +675,8 @@ export class Armored extends Walker {
     this.char.root.scale.setScalar(1.1);
   }
   // dir : sens de la balle. De face = la balle va à l'opposé de son regard. Salve rapprochée, mêlée : pas de protection.
-  deflect(dir, power, melee) {
-    if (melee || power >= 0.45 || !dir) return false;
+  deflect(dir, power, melee, close) {
+    if (melee || (close && power >= 0.45) || !dir) return false;
     return dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw) < -0.25;
   }
 }
@@ -696,7 +725,7 @@ export class Raider extends Enemy {
     const wall = g.phys.raycast(origin, dir, origin.distanceTo(target), groups(0xffff, G.STATIC | G.COVER));
     if (!wall && Math.random() < 0.65) g.hitEnemy(z, target, dir.clone().negate(), dir, this.gun === 'shotgun' ? 45 : 24, { fromHero: false, power: this.gun === 'shotgun' ? 0.5 : 0 });
     g.fx.tracer(origin, wall ? wall.point : target); g.fx.muzzle(origin, dir);
-    g.audio.enemyShot(Math.max(-1, Math.min(1, -(this.pos.x - g.hero.pos.x) / 10)));
+    g.audio.enemyShot(g.audio.panOf(this.pos.x, g.hero.pos.x));
     g.horde.noise(this.pos.x, this.pos.z, 0.8, { heat: false }); // les tirs des pillards réveillent les morts, sans remplir la jauge du héros
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2, once: true });
   }
@@ -716,7 +745,7 @@ export class Raider extends Enemy {
     }
     if (!this.applyKnock(dt)) { // retour au poste
       const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z, hd = Math.hypot(hx, hz);
-      this.move(hd > 0.05 ? hx / hd * Math.min(hd, 1.2 * dt) : 0, hd > 0.05 ? hz / hd * Math.min(hd, 1.2 * dt) : 0);
+      if (hd > 0.05) this.move(hx / hd * Math.min(hd, 1.2 * dt), hz / hd * Math.min(hd, 1.2 * dt)); // au poste : aucun appel au contrôleur
     }
     if (this.flinch > 0) { this.flinch -= dt; if (this.flinch > 0) return; this.anim.play('U', this.state === 'hide' ? 'crouch' : 'aim', { fade: 0.12 }); }
     if (this.state === 'dormant') { if (dist < 15) this.wake(); return; }
@@ -766,7 +795,7 @@ export class Raider extends Enemy {
     else if (miss < 0.4 && !h.dead) { end = origin.clone().addScaledVector(dir, closest); h.damage(RAIDER.damage, this.pos); }
     else end = hit ? hit.point : origin.clone().addScaledVector(dir, td + 6);
     g.fx.tracer(origin, end); g.fx.muzzle(origin, dir);
-    g.audio.enemyShot(Math.max(-1, Math.min(1, -(this.pos.x - h.pos.x) / 10)));
+    g.audio.enemyShot(g.audio.panOf(this.pos.x, h.pos.x));
     g.horde.noise(this.pos.x, this.pos.z, 0.8, { heat: false }); // les tirs des pillards réveillent les morts, sans remplir la jauge du héros
     this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2, once: true });
     this.game.after(0.15, () => { if (!this.dead && this.state !== 'hide') this.anim.play('U', 'aim', { fade: 0.1 }); });

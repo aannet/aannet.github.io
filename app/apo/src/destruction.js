@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { RAPIER } from './physics.js';
-import { G, groups, ALL, PHYS_BUDGET, BARREL } from './config.js';
+import { G, ALL, PHYS_BUDGET, BARREL } from './config.js';
 import { COVERS, coverYaw } from './covers.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { coverAtlas, atlasMaterial, TILE } from './coverTex.js';
@@ -12,6 +11,9 @@ const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _s = new THREE.Vector3
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const _e = new THREE.Euler();
 
+
+// teinte d'une voiture : usure (coups) et brûlure combinées, une seule formule pour les deux chemins
+const carTint = (u) => { const b = u.burn || 0, w = Math.min(1, b * 4); for (const m of u.mats) m.color.setRGB(1, 1 - 0.04 * w, 1 - 0.08 * w).multiplyScalar(u.tint * (0.5 + 0.5 * (u.wear ?? 1)) * (1 - 0.7 * b)); }; // chaud seulement une fois brûlée
 
 export class Destruction {
   constructor(scene, phys, heightAt = () => 0, psx = null) {
@@ -127,7 +129,7 @@ export class Destruction {
     if (ch.state !== 'fixed') return;
     ch.hp -= dmg;
     const k = Math.max(0.35, ch.hp / ch.hp0);
-    if (ch.car) { const u = ch.car.userData; let kk = 1; for (const o of ch.cover.chunks) if (o.state === 'fixed') kk = Math.min(kk, Math.max(0.35, o.hp / o.hp0)); u.wear = kk; for (const m of u.mats) m.color.setScalar(u.tint * (0.5 + 0.5 * kk) * (1 - 0.7 * (u.burn || 0))); }
+    if (ch.car) { const u = ch.car.userData; let kk = 1; for (const o of ch.cover.chunks) if (o.state === 'fixed') kk = Math.min(kk, Math.max(0.35, o.hp / o.hp0)); u.wear = kk; carTint(u); }
     else { this.box.setColorAt(ch.idx, _c.set(ch.color).multiplyScalar(0.55 + 0.45 * k)); this.box.instanceColor.needsUpdate = true; }
     if (ch.hp <= 0) this.release(ch, dir, 1);
   }
@@ -215,7 +217,7 @@ export class Destruction {
       b.mesh.setMatrixAt(b.idx, ZERO);
       this.onExplode?.(p);
     };
-    delay ? (this.after ? this.after(delay, go) : setTimeout(go, delay * 1000)) : go(); // minuteur du jeu : purgé au redémarrage
+    delay ? this.after(delay, go) : go(); // minuteur du jeu : purgé au redémarrage
   }
 
   // Dégâts de zone sur les blocs + impulsion sur tout ce qui est dynamique
@@ -328,7 +330,7 @@ export class Destruction {
   _burn(grp, k) {
     const u = grp.userData; if (!u.mats) return;
     u.burn = Math.min(1, (u.burn || 0) + 0.25 + 0.5 * k);
-    for (const m of u.mats) m.color.setRGB(1, 0.96, 0.92).multiplyScalar(u.tint * (0.5 + 0.5 * (u.wear ?? 1)) * (1 - 0.7 * u.burn));
+    carTint(u);
   }
   _hop(grp, { h, rx, rz }) {
     if (!grp.userData.base) grp.userData.base = { y: grp.position.y, q: grp.quaternion.clone() };

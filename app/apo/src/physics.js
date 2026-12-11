@@ -5,12 +5,18 @@ import { G, groups, ALL } from './config.js';
 export { RAPIER };
 export async function initPhysics() { await RAPIER.init(); }
 
+const _T = { x: 0, y: 0, z: 0 }, _Q = { x: 0, y: 0, z: 0, w: 1 }; // cibles réutilisées (lectures Rapier sans allocation)
 // Monde physique + registre collider -> entité + interpolation rendu.
 export class Physics {
   constructor() {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / 60;
     this.world.numSolverIterations = 6; // articulations des ragdolls tenues (4 par défaut)
+    // Correctifs d'allocation (revue optimisations v0.24.0, G1 ; internes de rapier3d-compat 0.21.0, version figée) :
+    // sans filtre, plus de rappel JS par collider candidat du contrôleur ; createCollider / removeCollider tiennent déjà la table JS.
+    const cs = this.world.colliders;
+    cs.castClosure = function (f) { return f ? (h) => f(this.get(h)) : undefined; };
+    this.world.mapNewSoftBodies = () => {};
     this.owner = new Map(); // collider.handle -> entité
     this.tracked = new Set(); // corps dynamiques interpolés
     this.staticBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -57,7 +63,7 @@ export class Physics {
     this.world.step();
     this.stepMs = this.stepMs * 0.9 + (performance.now() - t0) * 0.1;
     for (const it of this.tracked) {
-      const t = it.body.translation(), r = it.body.rotation();
+      const t = it.body.translation(_T), r = it.body.rotation(_Q);
       it.p1.set(t.x, t.y, t.z); it.q1.set(r.x, r.y, r.z, r.w);
     }
   }
@@ -88,4 +94,4 @@ export class Physics {
 }
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
-export function quatY(a) { return { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }; }
+function quatY(a) { return { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }; }

@@ -29,22 +29,28 @@ export class Input {
   _bindTouch(layer) {
     const R = 58;
     const els = { L: this._stickEl('L'), R: this._stickEl('R') };
+    const wait = { L: [], R: [] }; // doigts posés sur un côté déjà pris : le plus ancien reprend le stick quand l'autre se lève
+    const grab = (side, id, x, y) => {
+      this.sticks[side] = { id, ox: x, oy: y };
+      const { base, knob } = els[side];
+      base.style.left = x - R + 'px'; base.style.top = y - R + 'px';
+      base.classList.add('on'); knob.style.transform = 'translate(0,0)';
+    };
     const start = (e) => {
       // un toucher perdu (geste système) ne doit pas verrouiller un stick
       for (const sd of ['L', 'R']) if (this.sticks[sd] && ![...e.touches].some((t) => t.identifier === this.sticks[sd].id)) { this.sticks[sd] = null; els[sd].base.classList.remove('on'); }
+      for (const sd of ['L', 'R']) wait[sd] = wait[sd].filter((w) => [...e.touches].some((t) => t.identifier === w.id));
       for (const t of e.changedTouches) {
         const side = t.clientX < innerWidth * 0.5 ? 'L' : 'R';
-        if (this.sticks[side]) continue;
-        this.sticks[side] = { id: t.identifier, ox: t.clientX, oy: t.clientY };
-        const { base, knob } = els[side];
-        base.style.left = t.clientX - R + 'px'; base.style.top = t.clientY - R + 'px';
-        base.classList.add('on'); knob.style.transform = 'translate(0,0)';
+        if (this.sticks[side]) { wait[side].push({ id: t.identifier, x: t.clientX, y: t.clientY }); continue; }
+        grab(side, t.identifier, t.clientX, t.clientY);
       }
       this.usingMouse = false;
       e.preventDefault();
     };
     const moveH = (e) => {
       for (const t of e.changedTouches) {
+        for (const sd of ['L', 'R']) for (const w of wait[sd]) if (w.id === t.identifier) { w.x = t.clientX; w.y = t.clientY; }
         for (const side of ['L', 'R']) {
           const s = this.sticks[side];
           if (!s || s.id !== t.identifier) continue;
@@ -65,12 +71,14 @@ export class Input {
     const end = (e) => {
       for (const t of e.changedTouches) {
         for (const side of ['L', 'R']) {
+          wait[side] = wait[side].filter((w) => w.id !== t.identifier);
           const s = this.sticks[side];
           if (!s || s.id !== t.identifier) continue;
           this.sticks[side] = null;
           els[side].base.classList.remove('on');
           const v = side === 'L' ? this.move : this.aim;
           v.x = 0; v.y = 0;
+          const w = wait[side].shift(); if (w) grab(side, w.id, w.x, w.y); // le doigt resté posé prend le relais
         }
       }
     };

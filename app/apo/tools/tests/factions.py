@@ -1,6 +1,6 @@
 # Factions : des marcheurs près des pillards du niveau 1 ; les pillards se défendent, les marcheurs les attaquent, un pillard tué lâche son butin.
 import asyncio, sys
-sys.path.insert(0, '/home/claude/work/ld')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from common import *
 async def main():
     async with async_playwright() as p:

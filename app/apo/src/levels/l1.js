@@ -123,7 +123,7 @@ const LEVEL1 = {
       hgrime(-4, -3, 99.5, 98.8, 0.38); hgrime(3, 12, 99.5, 98.8, 0.38);                  // mur sud
       hgrime(-12.5, -4, 92.5, 91.8, 0.4);                                                  // face du quai
       // taches d'huile sous les places du parking
-      for (const c of LV.covers) if (c.type === 'car' && c.z > 66) { x.fillStyle = 'rgba(16,15,14,.35)'; x.beginPath(); x.ellipse(P.x(c.x + 0.4), P.z(c.z + 0.2), P.s(0.5), P.s(0.32), 0.3, 0, 7); x.fill(); }
+      for (const c of LEVEL1.covers) if (c.type === 'car' && c.z > 66) { x.fillStyle = 'rgba(16,15,14,.35)'; x.beginPath(); x.ellipse(P.x(c.x + 0.4), P.z(c.z + 0.2), P.s(0.5), P.s(0.32), 0.3, 0, 7); x.fill(); }
     },
   },
   covers: [
@@ -159,9 +159,9 @@ const LEVEL1 = {
     ['cone', 1, 92], ['box', 11.4, 96], ['bin', -1.2, 98], ['box', 1.5, 106],
   ],
   grass: { count: 90, seed: 11, dry: 0.5, open: 0.5 }, // herbe repoussée par touffes
-  pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96], ['lure', 4.5, 46], ['lure', -12, 66],
+  pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96], ['lure', 4.5, 44.3], ['lure', -8.5, 69.5],
     // lot 2 : armes de fortune et objets à lancer
-    ['m_barre', -4.5, 3], ['t_brique', 4, 12], ['t_bouteille', -6.5, 27], ['t_parpaing', -3, 47], ['m_batte', 11, 52], ['t_bonbonne', -7, 63], ['t_extincteur', 8, 84]],
+    ['m_barre', -4.5, 3], ['t_brique', 4, 12], ['t_bouteille', -6.5, 27], ['t_parpaing', -3, 47], ['m_batte', 11, 52], ['t_bonbonne', -3, 62.5], ['t_extincteur', 8, 84]],
   fires: [[-14.5, 50], [11.2, 98.5]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 102, y: PIT, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } }, // le vantail coulisse dans le mur
   nav: {
@@ -277,5 +277,4 @@ const LEVEL1 = {
     }
   },
 };
-const LV = LEVEL1;
 export default LEVEL1;
