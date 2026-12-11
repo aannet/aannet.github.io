@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.24.1';
+export const VERSION = '0.25.0';
 
 const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -8,13 +8,14 @@ export const MAX_SUBSTEPS = 4;
 // Groupes de collision Rapier (16 bits appartenance | 16 bits filtre)
 export const G = {
   STATIC: 1, COVER: 2, HERO: 4, ENEMY: 8, DEBRIS: 16, PROP: 32, RAGDOLL: 64, GROUND: 128,
+  ZOMBIE: 256, RAIDER: 512, // sous-groupes d'ENEMY : les zombies ne se testent plus entre eux dans le contrôleur (séparation en JS, game._separate)
 };
 export const groups = (member, filter) => (member << 16) | filter;
 export const ALL = 0xffff;
 
 export const HERO = {
   hp: 100, speed: 2.1, sprintSpeed: 4.3, rollDist: 4.2, rollTime: 0.78, coverSpeed: 1.3, aimSpeed: 1.9, radius: 0.32, halfHeight: 0.55,
-  mag: 12, reserve: 36, aimAssistDeg: 11,
+  mag: 12, reserve: 36, aimAssistDeg: 11, medHeal: 45,
 };
 // Armes du héros. Fusil à canon scié : 2 coups, salve de plombs (dispersion gaussienne), dégâts dégressifs au-delà de 6 m,
 // une grosse salve tue en ragdoll projeté dans l'axe du tir.

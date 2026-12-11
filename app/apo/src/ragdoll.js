@@ -122,6 +122,13 @@ export class Ragdolls {
     for (const s of rd.segs) { this.phys.untrack(s); this.phys.removeBody(s.body); }
     this.list.splice(this.list.indexOf(rd), 1);
     rd.char.frozenRagdoll = true;
+    // corps figé : culling rétabli, sphère recentrée sur le bassin (revue optimisations v0.24.0, G4)
+    const pelvis = rd.char.bones.pelvis || rd.char.bones.Hips || rd.char.bones.spine_01;
+    if (pelvis) {
+      rd.char.root.updateMatrixWorld(true);
+      const c = pelvis.getWorldPosition(new THREE.Vector3());
+      rd.char.root.traverse((o) => { if (o.isSkinnedMesh) { o.boundingSphere ||= new THREE.Sphere(); o.boundingSphere.center.copy(o.worldToLocal(c.clone())); o.boundingSphere.radius = 1.4; o.frustumCulled = true; } });
+    }
   }
 
   count() { return this.list.length; }

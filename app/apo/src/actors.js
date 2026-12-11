@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RAPIER } from './physics.js';
 import { meleeMesh } from './thrown.js';
+import { PICKUPS } from './pickups.js';
 import { makeCharacter, Animator } from './assets.js';
 import { G, groups, HERO, WALKER, RAIDER, WEAPONS, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN } from './config.js';
 import { vibrate } from './haptics.js';
@@ -19,7 +20,7 @@ const LOCO = { walk: 1.05, jog: 3.2, crouchWalk: 0.85 };
 class Actor {
   constructor(game, kind, x, z, { female = false, member, filter, layered, look }) {
     this.game = game; this.kind = kind;
-    this.char = makeCharacter(game.assets, kind, female, look);
+    this.char = makeCharacter(game.assets, kind, female, look, game.charPool); this.female = female;
     this.anim = new Animator(this.char, game.assets.clips, layered);
     game.actorsRoot.add(this.char.root);
     const phys = game.phys;
@@ -75,6 +76,7 @@ class Actor {
   dispose() {
     if (this.disposed) return; this.disposed = true;
     this.game.actorsRoot.remove(this.char.root);
+    if (this.kind === 'zombie' && this.game.charPool?.give(this.char, this.female)) return; // rendu à la réserve
     this.char.root.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); // texture d'os par personnage
     this.char.mixer.stopAllAction(); this.char.mixer.uncacheRoot(this.char.root);
   }
@@ -288,17 +290,10 @@ export class Hero extends Actor {
     const g = this.game;
     for (const p of g.pickups) {
       if (p.taken || Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > 0.9) continue;
-      if (p.kind === 'med' && this.hp >= HERO.hp) continue;
-      if (p.kind.startsWith('t_') && this.held) continue; // un seul objet en main
+      const P = PICKUPS[p.kind];
+      if (P.can && !P.can(this)) continue;
       p.taken = true; p.obj.visible = false;
-      if (p.kind === 'ammo') { this.inv.pistol.reserve += WEAPONS.pistol.pickup; g.toast(`+${WEAPONS.pistol.pickup} balles`); }
-      else if (p.kind === 'shells') { this.inv.shotgun.reserve += WEAPONS.shotgun.pickup; g.toast(`+${WEAPONS.shotgun.pickup} cartouches`); }
-      else if (p.kind === 'lure') { this.lures++; g.toast('+1 pétard (leurre)'); }
-      else if (p.kind.startsWith('m_')) { if (this.meleeW && this.meleeW.dur > 2) continue; // on ne lâche pas une arme encore bonne
-        const k = p.kind.slice(2); this.meleeW = { kind: k, dur: MELEE[k].dur }; g.toast(`${MELEE[k].name} ramassée : bouton Frapper`); }
-      else if (p.kind.startsWith('t_')) { this.held = p.kind.slice(2); g.toast(`${THROWN[this.held].name} en main : bouton Lancer`); }
-      else if (p.kind === 'shotgun') { const s = this.inv.shotgun; s.owned = true; s.ammo = WEAPONS.shotgun.mag; s.reserve += 4; this.switchWeapon('shotgun'); g.toast('Canon scié ramassé'); }
-      else { this.hp = Math.min(HERO.hp, this.hp + 45); g.toast('+45 santé'); }
+      P.apply(this, g);
       g.audio.pickup(); vibrate(15);
     }
   }
@@ -524,7 +519,8 @@ class Enemy extends Actor {
 export class Walker extends Enemy {
   // C : constantes du type (WALKER, RUNNER, SCREAMER) ; look : retouches de tenue (assets.js)
   constructor(game, x, z, female, dormant, C = WALKER, look = null) {
-    super(game, 'zombie', x, z, { female, layered: false, look });
+    super(game, 'zombie', x, z, { female, layered: false, look, member: G.ENEMY | G.ZOMBIE, filter: G.STATIC | G.COVER | G.HERO | G.PROP | G.RAIDER });
+    this.sepX = 0; this.sepZ = 0;
     this.C = C; this.hp = C.hp; this.speed = C.speed * rnd(0.85, 1.2);
     this.walkClip = 'zWalk'; this.clipSpeed = WALKER.speed;
     this.state = dormant ? 'dormant' : 'chase'; this.t = 0; this.atk = 0; this.stun = 0; this.groanT = rnd(2, 6);
@@ -533,6 +529,8 @@ export class Walker extends Enemy {
     this.anim.cur.F.time = Math.random() * 1.3;
     this.flow = new THREE.Vector3();
   }
+  // la poussée de séparation (game._separate) s'ajoute au pas, qui reste résolu par le contrôleur contre les murs
+  move(dx, dz) { super.move(dx + this.sepX, dz + this.sepZ); this.sepX = this.sepZ = 0; }
   walkAnim(fade = 0.15) { this.anim.play('F', this.walkClip, { fade, speed: this.speed / this.clipSpeed }); }
   onLimbLost(limb) { if (limb.startsWith('arm')) this.armsLost = (this.armsLost || 0) + 1; } // sans bras : il frappe moins fort, il avance toujours
   wake() { if (this.state === 'dormant') { this.state = 'chase'; this.walkAnim(0.2); } }
@@ -683,7 +681,7 @@ export class Armored extends Walker {
 
 export class Raider extends Enemy {
   constructor(game, x, z) {
-    super(game, 'raider', x, z, { layered: true });
+    super(game, 'raider', x, z, { layered: true, member: G.ENEMY | G.RAIDER });
     this.hp = RAIDER.hp; this.state = 'dormant'; this.t = rnd(0.5, 1.5); this.shotsLeft = 0; this.shotCd = 0; this.flinch = 0;
     this.gun = Math.random() < 0.3 ? 'shotgun' : 'pistol'; // ce qu'il lâchera
     this.home = { x, z }; // poste : il y revient après un recul
@@ -801,3 +799,12 @@ export class Raider extends Enemy {
     this.game.after(0.15, () => { if (!this.dead && this.state !== 'hide') this.anim.play('U', 'aim', { fade: 0.1 }); });
   }
 }
+
+// Registre des classes d'ennemis (types déclarés dans types.js) : game.spawn ne connaît que cette table
+export const ENEMIES = {
+  walker: (g, x, z, f, d) => new Walker(g, x, z, f, d),
+  runner: (g, x, z, f) => new Runner(g, x, z, f),
+  screamer: (g, x, z, f, d) => new Screamer(g, x, z, f, d),
+  armored: (g, x, z, f, d) => new Armored(g, x, z, f, d),
+  raider: (g, x, z) => new Raider(g, x, z),
+};

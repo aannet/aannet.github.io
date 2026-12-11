@@ -5,6 +5,7 @@
 // couverts, herbe, props, script (personnages) et peinture du terrain ; rien n'est listé en dur.
 // Rendu : un renderer et un canvas à elle, vignettes 3D rendues une par une, tout est libéré en sortant.
 import * as THREE from 'three';
+import { ENEMY_TYPES } from './types.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import INV from 'apo:inventory';
 import { LEVELS } from './levels/index.js';
@@ -68,7 +69,9 @@ function traceLevel(def) {
   if (cars && (def.barrels || []).length) inc(U.tiles, TILE.plain, cars);
   // personnages : héros, puis les apparitions du script ([kind, x, z, femme])
   inc(U.chars, 'male:hero');
-  for (const e of def.script || []) for (const a of e.do || []) for (const [kind, , , f] of a.spawn || []) inc(U.chars, kind === 'raider' ? 'male:raider' : f ? 'female:zombie' : 'male:zombie');
+  const model = (kind) => ENEMY_TYPES[kind]?.model || 'zombie';
+  for (const e of def.script || []) for (const a of e.do || []) for (const [kind, , , f] of a.spawn || []) inc(U.chars, (model(kind) === 'zombie' && f ? 'female:' : 'male:') + model(kind));
+  if (def.horde !== false) for (const [k, T] of Object.entries(ENEMY_TYPES)) if (T.horde) { inc(U.chars, 'male:' + T.model); inc(U.chars, 'female:' + T.model); } // Coureurs appelés par la horde (homme ou femme)
   U.mat = channels(T.paintMaterials, T); U.grow = channels(T.paintGrowth, T);
   return U;
 }

@@ -8,7 +8,7 @@ async def main():
         await pg.evaluate("__apo.director.update=()=>{}")
         await tp(pg, 0, 172); await pg.wait_for_timeout(800)
         await pg.keyboard.down('KeyW')
-        for i in range(40):
+        for i in range(90):  # temps réel : le jeu headless avance lentement
             await pg.wait_for_timeout(1000)
             z, y = await pg.evaluate("[__apo.hero.pos.z, __apo.hero.pos.y]")
             if z > 200: break

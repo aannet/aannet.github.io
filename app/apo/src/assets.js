@@ -22,9 +22,28 @@ export async function loadAssets(onProgress) {
   const loader = new GLTFLoader();
   const parse = (b) => new Promise((ok, ko) => loader.parse(b, './', ok, ko));
   const [male, female, anims, psx] = await Promise.all(bufs.map(parse));
+  mergeEyes(male.scene); mergeEyes(female.scene);
   const clips = {};
   for (const c of anims.animations) clips[c.name] = c;
   return { male, female, clips: buildClipSets(clips), psx: psx.scene };
+}
+
+// Yeux fondus dans le maillage du corps (revue optimisations v0.24.0, G3) : un draw de moins par personnage.
+// Les sommets des yeux portent aEye = 1 ; le shader des vêtements leur donne la couleur uEye.
+function mergeEyes(scene) {
+  const sk = []; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isSkinnedMesh) sk.push(o); });
+  const body = sk.find((o) => !/Eye/i.test(o.material.name)), eyes = sk.filter((o) => /Eye/i.test(o.material.name));
+  if (!body || !eyes.length) return;
+  const same = (o) => o.skeleton.bones.length === body.skeleton.bones.length && o.skeleton.bones.every((b, i) => b === body.skeleton.bones[i]) && o.bindMatrix.equals(body.bindMatrix);
+  const ok = eyes.filter(same); if (!ok.length) return;
+  const names = Object.keys(body.geometry.attributes).filter((n) => ok.every((o) => o.geometry.attributes[n]));
+  const prep = (g, flag) => {
+    const c = new THREE.BufferGeometry(); for (const n of names) c.setAttribute(n, g.attributes[n]); if (g.index) c.setIndex(g.index);
+    c.setAttribute('aEye', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(flag), 1)); return c;
+  };
+  const merged = mergeGeometries([prep(body.geometry, 0), ...ok.map((o) => prep(o.geometry, 1))]);
+  if (!merged) return;
+  body.geometry = merged; for (const o of ok) o.parent.remove(o);
 }
 
 // Découpe haut/bas du corps pour superposer visée (haut) et locomotion (bas).
@@ -58,12 +77,13 @@ function clothingMaterial(base, o) {
     uSkin: { value: new THREE.Vector3(...o.skin) }, uSleeve: { value: o.sleeve },
     uMask: { value: new THREE.Color(o.mask < 0 ? 0 : o.mask) }, uHasMask: { value: o.mask < 0 ? 0 : 1 },
     uZombie: { value: o.zombie }, uHat: { value: new THREE.Color(o.hat || 0) }, uHasHat: { value: o.hat ? 1 : 0 }, uSeed: { value: Math.random() * 10 }, uFlash: { value: 0 },
+    uEye: { value: new THREE.Color(o.zombie > 0.5 ? 0xd8d2a0 : 0x1c1410) },
   };
   return patchShader(m, 'apo-cloth', {
     uniforms: u,
-    vertex: [['#include <common>', '#include <common>\nvarying vec3 vBind;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;']],
+    vertex: [['#include <common>', '#include <common>\nvarying vec3 vBind; attribute float aEye; varying float vEye;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvBind = position; vEye = aEye;']],
     fragment: [['#include <common>', `#include <common>
-varying vec3 vBind;
+varying vec3 vBind; varying float vEye; uniform vec3 uEye;
 uniform vec3 uPants,uBoots,uShirt,uVest,uMask,uHat; uniform float uHasHat; uniform vec3 uSkin; uniform float uSleeve,uHasMask,uZombie,uSeed,uFlash;
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -89,6 +109,7 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     float bl=vn(b*5.+uSeed*7.+11.);
     col=mix(col,vec3(.22,.03,.02),smoothstep(.74,.84,bl)*.8);
   }
+  if(vEye>.5) col=uEye; // yeux fondus dans le corps
   diffuseColor.rgb=mix(col,vec3(1.,.35,.25),uFlash);
 }`]],
   });
@@ -113,18 +134,56 @@ export const shotgunParts = (() => {
 const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a3a22 });
 
 // Fabrique de personnage. kind: 'hero' | 'raider' | 'zombie'
-export function makeCharacter(assets, kind, female = false, look = null) {
+function zombieOutfit(look) {
+  const o = {
+    pants: ZPANTS[(Math.random() * ZPANTS.length) | 0], boots: 0x2a2520, shirt: ZSHIRTS[(Math.random() * ZSHIRTS.length) | 0],
+    vest: 0, sleeve: Math.random() < 0.5 ? 0.34 : 0.62, skin: [1, 1, 1], mask: -1, zombie: 1,
+  };
+  if (look) { const { fresh, ...r } = look; Object.assign(o, r); if (fresh) o.zombie = 0.6; } // Coureur : chair moins décomposée
+  return o;
+}
+// tenue d'un personnage recyclé : mêmes matériaux, nouvelles couleurs
+function setOutfit(mats, o) {
+  for (const m of mats) {
+    const u = m.userData.u;
+    u.uPants.value.set(o.pants); u.uBoots.value.set(o.boots); u.uShirt.value.set(o.shirt); u.uVest.value.set(o.vest || 0);
+    u.uSkin.value.set(...o.skin); u.uSleeve.value = o.sleeve; u.uZombie.value = o.zombie;
+    u.uHat.value.set(o.hat || 0); u.uHasHat.value = o.hat ? 1 : 0; u.uSeed.value = Math.random() * 10; u.uFlash.value = 0;
+  }
+}
+
+// Réserve de zombies (revue optimisations v0.24.0, C3) : un personnage mort rend son maillage, ses matériaux et son mixer,
+// le suivant les reprend. Plus de clonage de squelette ni de création de matériau en pleine vague.
+export class CharPool {
+  constructor(assets, max = 40) { this.assets = assets; this.max = max; this.free = { m: [], f: [] }; }
+  take(female, look) {
+    const ch = this.free[female ? 'f' : 'm'].pop(); if (!ch) return null;
+    setOutfit(ch.mats, zombieOutfit(look)); return ch;
+  }
+  // rend un personnage : os remis à l'échelle, moignons retirés, ombres et culling rétablis
+  give(ch, female) {
+    const list = this.free[female ? 'f' : 'm'];
+    if (list.length >= this.max) return false;
+    ch.root.parent?.remove(ch.root); ch.root.position.set(0, 0, 0); ch.root.rotation.set(0, 0, 0); ch.root.scale.setScalar(1); ch.root.visible = true;
+    const stumps = []; ch.root.traverse((o) => { if (o.userData.stump) stumps.push(o); if (o.isBone) o.scale.setScalar(1); if (o.isSkinnedMesh) { o.frustumCulled = true; o.castShadow = !!o.material.isMeshLambertMaterial; if (o.userData.sph0) o.boundingSphere.copy(o.userData.sph0); } });
+    for (const s of stumps) s.parent.remove(s);
+    ch.frozenRagdoll = false; ch.mixer.stopAllAction();
+    list.push(ch); return true;
+  }
+  prewarm(n) { for (let i = 0; i < n; i++) this.give(makeCharacter(this.assets, 'zombie', i % 2 === 1), i % 2 === 1); }
+  dispose() {
+    for (const list of Object.values(this.free)) for (const ch of list) { ch.root.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); ch.mixer.uncacheRoot(ch.root); }
+    this.free = { m: [], f: [] };
+  }
+}
+
+export function makeCharacter(assets, kind, female = false, look = null, pool = null) {
+  if (pool && kind === 'zombie') { const ch = pool.take(female, look); if (ch) return ch; }
   let guns = null;
   const src = female ? assets.female : assets.male;
   const root = skClone(src.scene);
   let outfit = OUTFITS[kind];
-  if (kind === 'zombie') {
-    outfit = {
-      pants: ZPANTS[(Math.random() * ZPANTS.length) | 0], boots: 0x2a2520, shirt: ZSHIRTS[(Math.random() * ZSHIRTS.length) | 0],
-      vest: 0, sleeve: Math.random() < 0.5 ? 0.34 : 0.62, skin: [1, 1, 1], mask: -1, zombie: 1,
-    };
-    if (look) { const { fresh, ...o } = look; Object.assign(outfit, o); if (fresh) outfit.zombie = 0.6; } // Coureur : chair moins décomposée
-  }
+  if (kind === 'zombie') outfit = zombieOutfit(look);
   const mats = [];
   const bones = {};
   root.traverse((o) => {
@@ -155,7 +214,7 @@ export function makeCharacter(assets, kind, female = false, look = null) {
     }
   }
   root.updateMatrixWorld(true);
-  root.traverse((o) => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.7; } }); // culling des personnages
+  root.traverse((o) => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.7; o.userData.sph0 = o.boundingSphere.clone(); } }); // culling des personnages
   // les yeux partagent le squelette du corps (mêmes os, même ordre) : un seul calcul et un seul envoi d'os par personnage
   const skinned = []; root.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
   const body = skinned.find((o) => o.material.isMeshLambertMaterial);

@@ -56,13 +56,18 @@ export class PSXKit {
   }
 
   // Construit les InstancedMesh de tout ce qui a été placé
+  // par tranches de 16 m le long de Z, cullées (revue optimisations v0.24.0, G5) : seules les tranches vues sont dessinées
   build(root) {
     for (const [name, list] of this.place_) {
+      const slices = new Map();
+      for (const M of list) { const k = Math.floor(M.elements[14] / 16); (slices.get(k) || slices.set(k, []).get(k)).push(M); }
       for (const part of this.lib[name].parts) {
-        const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
-        list.forEach((M, i) => im.setMatrixAt(i, _m.multiplyMatrices(M, part.local)));
-        im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
-        root.add(im);
+        for (const sl of slices.values()) {
+          const im = new THREE.InstancedMesh(part.geo, part.mat, sl.length);
+          sl.forEach((M, i) => im.setMatrixAt(i, _m.multiplyMatrices(M, part.local)));
+          im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
+          root.add(im);
+        }
       }
     }
     this.place_.clear();

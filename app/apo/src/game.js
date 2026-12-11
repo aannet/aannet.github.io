@@ -9,9 +9,10 @@ import { buildLevel } from './levelkit.js';
 import { Director } from './director.js';
 import { Terrain } from './terrain.js';
 import { PSXKit } from './psxkit.js';
-import { Hero, Walker, Raider, Runner, Screamer, Armored } from './actors.js';
+import { Hero, ENEMIES } from './actors.js';
 import { Thrown } from './thrown.js';
 import { Horde } from './horde.js';
+import { CharPool } from './assets.js';
 import { DT, MAX_SUBSTEPS, BARREL, G, groups } from './config.js';
 import { vibrate } from './haptics.js';
 
@@ -88,6 +89,7 @@ export class Game {
     this.applyAmbiance(def.ambiance);
     this.level = lvl; this.pickups = lvl.pickups; this.grid = lvl.grid; this.fires = lvl.fires;
     if (lvl.lights?.length) lvl.root.add(makeHalos(lvl.lights, def.ambiance.night));
+    if (!this.charPool) { this.charPool = new CharPool(this.assets); this.charPool.prewarm(16); } // réserve de zombies, gardée d'un niveau à l'autre
     this.horde?.dispose(); this.horde = new Horde(this); // bruit, appels de Coureurs, leurres
     this.thrown?.dispose(); this.thrown = new Thrown(this); // objets lancés (lot 2)
     this.hero = new Hero(this, def.start.x, def.start.z);
@@ -128,7 +130,8 @@ export class Game {
   _spawnQueue() { for (let n = 0; n < 2 && this.spawnQ.length; n++) { const [s, g, d] = this.spawnQ.shift(); g.pending--; this.spawn(s, g, d); } }
   // [kind, x, z, femme] dans un groupe du directeur
   spawn([kind, x, z, f], group, dormant = false) {
-    const e = kind === 'raider' ? new Raider(this, x, z) : kind === 'runner' ? new Runner(this, x, z, !!f) : kind === 'screamer' ? new Screamer(this, x, z, !!f, dormant) : kind === 'armored' ? new Armored(this, x, z, !!f, dormant) : new Walker(this, x, z, !!f, dormant);
+    const make = ENEMIES[kind]; if (!make) throw new Error(`type d'ennemi inconnu : ${kind}`);
+    const e = make(this, x, z, !!f, dormant);
     e.encounter = group; group.members.push(e); this.enemies.push(e); return e;
   }
   // campagne : liste des niveaux fournie par main.js (bouton « Niveau suivant »)
@@ -197,7 +200,9 @@ export class Game {
       if (this.navDirty) { this.grid.setDynamic(this.dest.covers.map((c) => this.dest.coverWorldRect(c)).filter(Boolean).map((r) => [r[0] + 0.1, r[1] + 0.1, r[2] - 0.1, r[3] - 0.1])); this.navDirty = false; }
       this.grid.compute(h.pos.x, h.pos.z); this.navT = 0.3;
     }
+    this._separate();
     for (const e of this.enemies) if (!e.gone) e.update(dt);
+    for (const e of this.enemies) if (!e.dead && (e.sepX || e.sepZ) && Math.abs(e.sepX) + Math.abs(e.sepZ) > 0.004) e.move(0, 0); // immobiles mais serrés : la poussée seule
     this.ragdolls.update(dt);
     this.director.update(dt);
     if (this.state === 'play') this.horde.update(dt);
@@ -308,6 +313,27 @@ export class Game {
   win() { if (this.state !== 'play') return; this.state = 'won'; this.onWin?.(this.def); this.hero.lean = this.hero.leanTarget = 0; this.hud.showEnd(true, this); }
   toast(t) { this.hud.toast(t); }
   // Visibilité approximative (frustum de la frame précédente, sphère de 1,8 m autour du personnage)
+  // Séparation des zombies (revue optimisations v0.24.0, C1) : grille de hachage de 1 m, poussée proportionnelle au recouvrement
+  // (rayon de contact 0,62 m), plafonnée à 4 cm par pas. Le contrôleur Rapier ne teste plus les zombies entre eux.
+  _separate() {
+    const cells = this._sepCells ||= new Map(); for (const a of cells.values()) a.length = 0;
+    const key = (x, z) => ((x + 1024) | 0) * 4096 + ((z + 1024) | 0);
+    for (const e of this.enemies) if (!e.dead && e.kind === 'zombie') { const k = key(e.pos.x, e.pos.z); let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(e); }
+    for (const e of this.enemies) {
+      if (e.dead || e.kind !== 'zombie') continue;
+      let px = 0, pz = 0; const cx = (e.pos.x + 1024) | 0, cz = (e.pos.z + 1024) | 0;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const list = cells.get((cx + a) * 4096 + cz + b); if (!list) continue;
+        for (const o of list) {
+          if (o === e) continue;
+          const dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, d2 = dx * dx + dz * dz;
+          if (d2 < 0.3844 && Math.abs(e.pos.y - o.pos.y) < 1.2) { const d = Math.sqrt(d2) || 1e-3, k = (0.62 - d) / d; px += (d2 > 1e-6 ? dx : Math.random() - 0.5) * k; pz += (d2 > 1e-6 ? dz : Math.random() - 0.5) * k; }
+        }
+      }
+      const m = Math.hypot(px, pz) * 0.15, c = m > 0.04 ? 0.04 / m : 1;
+      e.sepX = px * 0.15 * c; e.sepZ = pz * 0.15 * c;
+    }
+  }
   inView(p, margin = 0) {
     if (!this._frustum) return true;
     _sph.center.set(p.x, p.y + 0.9, p.z); const r = _sph.radius; _sph.radius += margin;

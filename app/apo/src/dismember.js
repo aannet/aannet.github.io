@@ -17,7 +17,7 @@ const SUB = new Map(); // géométrie -> membre -> { tri: [indices de sommets], 
 let STUMP = null;
 const stumpMesh = () => {
   if (!STUMP) { STUMP = { geo: new THREE.IcosahedronGeometry(0.06, 1), mat: new THREE.MeshLambertMaterial({ color: 0x5a0d0b, emissive: 0x1a0202 }) }; STUMP.geo.userData.shared = STUMP.mat.userData.shared = true; }
-  const m = new THREE.Mesh(STUMP.geo, STUMP.mat); m.scale.set(1, 0.7, 1); return m;
+  const m = new THREE.Mesh(STUMP.geo, STUMP.mat); m.scale.set(1, 0.7, 1); m.userData.stump = true; return m;
 };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
