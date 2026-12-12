@@ -6,5 +6,8 @@ export const ENEMY_TYPES = {
   runner: { label: 'Coureur', model: 'zombie', horde: true },
   screamer: { label: 'Hurleur', model: 'zombie' },
   armored: { label: 'Blindé', model: 'zombie' },
+  bloater: { label: 'Gonflé', model: 'zombie' },
+  leaper: { label: 'Bondisseur', model: 'zombie' },
+  brute: { label: 'Colosse', model: 'zombie' },
   raider: { label: 'Pillard', model: 'raider' },
 };

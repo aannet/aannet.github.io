@@ -7,7 +7,7 @@ export class HUD {
     this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve'); this.wname = this.$('wname'); this.wBtn = this.$('btnWeapon');
     this.obj = this.$('objective'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
-    this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.meleeBtn = this.$('btnMelee');
+    this.boss = this.$('boss'); this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.meleeBtn = this.$('btnMelee');
     this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
     this.$('ver').textContent = 'v' + VERSION;
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.dbgT = 0;
@@ -42,6 +42,9 @@ export class HUD {
     const other = h.weapon === 'pistol' ? 'shotgun' : 'pistol', canSwitch = g.state === 'play' && !h.dead && h.inv[other].owned;
     this._cls(this.wBtn, 'show', canSwitch);
     if (canSwitch) this._txt(this.wBtn, other === 'shotgun' ? 'Canon scié' : 'Pistolet');
+    let boss = null, bd = 18; // Colosse éveillé à moins de 18 m : barre de vie en haut de l'écran
+    for (const e of g.enemies) if (!e.dead && e.C?.noRagdoll && e.state !== 'dormant') { const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z); if (d < bd) { bd = d; boss = e; } }
+    this._cls(this.boss, 'show', !!boss); if (boss) this._sty(this.bossFill, 'transform', `scaleX(${Math.max(0, boss.hp / boss.C.hp).toFixed(3)})`);
     const nz = g.horde ? g.horde.meter : 0; // jauge de bruit : pleine, la horde envoie des coureurs
     this._cls(this.noise, 'show', nz > 0.04 && !h.dead); this._cls(this.noise, 'hot', nz > 0.7);
     this._sty(this.noiseFill, 'transform', `scaleX(${nz.toFixed(2)})`);

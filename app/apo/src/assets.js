@@ -165,7 +165,7 @@ export class CharPool {
     const list = this.free[female ? 'f' : 'm'];
     if (list.length >= this.max) return false;
     ch.root.parent?.remove(ch.root); ch.root.position.set(0, 0, 0); ch.root.rotation.set(0, 0, 0); ch.root.scale.setScalar(1); ch.root.visible = true;
-    const stumps = []; ch.root.traverse((o) => { if (o.userData.stump) stumps.push(o); if (o.isBone) o.scale.setScalar(1); if (o.isSkinnedMesh) { o.frustumCulled = true; o.castShadow = !!o.material.isMeshLambertMaterial; if (o.userData.sph0) o.boundingSphere.copy(o.userData.sph0); } });
+    const stumps = []; ch.root.traverse((o) => { if (o.userData.stump) stumps.push(o); if (o.isBone) o.scale.setScalar(1); if (o.isSkinnedMesh) { o.frustumCulled = true; o.castShadow = !!o.material.isMeshLambertMaterial; if (o.userData.sph0) o.boundingSphere.copy(o.userData.sph0); if (o.skeleton._frozen) { delete o.skeleton.update; o.skeleton._frozen = false; } } }); // squelette figé du cadavre : rendu à l'animation
     for (const s of stumps) s.parent.remove(s);
     ch.frozenRagdoll = false; ch.mixer.stopAllAction();
     list.push(ch); return true;

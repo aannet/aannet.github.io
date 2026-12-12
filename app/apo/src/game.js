@@ -11,6 +11,7 @@ import { Terrain } from './terrain.js';
 import { PSXKit } from './psxkit.js';
 import { Hero, ENEMIES } from './actors.js';
 import { Thrown } from './thrown.js';
+import { Hazards } from './hazards.js';
 import { Horde } from './horde.js';
 import { CharPool } from './assets.js';
 import { DT, MAX_SUBSTEPS, BARREL, G, groups } from './config.js';
@@ -92,6 +93,7 @@ export class Game {
     if (!this.charPool) { this.charPool = new CharPool(this.assets); this.charPool.prewarm(16); } // réserve de zombies, gardée d'un niveau à l'autre
     this.horde?.dispose(); this.horde = new Horde(this); // bruit, appels de Coureurs, leurres
     this.thrown?.dispose(); this.thrown = new Thrown(this); // objets lancés (lot 2)
+    this.hazards?.dispose(); this.hazards = new Hazards(this); // nuages toxiques (lot 3)
     this.hero = new Hero(this, def.start.x, def.start.z);
     this.hero.yaw = def.start.yaw || 0;
     this.enemies = []; this.spawnQ = []; this.emitters = (def.emitters || []).map((e) => ({ ...e, p: new THREE.Vector3(...e.at), acc: 0 }));
@@ -206,7 +208,7 @@ export class Game {
     this.ragdolls.update(dt);
     this.director.update(dt);
     if (this.state === 'play') this.horde.update(dt);
-    this.thrown.update(dt);
+    this.thrown.update(dt); this.hazards.update(dt);
   }
 
   _camera(dt) {
@@ -232,7 +234,7 @@ export class Game {
   // ---------- Combat ----------
   // Impact sur un ennemi : gerbe (splash > 1 pour une salve), sang au mur derrière, dégâts, recul (power)
   hitEnemy(actor, point, normal, dir, dmg, { splash = 1, power = 0, fromHero = true, melee = false, close = false } = {}) {
-    actor._byHero = fromHero; // auteur du dernier coup
+    actor._byHero = fromHero; actor._close = close; actor._hitMelee = melee; // auteur et nature du dernier coup
     if (actor.deflect?.(dir, power, melee, close)) { this.fx.impact(point, normal, 'metal'); this.audio.impact(); if (fromHero) this.hud.hitMarker(false); dmg *= actor.C.front; }
     else { this.fx.impact(point, normal, 'flesh', dir); this.audio.flesh(); }
     if (splash > 1) this.fx.splash(point, dir, splash - 1);

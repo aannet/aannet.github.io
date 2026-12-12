@@ -70,13 +70,13 @@ export default {
     { id: 'intro', when: { start: true }, do: [{ objective: 'Descends vers les Halles et rejoins le fumigène rouge.' }] },
     ...encounter({
       id: 'E1', triggerZ: 12, label: 'Ça grouille sur la place',
-      idle: [['walker', -2, 26], ['walker', 3, 30, 1], ['walker', -4, 34], ['screamer', 0.5, 38, 1], ['armored', 2.5, 33]],
+      idle: [['walker', -2, 26], ['walker', 3, 30, 1], ['walker', -4, 34], ['screamer', 0.5, 38, 1], ['armored', 2.5, 33], ['bloater', -6, 40]],
       spawn: [['walker', -9, 44], ['walker', -6, 48, 1], ['walker', 0, 50], ['walker', 6, 44], ['walker', 9, 49, 1], ['walker', 3, 52], ['walker', -2, 53, 1], ['walker', 7, 53]],
     }),
     ...encounter({
       id: 'E2', triggerZ: 47, label: 'Barrage de pillards',
       raiders: [['raider', -3, 65.2], ['raider', 3.2, 65.7], ['raider', 7, 72]],
-      spawn: [['walker', -5, 76], ['walker', 0, 78, 1], ['walker', 5, 77], ['walker', -2, 80]],
+      spawn: [['leaper', -3, 82], ['walker', -5, 76], ['walker', 0, 78, 1], ['walker', 5, 77], ['walker', -2, 80], ['leaper', 4, 84, 1]],
       wave2: { delay: 12, toast: 'Ils arrivent dans ton dos', list: [['walker', -3, 22], ['walker', 0, 20, 1], ['walker', 3, 23], ['walker', -1, 18]] },
     }),
     { id: 'clear', when: { all: [{ after: 'E2.wave2' }, { cleared: 'E2' }] }, do: [{ banner: 'La voie est libre' }, { objective: 'Rejoins le fumigène rouge au bout de la rue.' }] },

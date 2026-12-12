@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.25.0 (T2 des revues), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.26.0 (lot 3 « Les spéciaux »), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -21,7 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
-- T1 (v0.24.1) et T2 (v0.25.0) livrés. À mesurer : banc `?bench=1` sur S23 (référence v0.24.0 : 47,8 fps à 100 zombies, logique 10,4 ms). Restent des revues : LOD et proxy d'ombre des zombies, herbe fusionnée, shader du terrain, démembrement précalculé, feintes à valider. Ensuite : lots 3 à 6 de D-33.
+- Lot 3 livré (v0.26.0). Idée d'Alec à arbitrer : le bruit attire des zombies immobiles au départ (D-38, `docs/mecanique-bruit.md`). À mesurer : banc `?bench=1` sur S23 depuis v0.25.0 (référence v0.24.0 : 47,8 fps à 100 zombies). Restent des revues : LOD et proxy d'ombre des zombies, herbe fusionnée, shader du terrain, démembrement précalculé, feintes à valider. Ensuite : lots 4 à 6 de D-33.
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -58,11 +58,13 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-39 | 2026-12-12 | Lot 3 « Les spéciaux » lancé par Alec : Gonflé (nuage toxique à la mort), Bondisseur (bond télégraphié, renverse, esquive à la roulade), Colosse (résistances, coup qui renverse, barre de vie) | Demande d'Alec, lot 3 de D-33 | Actée, livrée (v0.26.0) |
+| D-38 | 2026-12-12 | Idée d'Alec : au départ les zombies ne bougent pas, le bruit les attire. Sources : le héros et les autres humains ; course (au lieu de la marche), coup de feu, explosion ; chacune avec son diamètre d'écoute. Règles proposées et écarts avec le lot 1 dans `docs/mecanique-bruit.md` | Alec | Proposée |
 | D-37 | 2026-12-11 | Arbitrages par défaut, faute de réponse : `MELEE.max` et `cut` branchés (la hachette touche 2 ennemis au plus, arrache plus souvent) ; pillards non étourdissables par la mêlée (inchangé) ; bonbonne trop proche du héros : mèche de 1,5 s au lieu d'une explosion immédiate | Revues v0.24.0 (M5, 6.2, B03) | Actée, réversible sur avis d'Alec |
 | D-36 | 2026-12-11 | Plan issu des trois revues v0.24.0. T1 (sûr, S) : tests versionnés dans le dépôt, code mort, bugs majeurs B01-B04 (frappes et lancers à travers les murs, bonbonne sur le héros, bouton Glisser qui disparaît), ramassables hors de portée, panoramique audio, patchs Rapier. T2 (M) : registres ENEMIES et PICKUPS lus par le jeu et la bibliothèque, séparation zombie-zombie en JS, ombres et LOD des personnages, pool et lissage des pics. Feintes à valider sur S23 (herbe allégée, animation et ombres réduites au loin) | Revues architecture, bugs, optimisations | Actée par Alec (T1 puis T2) ; T1 livré en v0.24.1, T2 en v0.25.0 |
 | D-35 | 2026-12-11 | Réglage du lot 1 après essai : Hurleur 1,35 fois plus grand ; appels de 2-3 Coureurs (2-4 pour le Hurleur) au lieu de 3-5 (4-6), grâce 35 s. Lot 2 lancé. Après le lot 2, trois revues techniques en sous-agents | Retour d'Alec sur S23 | Actée |
 | D-34 | 2026-12-10 | Bibliothèque des textures et modèles accessible depuis l'accueil, marqueur « utilisé » calculé depuis les données des niveaux, chargée à la demande | Demande d'Alec | Actée, livrée (v0.22.0) |
-| D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Actée : lot 1 livré (v0.23.0), lot 2 livré (v0.24.0) ; lots 3 à 6 proposés |
+| D-33 | 2026-12-10 | Référence mécanique : Dying Light, Dead Rising, State of Decay ; TLOU gardé pour l'ambiance et le lore. Six lots : 1 la horde répond (tir qui appelle, leurres, Coureur, Hurleur), 2 tout est une arme, 3 les spéciaux, 4 abris et fenêtres, 5 le camp, 6 la nuit tombe ; le lot E de D-30 reste | Avis d'Alec, analyse `docs/analyse-gameplay-dl-dr-sod.md` | Actée : lot 1 livré (v0.23.0), lot 2 (v0.24.0), lot 3 (v0.26.0) ; lots 4 à 6 proposés |
 | D-32 | 2026-12-10 | Herbe repoussée par touffes sur les trois niveaux : brins 3D légers sans ombre + tache d'herbe peinte au sol ; budget plafonné à environ +100 k triangles au niveau 3 | Demande d'Alec, pack `grass_medium_02` fourni | Actée, livrée (v0.21.0) |
 | D-31 | 2026-12-10 | Démembrement aux articulations avant le lot « bruit » ; pas de zombie rampant (aucune animation de reptation disponible) | Demande d'Alec (go) | Actée, livrée (v0.20.0) |
 | D-30 | 2026-12-10 | Importer des composantes de gameplay de The Last of Us, par lots : A le bruit (réveil à l'ouïe, objets lançables, mode écoute, alarmes), B les types d'infectés, C la rareté (fouille, fabrication, établi), D la mêlée, E des humains coordonnés | Analyse `docs/analyse-gameplay-tlou.md` demandée par Alec | Remplacée par D-33 (lots A, B, C, D repris ou redistribués ; E gardé) |
@@ -79,6 +81,14 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-12 — v0.26.0 : lot 3 « Les spéciaux » ; idée de mécanique du bruit
+
+- **Idée d'Alec notée** (D-38, proposée) : les zombies sont immobiles au départ et c'est le bruit qui les attire ; bruit du héros et des autres humains ; courir fait du bruit, marcher non ; coups de feu et explosions ; chaque source a son diamètre d'écoute. `docs/mecanique-bruit.md` décrit l'écart avec le lot 1 (aujourd'hui seuls les dormants du script dorment, la proximité les réveille, et un zombie réveillé poursuit le héros plutôt que la source) et propose des diamètres (course 10 m, pistolet 30 m, fusil 40 m, explosion 60 m).
+- **Lot 3 livré** (D-39) : Gonflé, Bondisseur, Colosse ; nuages toxiques dans `src/hazards.js` ; `Hero.knockdown` ; barre de vie du Colosse ; capsule réglable par type (`r`, `hh`).
+- **Correctif important de la v0.25.0** : un zombie mort en ragdoll gardait son squelette figé (`skeleton.update` neutralisé) et le transmettait au zombie qui reprenait le personnage dans la réserve, figé dans sa pose de cadavre. La réserve rend désormais le squelette à l'animation. Le test `specials.py` le vérifie.
+- **Vérification** : `specials.py` (nuage qui ronge le héros et un marcheur, bond qui renverse, roulade qui esquive, dégâts du Colosse 12 / 31,2 / 14,4 / 60 pour 24 en balle, salve rapprochée, mêlée, explosion, mort sans ragdoll, zombie recyclé qui s'anime) et la batterie complète.
+- **À régler sur S23** : fréquence des bonds, taille et durée du nuage, endurance du Colosse.
 
 ### 2026-12-11 — v0.25.0 : T2 des revues
 

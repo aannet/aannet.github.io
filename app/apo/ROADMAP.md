@@ -66,7 +66,9 @@
 - [x] v0.24.1 : T1 des revues (bugs, tests dans le dépôt, code mort, patchs Rapier, ombres des personnages hors champ)
 - [x] v0.25.0 : T2 (séparation des zombies en JS, réserve de personnages, yeux fondus, registres, décor PSX et cadavres cullés)
 - [ ] Reste des revues : LOD zombie et proxy d'ombre (C2), herbe fusionnée par tranche (C4), shader du terrain (G6), démembrement précalculé (G7), feintes à valider sur S23
-- [ ] Lots 3 à 6 de D-33
+- [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
+- [ ] Mécanique du bruit d'Alec (`docs/mecanique-bruit.md`, D-38 proposée)
+- [ ] Lots 4 à 6 de D-33
 - [x] v0.22.0 : bibliothèque des textures et modèles depuis l'accueil (utilisés / non utilisés, aperçu 3D) ; analyse Dying Light, Dead Rising, State of Decay
 - [x] v0.21.1 : prairies dans les endroits dégagés (parking, barrage, parvis), teinte vert frais ou paille par plages
 - [x] v0.21.0 : herbe repoussée par touffes (brins Poly Haven verts et secs + tache d'herbe au sol), `?grass=0`

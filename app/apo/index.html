@@ -66,6 +66,7 @@ body.menu #ui{visibility:hidden}
 #btnWeapon{right:calc(30px + env(safe-area-inset-right));bottom:calc(46% + 92px + env(safe-area-inset-bottom));width:66px;height:66px;font-size:13px;line-height:1.05;text-align:center;border-color:#c8c0b0}
 #btnLure{right:calc(122px + env(safe-area-inset-right));bottom:calc(52% + 70px + env(safe-area-inset-bottom));width:58px;height:58px;font-size:13px;line-height:1.05;text-align:center;border-color:#6ad0ff}
 #btnMelee{right:calc(30px + env(safe-area-inset-right));bottom:calc(46% - 84px + env(safe-area-inset-bottom));width:66px;height:66px;font-size:13px;line-height:1.05;text-align:center;border-color:#e8e0c8}
+#boss{position:fixed;left:50%;top:calc(34px + env(safe-area-inset-top));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#e8d8c8;pointer-events:none}#boss.show{display:flex}#boss i{position:relative;display:block;width:180px;height:6px;background:rgba(236,229,216,.18);border-radius:3px;overflow:hidden}#boss u{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--rust);transform-origin:left}
 #noise{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);opacity:0;transition:opacity .25s}
 #noise.show{opacity:1}#noise i{position:relative;display:block;width:86px;height:5px;background:rgba(236,229,216,.18);border-radius:3px;overflow:hidden}
 #noise u{position:absolute;left:0;top:0;bottom:0;width:100%;background:#d8c9a0;transform-origin:left;transform:scaleX(0)}
@@ -84,6 +85,7 @@ body.menu #ui{visibility:hidden}
   <div id="hudtl">
     <div class="hp"><div id="hpfill"></div><span id="hptxt" class="cond">100</span></div>
     <div class="ammo cond"><span id="ammo">12</span><span id="reserve">36</span><span id="wname">Pistolet</span></div>
+    <div id="boss"><b>Colosse</b><i><u id="bossfill"></u></i></div>
     <div id="noise" class="cond"><b>Bruit</b><i><u id="noisefill"></u></i></div>
     <div id="count" class="cond"></div>
     <div id="coverBadge" class="cond"></div>

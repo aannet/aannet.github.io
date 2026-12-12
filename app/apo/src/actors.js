@@ -3,7 +3,7 @@ import { RAPIER } from './physics.js';
 import { meleeMesh } from './thrown.js';
 import { PICKUPS } from './pickups.js';
 import { makeCharacter, Animator } from './assets.js';
-import { G, groups, HERO, WALKER, RAIDER, WEAPONS, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN } from './config.js';
+import { G, groups, HERO, WALKER, RAIDER, WEAPONS, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN, BLOATER, LEAPER, BRUTE } from './config.js';
 import { vibrate } from './haptics.js';
 const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
@@ -18,13 +18,13 @@ const LOCO = { walk: 1.05, jog: 3.2, crouchWalk: 0.85 };
 
 // Base commune : corps cinématique Rapier + contrôleur de personnage + modèle animé interpolé.
 class Actor {
-  constructor(game, kind, x, z, { female = false, member, filter, layered, look }) {
+  constructor(game, kind, x, z, { female = false, member, filter, layered, look, r, hh }) {
     this.game = game; this.kind = kind;
     this.char = makeCharacter(game.assets, kind, female, look, game.charPool); this.female = female;
     this.anim = new Animator(this.char, game.assets.clips, layered);
     game.actorsRoot.add(this.char.root);
     const phys = game.phys;
-    this.hh = HERO.halfHeight; this.r = HERO.radius;
+    this.hh = hh || HERO.halfHeight; this.r = r || HERO.radius; // capsule (le Colosse est plus large)
     this.y0 = this.hh + this.r + 0.02;
     this.ground = game.terrain ? (px, pz) => game.terrain.heightAt(px, pz) : () => 0;
     const gy = this.ground(x, z);
@@ -34,7 +34,7 @@ class Actor {
     this.moveGroups = groups(member, filter);
     this.pos = new THREE.Vector3(x, gy, z);
     this.yaw = 0; this.hp = 1; this.dead = false; this.flash = 0;
-    this.trackItem = { body: this.body, apply: (p) => this.char.root.position.set(p.x, p.y - this.y0, p.z) };
+    this.trackItem = { body: this.body, apply: (p) => this.char.root.position.set(p.x, p.y - this.y0 + (this.visY || 0), p.z) }; // visY : décalage visuel (bond)
     phys.track(this.trackItem);
     this.char.root.position.set(x, gy, z);
   }
@@ -143,7 +143,7 @@ export class Hero extends Actor {
       e._cutBonus = M.cut || 0; // hachette : arrache plus souvent un membre
       g.hitEnemy(e, pt, dir.clone().negate(), dir, M.dmg, { power: M.power, melee: true });
       e._cutBonus = 0;
-      if (!e.dead && e.stun !== undefined) { e.stun = Math.max(e.stun, M.stun); e.onStun?.(); }
+      if (!e.dead && e.stun !== undefined && !e.C?.noStun) { e.stun = Math.max(e.stun, M.stun); e.onStun?.(); }
     }
     if (!hits.length) return;
     g.audio.thud(); g.hitStop = Math.max(g.hitStop || 0, 0.035); vibrate(25);
@@ -191,9 +191,23 @@ export class Hero extends Actor {
     this.game.audio.reload(); this.game.toast(WEAPONS[next].name);
   }
 
+  // renversé (bond du Bondisseur, coup du Colosse) : ni déplacement ni tir pendant t s. La roulade esquive.
+  knockdown(t, from) {
+    if (this.dead || this.slide || this.downT > 0) return false;
+    this.downT = t; this.reloading = 0;
+    const dx = this.pos.x - from.x, dz = this.pos.z - from.z, d = Math.hypot(dx, dz) || 1; this.downV = [dx / d * 3.5, dz / d * 3.5];
+    this.anim.play('L', 'idle', { fade: 0.05 }); this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.04, speed: 0.6 }); this.upperBackT = t;
+    this.game.fx.shake = Math.max(this.game.fx.shake, 0.35); vibrate(90); this.game.toast('À terre !');
+    return true;
+  }
   update(dt, input) {
     if (this.dead) return;
     const g = this.game;
+    if (this.downT > 0) { // à terre : glisse un peu en arrière, puis se relève
+      this.downT -= dt; const k = Math.max(0, this.downT) * 1.2;
+      this.move(this.downV[0] * k * dt, this.downV[1] * k * dt);
+      return;
+    }
     const mx = -input.move.x, mz = input.move.y;
     const mag = Math.min(1, Math.hypot(mx, mz));
     let aiming = input.aim.active;
@@ -486,7 +500,7 @@ class Enemy extends Actor {
     this.dead = true;
     this.removePhysics();
     this.game.onEnemyKilled(this);
-    if (this.game.ragdolls.canSpawn()) {
+    if (!this.C?.noRagdoll && this.game.ragdolls.canSpawn()) {
       // pas de stopAll : arrêter le mixer remettrait le squelette en T-pose avant la lecture des os
       this.ragdoll = true;
       const d = (dir || new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).negate()).clone().setY(0).normalize();
@@ -518,8 +532,8 @@ class Enemy extends Actor {
 
 export class Walker extends Enemy {
   // C : constantes du type (WALKER, RUNNER, SCREAMER) ; look : retouches de tenue (assets.js)
-  constructor(game, x, z, female, dormant, C = WALKER, look = null) {
-    super(game, 'zombie', x, z, { female, layered: false, look, member: G.ENEMY | G.ZOMBIE, filter: G.STATIC | G.COVER | G.HERO | G.PROP | G.RAIDER });
+  constructor(game, x, z, female, dormant, C = WALKER, look = null, cap = {}) {
+    super(game, 'zombie', x, z, { female, layered: false, look, member: G.ENEMY | G.ZOMBIE, filter: G.STATIC | G.COVER | G.HERO | G.PROP | G.RAIDER, ...cap });
     this.sepX = 0; this.sepZ = 0;
     this.C = C; this.hp = C.hp; this.speed = C.speed * rnd(0.85, 1.2);
     this.walkClip = 'zWalk'; this.clipSpeed = WALKER.speed;
@@ -536,6 +550,7 @@ export class Walker extends Enemy {
   wake() { if (this.state === 'dormant') { this.state = 'chase'; this.walkAnim(0.2); } }
   onHurt() {
     const pw = this.power || 0;
+    if (this.C.noStun) { this.wake(); return; } // Colosse : ni étourdi ni interrompu
     this.wake(); this.stun = 0.3 + pw * 0.4;
     if (pw > 0.4 && this.state === 'attack') this.state = 'chase'; // une salve casse l'attaque
     if (this.state !== 'attack') this.anim.play('F', 'hit', { once: true, restart: true, fade: 0.05, speed: 1.1 });
@@ -581,7 +596,7 @@ export class Walker extends Enemy {
       this.atk += dt; this.faceTo(yawOf(dx, dz), dt, 6);
       if (!this.didHit && this.atk > C.hitAt) {
         this.didHit = true;
-        if (dist < C.attackRange + 0.45 && this.reach(T)) { const dmg = C.damage * (1 - 0.35 * (this.armsLost || 0)); if (onHero) h.damage(dmg, this.pos); else { T._byHero = false; T.damage(dmg, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); } }
+        if (dist < C.attackRange + 0.45 && this.reach(T)) { const dmg = C.damage * (1 - 0.35 * (this.armsLost || 0)); if (onHero) { h.damage(dmg, this.pos); if (C.slamDown) h.knockdown(C.slamDown, this.pos); } else { T._byHero = false; T.damage(dmg, new THREE.Vector3(dx, 0, dz).normalize(), false, 0.2); } }
       }
       if (this.atk > C.attackTime * 0.85) { this.state = 'chase'; if (!this.afterAttack?.(dx, dz)) this.walkAnim(); }
       return;
@@ -663,6 +678,81 @@ export class Screamer extends Walker {
       const b = this.char.bones, k = Math.min(1, (this.C.screamTime - this.screamT) * 4, this.screamT * 4);
       if (b.neck_01) b.neck_01.rotation.x -= 0.7 * k; if (b.spine_03) b.spine_03.rotation.x -= 0.35 * k;
     }
+  }
+}
+
+// Gonflé (State of Decay : Bloater ; Dying Light : Bomber) : gonflé, verdâtre, lent. À sa mort, nuage toxique.
+export class Bloater extends Walker {
+  constructor(game, x, z, female, dormant) {
+    super(game, x, z, female, dormant, BLOATER, { shirt: 0x5a5236, pants: 0x3a3428, skin: [0.86, 1.02, 0.62], sleeve: 0.34 });
+    this.char.root.scale.set(1.32, 1.06, 1.32); this.puffT = rnd(0, 0.4);
+  }
+  updateVisual(dt) {
+    super.updateVisual(dt);
+    if (this.dead || (this.puffT -= dt) > 0 || !this.game.inView(this.pos)) return;
+    this.puffT = 0.35; // fumerolles vertes : il prévient
+    const p = this.pos; this.game.fx.norm.emit(_v.set(p.x + rnd(-0.3, 0.3), p.y + 1.1 + rnd(0, 0.5), p.z + rnd(-0.3, 0.3)), _w.set(rnd(-0.2, 0.2), 0.5, rnd(-0.2, 0.2)), 0x8fae3a, 0.35, 1.2, { grav: -0.1, grow: 1.2, alpha: 0.6 });
+  }
+  die(dir, explosive, power = 0) {
+    super.die(dir, explosive, power);
+    this.game.hazards.cloud(this.pos.x, this.pos.z, this.C.cloud, !!this._byHero);
+  }
+}
+
+// Bondisseur (State of Decay : Feral) : grogne, se ramasse, bondit. Touché, le héros tombe ; la roulade esquive. Après le bond, il récupère.
+export class Leaper extends Walker {
+  constructor(game, x, z, female, dormant) {
+    super(game, x, z, female, dormant, LEAPER, { shirt: 0x24221f, pants: 0x1c1b19, sleeve: 0.62 });
+    this.char.root.scale.setScalar(0.95); this.leapCd = 2; this.phase = null; this.pt = 0;
+  }
+  onStun() { if (this.phase === 'wind') { this.phase = null; this.leapCd = 2.5; this.visY = 0; } }
+  onHurt() { this.onStun(); super.onHurt(); }
+  special(dt, T, dx, dz, dist) {
+    const g = this.game, h = g.hero, C = this.C;
+    this.leapCd -= dt;
+    if (this.phase === 'wind') {
+      this.pt -= dt; this.faceTo(yawOf(h.pos.x - this.pos.x, h.pos.z - this.pos.z), dt, 10); this.visY = -0.18 * Math.min(1, (C.windup - this.pt) * 4);
+      if (this.pt <= 0) { // bond vers la position du héros, un peu devant lui
+        const tx = h.pos.x + (h.vel?.x || 0) * 0.25, tz = h.pos.z + (h.vel?.z || 0) * 0.25;
+        this.leap = { x0: this.pos.x, z0: this.pos.z, dx: tx - this.pos.x, dz: tz - this.pos.z, t: 0, hit: false };
+        this.phase = 'leap'; g.audio.swoosh();
+        this.anim.play('F', 'zAttack', { once: true, restart: true, fade: 0.05, speed: 1.4 });
+      }
+      return true;
+    }
+    if (this.phase === 'leap') {
+      const L = this.leap; L.t += dt / C.leapTime; const k = Math.min(1, L.t);
+      const nx = L.x0 + L.dx * k, nz = L.z0 + L.dz * k; this.move(nx - this.pos.x, nz - this.pos.z);
+      this.visY = Math.sin(k * Math.PI) * 1.1;
+      if (!L.hit && Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z) < 1.1) {
+        L.hit = true;
+        if (h.knockdown(C.down, this.pos)) h.damage(C.leapDmg, this.pos);
+        else if (h.slide) g.toast('Esquivé'); // la roulade passe sous le bond
+      }
+      if (k >= 1) { this.phase = 'recover'; this.pt = C.recover; this.visY = 0; this.anim.play('F', 'zIdle', { fade: 0.15, speed: 0.6 }); }
+      return true;
+    }
+    if (this.phase === 'recover') { if ((this.pt -= dt) <= 0) { this.phase = null; this.leapCd = C.cd; this.walkAnim(0.2); } return true; }
+    const hd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
+    if (this.leapCd <= 0 && !h.dead && hd > C.leapMin && hd < C.leapMax && this.reach(h)) {
+      this.phase = 'wind'; this.pt = C.windup; this.anim.play('F', 'zIdle', { fade: 0.1, speed: 3 });
+      g.audio.groan(g.audio.panOf(this.pos.x, h.pos.x), 0.22); // grognement : le signal
+      return true;
+    }
+    return false;
+  }
+}
+
+// Colosse (State of Decay : Juggernaut ; Dying Light : Goon) : grand, lent, très résistant. Barils et fusil à bout portant.
+export class Brute extends Walker {
+  constructor(game, x, z, female, dormant) {
+    super(game, x, z, false, dormant, BRUTE, { shirt: 0xb89a80, pants: 0x262420, sleeve: 0.05, skin: [1.05, 0.98, 0.92] }, { r: 0.52, hh: HERO.halfHeight * 1.5 });
+    this.char.root.scale.setScalar(1.55);
+  }
+  damage(n, dir, ex = false, pw = 0) {
+    const C = this.C, m = ex ? C.explosive : this._hitMelee ? C.melee : this._close && pw >= 0.45 ? C.close : C.bullet;
+    super.damage(n * m, dir, ex, pw * 0.25); // à peine repoussé
+    if (!this.dead && this.knock) this.knock.v *= 0.2;
   }
 }
 
@@ -806,5 +896,8 @@ export const ENEMIES = {
   runner: (g, x, z, f) => new Runner(g, x, z, f),
   screamer: (g, x, z, f, d) => new Screamer(g, x, z, f, d),
   armored: (g, x, z, f, d) => new Armored(g, x, z, f, d),
+  bloater: (g, x, z, f, d) => new Bloater(g, x, z, f, d),
+  leaper: (g, x, z, f, d) => new Leaper(g, x, z, f, d),
+  brute: (g, x, z, f, d) => new Brute(g, x, z, f, d),
   raider: (g, x, z) => new Raider(g, x, z),
 };

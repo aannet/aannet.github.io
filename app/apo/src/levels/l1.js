@@ -176,7 +176,7 @@ const LEVEL1 = {
       id: 'E1', triggerZ: 14, label: 'Ils descendent la côte',
       idle: [['walker', 3, 28], ['walker', -3.5, 23, 1], ['walker', 6.2, 33], ['walker', -6.3, 37, 1], ['screamer', 0.5, 44]],
       spawn: [
-        ['walker', -2, 47], ['walker', 2.5, 51], ['walker', -4, 54, 1], ['walker', 0, 56.5],
+        ['bloater', -6, 50], ['walker', -2, 47], ['walker', 2.5, 51], ['walker', -4, 54, 1], ['walker', 0, 56.5],
         ['walker', -13, 47.5], ['walker', -14.5, 50.5, 1], ['walker', -12, 53], ['walker', 13, 48, 1],
         ['walker', 14.5, 51], ['walker', 12.2, 53.6], ['walker', 4.5, 57], ['walker', -1.5, 60, 1],
       ],
@@ -184,7 +184,7 @@ const LEVEL1 = {
     ...encounter({
       id: 'E2', triggerZ: 70, label: 'Pillards sur le quai',
       raiders: [['raider', -10, 95.0], ['raider', -6, 95.0], ['raider', 10.2, 93.6]], // n°3 au flanc est du van, pas derrière (il tirait dedans)
-      spawn: [['walker', 10.5, 97.5], ['walker', 8.6, 98.6, 1], ['walker', 11.2, 95.5], ['walker', 9.5, 99.2], ['walker', 1.5, 99], ['walker', -1.5, 99.4, 1]],
+      spawn: [['bloater', 4, 96], ['walker', 10.5, 97.5], ['walker', 8.6, 98.6, 1], ['walker', 11.2, 95.5], ['walker', 9.5, 99.2], ['walker', 1.5, 99], ['walker', -1.5, 99.4, 1]],
       wave2: { delay: 15, toast: 'Des renforts descendent la rampe', list: [['walker', -2, 55], ['walker', 2, 55.5, 1], ['walker', 0, 57], ['walker', -3, 57.5], ['walker', 3, 57, 1], ['walker', 1, 54.5]] },
     }),
     // quai nettoyé : le portail met 25 s à coulisser pendant deux vagues

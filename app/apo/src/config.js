@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.25.0';
+export const VERSION = '0.26.0';
 
 const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -51,6 +51,13 @@ export const THROWN = {
 };
 // Blindé : casque et gilet ; de face, une balle de pistolet ricoche (dégâts × 0,15). Dos, fusil à bout portant, mêlée, explosion.
 export const ARMORED = { hp: 110, speed: 0.95, attackRange: 1.15, damage: 16, attackTime: 1.9, hitAt: 0.8, front: 0.15 };
+// Lot 3 « Les spéciaux » (D-33 ; State of Decay : Bloater, Feral, Juggernaut ; Dying Light : Bomber, Goon)
+// Gonflé : lent ; à sa mort, nuage toxique (rayon r, durée t) qui ronge héros (dps) et zombies (zdps). Ne pas le tuer au contact.
+export const BLOATER = { hp: 70, speed: 0.75, attackRange: 1.1, damage: 10, attackTime: 2.0, hitAt: 0.8, cloud: { r: 3.2, t: 8, dps: 8, zdps: 6 } };
+// Bondisseur : grogne et se ramasse (windup), bondit sur le héros (3,5 à 9 m) ; touché, le héros tombe (down s) ; la roulade esquive.
+export const LEAPER = { hp: 55, speed: 2.0, attackRange: 1.1, damage: 12, attackTime: 1.3, hitAt: 0.5, leapMin: 3.5, leapMax: 9, windup: 0.75, leapTime: 0.55, recover: 1.4, cd: 5, leapDmg: 16, down: 1.0 };
+// Colosse : grand, lent, très résistant ; balles × 0,5, salve rapprochée × 1,3, explosion × 2,5, mêlée × 0,6 ; ni étourdi ni projeté ; son coup renverse.
+export const BRUTE = { hp: 650, speed: 0.8, attackRange: 1.75, damage: 34, attackTime: 2.4, hitAt: 1.15, bullet: 0.5, close: 1.3, explosive: 2.5, melee: 0.6, noStun: true, noRagdoll: true, slamDown: 0.8 };
 export const RAIDER = { range: 13, hp: 90, damage: 9, shotDelay: 0.38, burst: [2, 3], hide: [1.3, 2.4], peek: 1.1, spread: 0.06 };
 
 export const PHYS_BUDGET = { maxDebris: 70, debrisLife: 7, maxRagdolls: 6 };

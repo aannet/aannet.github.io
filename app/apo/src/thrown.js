@@ -62,7 +62,7 @@ export class Thrown {
   _hitEnemy(o, e) {
     const g = this.g, T = o.T, dir = _d.set(o.v.x, 0, o.v.z).normalize().clone();
     g.hitEnemy(e, o.p.clone(), dir.clone().negate(), dir, T.dmg, { power: T.power, melee: true });
-    if (!e.dead && e.stun !== undefined) e.stun = Math.max(e.stun, T.stun);
+    if (!e.dead && e.stun !== undefined && !e.C?.noStun) e.stun = Math.max(e.stun, T.stun);
   }
   _end(i, p, n = _up) {
     const g = this.g, o = this.list[i], T = o.T; this.list.splice(i, 1); g.scene.remove(o.m);
@@ -74,7 +74,7 @@ export class Thrown {
     }
     if (T.cloud) { // extincteur : nuage blanc, zombies aveuglés et sonnés
       for (let k = 0; k < 26; k++) g.fx.norm.emit(p.clone().add(_a.set((Math.random() - 0.5) * 1.2, 0.3 + Math.random() * 0.8, (Math.random() - 0.5) * 1.2)), _d.set((Math.random() - 0.5) * 3, 0.6 + Math.random(), (Math.random() - 0.5) * 3), 0xe8eaec, 1.4, 2.4 + Math.random(), { grav: 0.2, grow: 1.6, alpha: 0.7 });
-      for (const e of g.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < T.cloud && e.stun !== undefined) { e.wake?.(); e.stun = Math.max(e.stun, 3); e.onStun?.(); e.anim.play('F', 'zIdle', { fade: 0.1, speed: 2.5 }); }
+      for (const e of g.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < T.cloud && e.stun !== undefined && !e.C?.noStun) { e.wake?.(); e.stun = Math.max(e.stun, 3); e.onStun?.(); e.anim.play('F', 'zIdle', { fade: 0.1, speed: 2.5 }); }
       g.audio.hiss(); return;
     }
     g.fx.impact(p.clone(), n, o.type === 'bouteille' ? 'metal' : 'dust'); g.audio.impact();
