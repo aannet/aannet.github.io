@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.28.0 : accueil indépendant du chargement (niveau construit au clic sur Jouer), accueil en paysage, banc par niveau, Colosse lisible (anneau rouge, carrure, pas lourds) et flèche hors champ
 
 ## M3 — Campagne courte ✅
 
@@ -79,10 +80,15 @@
 ## À faire, par priorité (mis à jour le 2026-12-12)
 
 ### 1. Mesurer et arbitrer (Alec, sur S23)
-- [ ] Banc `?bench=1` sur la v0.25.0 ou plus récente, niveaux 1 et 3 (référence v0.24.0 : 47,8 fps à 100 zombies)
+- [x] Banc niveau 1 sur la v0.27.1 : 59,9 fps à 60 zombies, 46,7 fps à 100 ; logique 3,0 ms (10,4 ms en v0.24.0), le rendu CPU (9,5 ms, 815 k triangles, 222 draw calls) est devenu le goulot
+- [ ] Banc niveau 3 sur la v0.28.0 : `?bench=1&level=3` (point de banc : parvis)
 - [ ] Jouer les lots 1 à 3 et les trois difficultés : rythme des Coureurs, bonds, nuage, endurance du Colosse
 - [ ] Arbitrer la mécanique du bruit (`docs/mecanique-bruit.md`, D-38 proposée)
 - [ ] Stress test de 80 corps dynamiques, réglage fin de la caméra, équilibrage (dégâts, munitions)
+
+### 1 bis. Performance (le rendu est le goulot depuis la v0.27.1)
+- [ ] C2 des revues : LOD des personnages lointains et proxy d'ombre
+- [ ] Coût de l'herbe dans le banc (`?grass=0` pour comparer)
 
 ### 2. Gameplay
 - [ ] Mécanique du bruit si go : zombies immobiles au départ, diamètres d'écoute par source, course bruyante, zombies qui vont vers la source

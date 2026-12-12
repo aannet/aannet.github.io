@@ -8,7 +8,7 @@ async def main():
         logs=[]; pg.on('pageerror', lambda e: logs.append('PAGEERROR: '+str(e)))
         await pg.goto(f'http://localhost:{sys.argv[1] if len(sys.argv)>1 else 8765}/index.html')
         await pg.wait_for_function("!document.getElementById('btnPlay').disabled", timeout=90000)
-        await pg.click('#btnPlay'); await pg.wait_for_timeout(400)
+        await pg.click('#btnPlay'); await pg.wait_for_function("window.__apo && __apo.state === 'play' && document.getElementById('title').classList.contains('hide')", timeout=120000); await pg.wait_for_timeout(400)
         st = "JSON.stringify({z:__apo.hero.pos.z.toFixed(1),y:__apo.hero.pos.y.toFixed(2),hp:Math.round(__apo.hero.hp),alive:__apo.enemies.filter(e=>!e.dead).length,near:__apo.enemies.filter(e=>!e.dead).map(e=>Math.hypot(e.pos.x-__apo.hero.pos.x,e.pos.z-__apo.hero.pos.z)).sort((a,b)=>a-b).slice(0,3).map(d=>d.toFixed(1)).join(','),state:__apo.state,gate:__apo.director.doors.get('gate').open})"
         tp = lambda x,z: f"(()=>{{const h=__apo.hero; const y=__apo.terrain.heightAt({x},{z})+h.y0; h.body.setTranslation({{x:{x},y,z:{z}}},true); h.body.setNextKinematicTranslation({{x:{x},y,z:{z}}});}})()"
         await pg.evaluate(tp(0,15)); await pg.wait_for_timeout(500)

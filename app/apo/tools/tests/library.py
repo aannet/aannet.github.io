@@ -78,7 +78,7 @@ async def run(b, w, h, tag, full):
         assert await pg.evaluate("!document.getElementById('lib') && APO_LIBRARY.state === null")
         print(tag, 'réouverture ok')
     print(tag, 'mémoire GPU du jeu avant/après', mem0, await pg.evaluate("JSON.stringify(__apo.renderer.info.memory)"))
-    await pg.click('#btnPlay'); await pg.wait_for_timeout(4000)
+    await pg.click('#btnPlay'); await pg.wait_for_function("window.__apo && __apo.state === 'play' && document.getElementById('title').classList.contains('hide')", timeout=120000); await pg.wait_for_timeout(4000)
     st = await pg.evaluate("({state: __apo.state, hp: __apo.hero.hp, fps: Math.round(1)})")
     print(tag, 'partie', st); assert st['state'] == 'play'
     print(tag, '\n'.join(logs) or 'no errors')
@@ -93,7 +93,7 @@ async def noglb(b):
     m = await pg.text_content('.lb-msg'); print('sans .glb :', m); assert 'indisponible' in m
     await pg.screenshot(path=f'{OUT}/sans-glb-apercu.png')
     await pg.click('.lb-pvback'); await pg.click('[data-close]'); await pg.wait_for_timeout(300)
-    await pg.click('#btnPlay'); await pg.wait_for_timeout(2500)
+    await pg.click('#btnPlay'); await pg.wait_for_function("window.__apo && __apo.state === 'play' && document.getElementById('title').classList.contains('hide')", timeout=120000); await pg.wait_for_timeout(2500)
     errs = [l for l in logs if 'glb' not in l.lower() and 'ERR_FAILED' not in l]
     print('sans .glb', 'état', await pg.evaluate('__apo.state'), '\n'.join(errs) or 'no errors (hors échecs réseau .glb attendus)')
     await pg.close()

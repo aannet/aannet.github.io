@@ -15,6 +15,7 @@ async def boot(p, freeze=True, url='index.html'):
     await pg.add_init_script('window.__apoNoAutoQ = true'); await pg.goto('http://localhost:8765/' + url)
     await pg.wait_for_function("!document.getElementById('btnPlay').disabled", timeout=120000)
     await pg.click('#btnPlay')
+    await pg.wait_for_function("window.__apo && __apo.state === 'play' && document.getElementById('title').classList.contains('hide')", timeout=120000)  # l'accueil construit le niveau au lancement
     await pg.wait_for_timeout(600)
     if freeze:
         await pg.evaluate(FREEZE)

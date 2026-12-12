@@ -235,6 +235,7 @@ export default {
   ],
   barrels: [[4.5, 52], [-11, 120], [11, 144], [-7, 210], [7, 236], [0, 272], [-4.5, 330], [-11, 400], [11, 426]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 279.5, y: GATE, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } },
+  bench: { x: 0, z: 410 }, // banc de horde : le parvis, prairies et façades (pire cas de rendu)
   grass: { count: 190, seed: 31, dry: 0.35, open: 0.5 },
   pickups: [['shotgun', 1.6, 4], ['lure', -6.4, 96], ['lure', 8, 290], ['lure', -5, 236],
     ['m_hache', 5, 20], ['t_brique', -5, 44], ['t_bonbonne', -4, 112], ['m_batte', 6, 150], ['t_extincteur', 6, 200], ['t_bouteille', -6, 250], ['m_barre', 4, 296], ['t_parpaing', -5, 330], ['t_pot', 3, 400], ['ammo', -6.4, 12], ['shells', 6.4, 30], ['ammo', -6.4, 58], ['med', 6.4, 84],

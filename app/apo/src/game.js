@@ -43,6 +43,7 @@ export class Game {
     this.camTarget = new THREE.Vector3(); this.camPos = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.acc = 0; this.time = 0; this.state = 'idle';
+    if (typeof window !== 'undefined') window.__apo = this; // tests et outils : accessible dès l'accueil
   }
 
   applyAmbiance(a) {
@@ -346,7 +347,6 @@ export class Game {
   // Le niveau construit pour le décor du menu est intact (aucun pas de jeu) : on le joue tel quel
   // difficulté : lue au début du niveau (horde, PV des ennemis, munitions) ; changer de difficulté reconstruit le niveau du menu
   get D() { return DIFFICULTY[this.difficulty] || DIFFICULTY.moyen; }
-  beginFromMenu() { this.state = 'play'; this.input.consume(); this.input.fireHeld = false; this.hitStop = 0; this.fx.shake = 0; this.timers = []; }
 
   render() {
     this.renderer.render(this.scene, this.camera);

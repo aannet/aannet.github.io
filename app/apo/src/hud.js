@@ -7,7 +7,7 @@ export class HUD {
     this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve'); this.wname = this.$('wname'); this.wBtn = this.$('btnWeapon');
     this.obj = this.$('objective'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
-    this.boss = this.$('boss'); this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.pauseBtn = this.$('btnPause'); this.meleeBtn = this.$('btnMelee');
+    this.boss = this.$('boss'); this.bossArrow = this.$('bossArrow'); this._bv = null; this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.pauseBtn = this.$('btnPause'); this.meleeBtn = this.$('btnMelee');
     this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
     this.$('ver').textContent = 'v' + VERSION;
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.dbgT = 0;
@@ -45,6 +45,19 @@ export class HUD {
     let boss = null, bd = 18; // Colosse éveillé à moins de 18 m : barre de vie en haut de l'écran
     for (const e of g.enemies) if (!e.dead && e.C?.noRagdoll && e.state !== 'dormant') { const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z); if (d < bd) { bd = d; boss = e; } }
     this._cls(this.boss, 'show', !!boss); if (boss) this._sty(this.bossFill, 'transform', `scaleX(${Math.max(0, boss.hp / (boss.hp0 || boss.C.hp)).toFixed(3)})`);
+    // hors champ : flèche rouge au bord de l'écran, dans la direction du Colosse (D-42)
+    let off = false;
+    if (boss && g.camera) {
+      const v = (this._bv ||= boss.pos.clone()).copy(boss.pos); v.y += 1.6; v.project(g.camera);
+      const behind = v.z > 1; let x = v.x, y = v.y; if (behind) { x = -x; y = -y; }
+      off = behind || Math.abs(x) > 0.92 || Math.abs(y) > 0.92;
+      if (off) {
+        const m = Math.max(Math.abs(x), Math.abs(y)) || 1, k = 0.86 / m, W = innerWidth / 2, H = innerHeight / 2;
+        const px = W + x * k * W, py = H - y * k * H, a = Math.atan2(x, y);
+        this._sty(this.bossArrow, 'transform', `translate(${(px - 13) | 0}px,${(py - 13) | 0}px) rotate(${a.toFixed(2)}rad)`);
+      }
+    }
+    this._cls(this.bossArrow, 'show', off);
     const nz = g.horde ? g.horde.meter : 0; // jauge de bruit : pleine, la horde envoie des coureurs
     this._cls(this.noise, 'show', nz > 0.04 && !h.dead); this._cls(this.noise, 'hot', nz > 0.7);
     this._sty(this.noiseFill, 'transform', `scaleX(${nz.toFixed(2)})`);

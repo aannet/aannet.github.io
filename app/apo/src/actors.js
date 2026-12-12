@@ -8,6 +8,8 @@ import { vibrate } from './haptics.js';
 const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
+let _rg = null;
+const _ringGeo = () => (_rg ||= Object.assign(new THREE.RingGeometry(0.95, 1.25, 40, 1, 0, Math.PI * 1.7).rotateX(-Math.PI / 2), { userData: { shared: true } }));
 const _MV = { x: 0, y: 0, z: 0 }, _MM = { x: 0, y: 0, z: 0 }, _MT = { x: 0, y: 0, z: 0 }, _MN = { x: 0, y: 0, z: 0 }; // move() sans allocation
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -747,9 +749,24 @@ export class Leaper extends Walker {
 // Colosse (State of Decay : Juggernaut ; Dying Light : Goon) : grand, lent, très résistant. Barils et fusil à bout portant.
 export class Brute extends Walker {
   constructor(game, x, z, female, dormant) {
-    super(game, x, z, false, dormant, BRUTE, { shirt: 0xb89a80, pants: 0x262420, sleeve: 0.05, skin: [1.05, 0.98, 0.92] }, { r: 0.52, hh: HERO.halfHeight * 1.5 });
-    this.char.root.scale.setScalar(1.55);
+    super(game, x, z, false, dormant, BRUTE, { shirt: 0x8a5a4c, pants: 0x161414, sleeve: 0.05, skin: [0.98, 0.72, 0.64] }, { r: 0.6, hh: HERO.halfHeight * 1.55 });
+    this.char.root.scale.set(1.9, 1.6, 1.9); // massif vu d'en haut : la largeur se lit mieux que la hauteur en caméra plongeante
+    // anneau rouge au sol : le Colosse se repère d'un coup d'œil dans la foule (un draw)
+    this.ring = new THREE.Mesh(_ringGeo(), new THREE.MeshBasicMaterial({ color: 0xd8301c, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.ring.renderOrder = 2; game.level.root.add(this.ring); this.stepT = 0;
   }
+  updateVisual(dt) {
+    super.updateVisual(dt);
+    const r = this.ring; if (!r) return;
+    if (this.dead) { r.material.opacity -= dt * 0.5; if (r.material.opacity <= 0) { r.parent?.remove(r); r.material.dispose(); this.ring = null; } return; }
+    r.position.set(this.pos.x, this.pos.y + 0.05, this.pos.z); r.rotation.y += dt * 0.6;
+    if (this.state !== 'dormant' && (this.stepT -= dt) <= 0 && this.game.inView(this.pos)) { // pas lourds : poussière, secousse de près
+      this.stepT = 0.85; const g = this.game, d = Math.hypot(g.hero.pos.x - this.pos.x, g.hero.pos.z - this.pos.z);
+      g.fx.impact(_v.set(this.pos.x, this.pos.y + 0.05, this.pos.z), _w.set(0, 1, 0), 'dust');
+      if (d < 12) { g.fx.shake = Math.max(g.fx.shake, 0.12 * (1 - d / 12)); g.audio.thud(); }
+    }
+  }
+  dispose() { if (this.ring) { this.ring.parent?.remove(this.ring); this.ring.material.dispose(); this.ring = null; } super.dispose(); }
   damage(n, dir, ex = false, pw = 0) {
     const C = this.C, m = ex ? C.explosive : this._hitMelee ? C.melee : this._close && pw >= 0.45 ? C.close : C.bullet;
     super.damage(n * m, dir, ex, pw * 0.25); // à peine repoussé

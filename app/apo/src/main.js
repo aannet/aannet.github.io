@@ -48,13 +48,12 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   if (new URLSearchParams(location.search).get('grass') === '0') for (const L of LEVELS) delete L.grass; // ?grass=0 : sans herbe repoussée (mesure perf)
   let unlocked = Math.min(LEVELS.length - 1, Math.max(+store.get('apo.progress', 0) || 0, forced ? forced - 1 : 0));
   let cur = forced ? Math.min(LEVELS.length - 1, forced - 1) : unlocked;
-  const level = LEVELS[cur];
   const renderLevels = () => {
     const box = $('levels'); box.innerHTML = '';
     LEVELS.forEach((L, i) => {
       const bt = document.createElement('button'); bt.className = 'ghost' + (i === cur ? ' sel' : ''); bt.disabled = i > unlocked;
       bt.textContent = `${i + 1}. ${L.name}`;
-      bt.addEventListener('click', () => { if (i === cur || !game) return; cur = i; game.start(LEVELS[cur]); game.state = 'menu'; renderLevels(); });
+      bt.addEventListener('click', () => { if (i === cur) return; cur = i; renderLevels(); }); // simple choix : le niveau se construit au lancement
       box.appendChild(bt);
     });
   };
@@ -77,9 +76,9 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       game.scene.add(aimLine); game.aimLine = aimLine;
       loadTxt.textContent = 'Prêt';
       $('btnPlay').disabled = false; $('btnLib').disabled = false;
-      // Une première partie en arrière-plan sert de décor au menu
-      game.levels = LEVELS; game.start(level); game.state = 'menu';
-      if (new URLSearchParams(location.search).get('bench')) installBench(game, { restart: () => { cur = 0; game.start(LEVELS[0]); game.state = 'menu'; renderLevels(); play(); } }); // banc de horde (?bench=1)
+      // L'accueil ne construit aucun niveau (D-42) : il reste fluide et cliquable ; le niveau choisi se construit au lancement
+      game.levels = LEVELS;
+      if (new URLSearchParams(location.search).get('bench')) installBench(game, { restart: () => { cur = forced ? forced - 1 : 0; renderLevels(); startLevel(); } }); // banc de horde (?bench=1[&level=n])
       game.onWin = () => { if (cur + 1 > unlocked && cur + 1 < LEVELS.length) { unlocked = cur + 1; store.set('apo.progress', unlocked); renderLevels(); } };
       renderLevels();
       requestAnimationFrame(loop);
@@ -103,6 +102,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   const loop = (now) => {
     requestAnimationFrame(loop);
     if (libOpen) { last = now; return; } // bibliothèque plein écran par-dessus : rien à calculer ni à rendre
+    if (!game.level || game.state === 'idle') { last = now; return; } // accueil : aucun niveau à simuler ni à rendre
     if (paused) { last = now; input.poll(); return; } // pause : image figée, seule la manette est lue (Start pour reprendre)
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     hud.tickFps(dt);
@@ -129,12 +129,22 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     }
   };
 
-  const play = () => {
-    document.activeElement?.blur?.();
-    audio.unlock();
-    $('title').classList.add('hide'); hud.hideEnd(); document.body.classList.remove('menu');
-    if (game.state === 'menu') game.beginFromMenu(); else game.start(); // la partie du menu n'a jamais avancé : inutile de reconstruire le niveau
-    try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ }
+  // Lancer le niveau choisi : message de chargement affiché d'abord (deux frames), construction ensuite, puis la partie
+  let starting = false;
+  const startLevel = (def = LEVELS[cur]) => {
+    if (starting) return; starting = true;
+    document.activeElement?.blur?.(); audio.unlock();
+    hud.hideEnd(); loadTxt.textContent = `Chargement : ${def.name}…`; $('btnPlay').disabled = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      try { game.start(def); } catch (e) { loadTxt.textContent = 'Erreur de chargement : ' + e.message; console.error(e); starting = false; $('btnPlay').disabled = false; return; }
+      $('title').classList.add('hide'); document.body.classList.remove('menu');
+      loadTxt.textContent = 'Prêt'; $('btnPlay').disabled = false; starting = false; last = performance.now();
+      try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ }
+    }));
+  };
+  const play = () => { // depuis l'accueil : niveau choisi ; depuis l'écran de fin : même niveau relancé
+    if (!$('title').classList.contains('hide')) return startLevel();
+    document.activeElement?.blur?.(); audio.unlock(); hud.hideEnd(); game.start();
   };
   $('btnPlay').addEventListener('click', play);
   input.onMenuConfirm = () => { // manette : A lance ou relance la partie depuis l'écran affiché
@@ -145,8 +155,8 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   $('btnRestart').addEventListener('click', play);
   $('btnResume').addEventListener('click', () => setPause(false));
   $('btnPauseRestart').addEventListener('click', () => { setPause(false); game.start(); });
-  $('btnPauseMenu').addEventListener('click', () => { // retour à l'accueil, niveau courant reconstruit en fond
-    setPause(false); game.start(LEVELS[cur]); game.state = 'menu';
+  $('btnPauseMenu').addEventListener('click', () => { // retour à l'accueil : la partie s'arrête, rien n'est reconstruit
+    setPause(false); game.state = 'idle';
     $('title').classList.remove('hide'); document.body.classList.add('menu'); renderLevels();
   });
   // difficulté : facile, moyen (réglages d'origine), difficile ; mémorisée ; le niveau du menu est reconstruit avec
@@ -154,8 +164,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   const diffLabel = () => { $('btnDiff').textContent = `Difficulté : ${game ? game.D.label.toLowerCase() : 'moyen'}`; };
   $('btnDiff').addEventListener('click', () => {
     if (!game) return;
-    game.difficulty = DIFFS[(DIFFS.indexOf(game.difficulty) + 1) % 3]; store.set('apo.difficulty', game.difficulty); diffLabel();
-    if (game.state === 'menu') { game.start(LEVELS[cur]); game.state = 'menu'; }
+    game.difficulty = DIFFS[(DIFFS.indexOf(game.difficulty) + 1) % 3]; store.set('apo.difficulty', game.difficulty); diffLabel(); // appliquée au prochain lancement
   });
   // Bibliothèque des textures et modèles : bundle séparé (library.js), chargé au premier clic seulement ; rien au démarrage
   const openLibrary = () => {
@@ -174,7 +183,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   $('btnLib').addEventListener('click', openLibrary);
   $('btnNext').addEventListener('click', () => { // niveau suivant : construit puis joué tout de suite
     if (cur + 1 >= LEVELS.length) return;
-    cur++; game.start(LEVELS[cur]); game.state = 'menu'; renderLevels(); play();
+    cur++; renderLevels(); game.start(LEVELS[cur]); hud.hideEnd(); last = performance.now();
   });
   $('btnQuality').addEventListener('click', () => {
     quality = quality === 'low' ? 'high' : 'low';

@@ -8,7 +8,7 @@ async def main():
         logs=[]; pg.on('pageerror', lambda e: logs.append('PAGEERROR: '+str(e)))
         await pg.goto(f'http://localhost:{PORT}/index.html')
         await pg.wait_for_function("!document.getElementById('btnPlay').disabled", timeout=90000)
-        await pg.click('#btnPlay'); await pg.wait_for_timeout(400)
+        await pg.click('#btnPlay'); await pg.wait_for_function("window.__apo && __apo.state === 'play' && document.getElementById('title').classList.contains('hide')", timeout=120000); await pg.wait_for_timeout(400)
         r = await pg.evaluate("""(()=>{const g=__apo, d=g.dest; const V=g.hero.aimDir.constructor;
           const cars=d.covers.filter(c=>c.type==='car'); const c=cars[0];
           for(const ch of c.chunks) d.damageChunk(ch, 999, new V(1,0,0));

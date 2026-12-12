@@ -158,6 +158,7 @@ const LEVEL1 = {
     ['box', -1, 62], ['cone', 2.5, 64], ['box', 6, 71], ['bin', -11.6, 76], ['tire', 0.5, 76.5], ['box', -6, 86],
     ['cone', 1, 92], ['box', 11.4, 96], ['bin', -1.2, 98], ['box', 1.5, 106],
   ],
+  bench: { x: 0, z: 50 }, // point du banc de horde (?bench=1)
   grass: { count: 90, seed: 11, dry: 0.5, open: 0.5 }, // herbe repoussée par touffes
   pickups: [['shotgun', 1.8, 5.5], ['shells', -6.4, 31], ['shells', 3.6, 61.5], ['shells', -9.6, 80.5], ['shells', 9.8, 97], ['ammo', -6.2, 8], ['ammo', 6.3, 24], ['med', -6.3, 36], ['ammo', 6, 50], ['ammo', -11.5, 56.5], ['med', 11.3, 74.5], ['ammo', -11.2, 87.5], ['ammo', 2, 96], ['lure', 4.5, 44.3], ['lure', -8.5, 69.5],
     // lot 2 : armes de fortune et objets à lancer

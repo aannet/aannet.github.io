@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.27.1, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.28.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -24,10 +24,10 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Un niveau est un fichier de données. Registres d'ennemis et de ramassables.
 - Tests dans le dépôt : `tools/run-tests.sh`, 16 tests.
 - Séparation des zombies en JS et réserve de personnages (v0.25.0).
-- Dernier banc S23 (v0.24.0, avant ces optimisations) : 60 fps jusqu'à 60 zombies, 47,8 fps à 100. La logique faisait 10,4 ms ; la séparation en JS l'a divisée par deux au banc headless.
+- Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Mesures et retours d'Alec sur S23 : banc v0.25.0+, lots 1 à 3, difficultés.
+1. Mesures et retours d'Alec sur S23 : banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-42 | 2026-12-12 | L'accueil ne construit plus de niveau : le niveau choisi n'est construit qu'au clic sur « Jouer » (message de chargement) ; retour au menu = jeu à l'arrêt | Retour d'Alec : l'accueil ramait et ne répondait plus à moitié pendant la construction du niveau en fond | Actée, livrée (v0.28.0) |
 | D-41 | 2026-12-12 | Ajouter au plan une refonte du HUD et une refonte du sound design (sons échantillonnés à la place du procédural, ambiances, spatialisation, mixage) | Demande d'Alec | Actée, à planifier (ROADMAP, priorité 3) |
 | D-40 | 2026-12-12 | Bouton pause ; trois difficultés (facile, moyen = réglages actuels, difficile) qui jouent sur les Coureurs et sur d'autres paramètres : seuil et grâce de la horde, pétards au départ, dégâts reçus, PV des ennemis, munitions, précision des pillards, fréquence des bonds | Demande d'Alec | Actée, livrée (v0.27.0) |
 | D-39 | 2026-12-12 | Lot 3 « Les spéciaux » lancé par Alec : Gonflé (nuage toxique à la mort), Bondisseur (bond télégraphié, renverse, esquive à la roulade), Colosse (résistances, coup qui renverse, barre de vie) | Demande d'Alec, lot 3 de D-33 | Actée, livrée (v0.26.0) |
@@ -115,6 +116,23 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-12 — v0.28.0 : accueil découplé, banc niveau 3, Colosse lisible
+
+- **Retours d'Alec** : l'accueil construisait le niveau sélectionné en fond, ramait et devenait à moitié incliquable ; en paysage, les boutons de difficulté étaient hors écran ; il a vu la barre du Colosse sans voir le Colosse.
+- **Accueil** (D-42) :
+  - aucun niveau construit au démarrage ; choisir un niveau ne fait que le sélectionner ; « Jouer » affiche « Chargement… », laisse deux frames au navigateur puis construit le niveau ;
+  - « Menu » depuis la pause met le jeu à l'arrêt (état `idle`), la boucle ne simule ni ne rend rien ;
+  - la difficulté choisie s'applique au lancement suivant, sans reconstruire ;
+  - paysage court (hauteur ≤ 500 px) : titre réduit, aides masquées, boutons compacts, défilement si besoin. Vérifié à 915×340 : tout tient.
+- **Colosse** : il était bien là, mais hors champ derrière le héros (le cadrage portrait montre peu de terrain sous le personnage) et peu distinct vu du dessus. Ajouts :
+  - carrure plus massive (échelle 1,9 × 1,6 × 1,9), peau rougie ;
+  - anneau rouge au sol qui tourne ;
+  - pas lourds : poussière, secousse à moins de 12 m, son sourd ;
+  - flèche rouge au bord de l'écran qui pointe vers lui tant qu'il est hors champ et que sa barre est affichée.
+- **Banc** : point de banc propre à chaque niveau (`def.bench`), niveau 3 sur le parvis ; l'en-tête indique le niveau. URL : `?bench=1&level=3`.
+- **Lecture du banc niveau 1 v0.27.1** (S23) : 43,9 / 59,9 / 46,7 fps à 30 / 60 / 100. La mesure à 30 est faussée par l'échauffement (pic de spawn à 94 ms, compilation des shaders). La logique tombe à 3,0 ms à 100 zombies (10,4 en v0.24.0) ; le rendu CPU monte à 9,5 ms, 222 draw calls, 815 k triangles. Le goulot est le rendu : prochain levier, LOD et proxy d'ombre (C2).
+- **Tests** : `boot()` et les tests de campagne attendent que le niveau soit lancé après « Jouer » ; `__apo` est exposé dès la construction du jeu.
 
 ### 2026-12-12 — Mise à jour des fichiers de suivi
 

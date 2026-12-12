@@ -1,9 +1,10 @@
 import { VERSION } from './config.js';
 
-// Banc de horde (?bench=1) : lâche 30, 60 ou 100 marcheurs autour du héros au carrefour du niveau 1 et mesure, sur l'appareil,
+// Banc de horde (?bench=1, ?bench=1&level=3) : lâche 30, 60 ou 100 marcheurs autour du héros au point de banc du niveau
+// (def.bench, sinon le carrefour du niveau 1) et mesure, sur l'appareil,
 // le temps de frame (moyenne, p95, part des frames lentes), le CPU de la logique (pas fixes + physique + visuels) et du rendu,
 // le pic d'apparition, les draw calls et les triangles. Héros invulnérable, script du niveau suspendu, qualité figée. Résultat copiable.
-const SPOT = { x: 0, z: 50 }; // carrefour : ouvert dans les quatre directions
+const SPOT0 = { x: 0, z: 50 }; // carrefour du niveau 1 : ouvert dans les quatre directions
 const WARM = 3, MEASURE = 8; // secondes
 
 export function installBench(game, { restart }) {
@@ -41,7 +42,8 @@ const BENCH = { logic: 0, render: 0, calls: 0, tris: 0, tick: null };
 function header() {
   const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'GPU inconnu';
-  return `APO v${VERSION} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)}`;
+  const lv = +new URLSearchParams(location.search).get('level') || 1;
+  return `APO v${VERSION} · niveau ${lv} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)}`;
 }
 
 const sleepFrames = (pred) => new Promise((res) => { const f = () => (pred() ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
@@ -52,6 +54,7 @@ async function run(game, n, restart, progress) {
   await sleepFrames(() => game.state === 'play');
   game.director.update = () => {}; // script du niveau suspendu : seuls les marcheurs du banc comptent
   game.horde.on = false; // pas d'appel de horde pendant la mesure
+  const SPOT = game.def.bench || SPOT0;
   const h = game.hero; h.damage = () => {};
   const y = game.terrain.heightAt(SPOT.x, SPOT.z) + h.y0;
   h.body.setTranslation({ x: SPOT.x, y, z: SPOT.z }, true); h.body.setNextKinematicTranslation({ x: SPOT.x, y, z: SPOT.z });
