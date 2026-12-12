@@ -11,11 +11,12 @@ import { LEVELS } from './levels/index.js';
 import { Input } from './input.js';
 import { HUD } from './hud.js';
 import { Audio } from './audio.js';
-import { G, groups } from './config.js';
+import { G, groups, VERSION } from './config.js';
 import { setVibration, vibrationOn, vibrate } from './haptics.js';
 
 {
   const $ = (id) => document.getElementById(id);
+  $('titleVer').textContent = 'v' + VERSION; // version visible dès l'accueil, avant le chargement
   const bar = $('loadbar'), loadTxt = $('loadtxt');
   let quality = 'high';
   try { quality = localStorage.getItem('apo.quality') || 'high'; } catch { /* stockage indisponible */ }

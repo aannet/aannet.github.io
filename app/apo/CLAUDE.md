@@ -8,7 +8,7 @@ Shooter zombie à couverture, 3e personne, jouable sur téléphone dans une page
 2. `README.md` : fonctionnement actuel, architecture par domaine, format d'un niveau, tests de non-régression.
 3. `ROADMAP.md` : jalons, fait et à faire.
 4. `BRIEF.md` : intention d'origine (certaines décisions l'ont depuis remplacé, voir le registre du journal).
-5. `docs/` : revues (level design v0.5.1, bugs, architecture, optimisations v0.10.2), analyse de référence du gameplay (`analyse-gameplay-dl-dr-sod.md` : Dying Light, Dead Rising, State of Decay, lots 1 à 6), cahier des charges du lot 2 (`lot2-tout-est-une-arme.md`, livré), idée de mécanique du bruit (`mecanique-bruit.md`, proposée), analyse de The Last of Us (`analyse-gameplay-tlou.md`, gardée pour l'ambiance et le lore).
+5. `docs/` : revues (level design v0.5.1, bugs, architecture, optimisations v0.10.2), analyse de référence du gameplay (`analyse-gameplay-dl-dr-sod.md` : Dying Light, Dead Rising, State of Decay, lots 1 à 6), cahier des charges du lot 2 (`lot2-tout-est-une-arme.md`, livré), idée de mécanique du bruit (`mecanique-bruit.md`, proposée), système de tir du joueur décrit pour un LLM (`systeme-tir-joueur.md`), analyse de The Last of Us (`analyse-gameplay-tlou.md`, gardée pour l'ambiance et le lore).
 
 ## Règles de travail
 

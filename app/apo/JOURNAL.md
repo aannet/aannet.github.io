@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.27.0 (pause et difficulté), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.27.1 (version sur l'accueil), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -82,6 +82,12 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-12 — v0.27.1 : version sur l'accueil ; système de tir décrit pour un LLM
+
+- **Demandes d'Alec** : le semver doit apparaître dès l'écran d'accueil ; une explication du système de tir du joueur à donner à un LLM.
+- **Accueil** : version en haut à droite, écrite au chargement de la page, avant les assets.
+- **`docs/systeme-tir-joueur.md`** : entrées et seuils (visée à 25 %, tir à 45 % du stick), conditions de tir, couvert et position penchée, solution de tir et aide à la visée (cône de 11°, sans test de ligne de vue), pistolet, fusil (plombs cumulés, puissance), résolution des impacts, bruit, rechargement, carte du code et pièges. À tenir à jour quand le tir change.
 
 ### 2026-12-12 — v0.27.0 : pause et difficulté
 

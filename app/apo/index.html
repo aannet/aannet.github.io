@@ -120,6 +120,7 @@ body.menu #ui{visibility:hidden}
 #loadbar{height:100%;width:0;background:var(--rust);transition:width .2s}
 #loadtxt{font-size:13px;color:var(--dim);min-height:1.5em}
 .keys{font-size:13px;color:rgba(236,229,216,.45);max-width:34em}
+#titleVer{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));font-size:13px;letter-spacing:.08em;color:rgba(236,229,216,.55)}
 #pause{opacity:0;pointer-events:none;visibility:hidden;z-index:30}#pause.show{opacity:1;pointer-events:auto;visibility:visible}#pause h2{margin:0;font:800 clamp(44px,10vw,84px)/.9 'Saira Extra Condensed',sans-serif}#pauseInfo{font-size:15px;color:var(--dim)}
 #end{opacity:0;pointer-events:none;visibility:hidden}
 #end.show{opacity:1;pointer-events:auto;visibility:visible}
@@ -129,6 +130,7 @@ body.menu #ui{visibility:hidden}
 @media (max-height:420px){#title h1{font-size:clamp(72px,18vh,140px)}.tag{font-size:15px}.keys{display:none}}
 </style>
 <div id="title" class="screen">
+  <div id="titleVer"></div>
   <h1>APO</h1>
   <p class="tag">Une rue. Des morts qui marchent. Des vivants qui tirent. Reste à couvert, garde tes balles.</p>
   <div class="load"><div id="loadbar"></div></div>
