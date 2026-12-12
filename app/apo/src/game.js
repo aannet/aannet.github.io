@@ -135,9 +135,45 @@ export class Game {
   // [kind, x, z, femme] dans un groupe du directeur
   spawn([kind, x, z, f], group, dormant = false) {
     const make = ENEMIES[kind]; if (!make) throw new Error(`type d'ennemi inconnu : ${kind}`);
+    [x, z] = this.freeSpot(x, z); // point d'apparition dans un obstacle (voiture, mur de terrasse) : déplacé sur la cellule libre la plus proche
     const e = make(this, x, z, !!f, dormant);
     e.hp = Math.round(e.hp * this.D.hp); e.hp0 = e.hp; // PV selon la difficulté
     e.encounter = group; group.members.push(e); this.enemies.push(e); return e;
+  }
+  // Cellule praticable la plus proche (anneaux de 0,5 m jusqu'à rMax), hors couvert et hors collider statique.
+  freeSpot(x, z, rMax = 6) {
+    const g = this.grid; if (!g) return [x, z];
+    const W = this.phys.world, FLT = groups(0xffff, G.STATIC | G.COVER), P = { x: 0, y: 0, z: 0 };
+    const free = (px, pz) => {
+      const k = g.idx(px, pz); if (k < 0 || g.block[k] || g.dyn[k]) return false;
+      let n = 0; P.x = px; P.z = pz; P.y = this.terrain.heightAt(px, pz) + 1; W.intersectionsWithPoint(P, () => { n++; return false; }, undefined, FLT);
+      return n === 0;
+    };
+    if (free(x, z)) return [x, z];
+    for (let r = 0.5; r <= rMax; r += 0.5) {
+      const n = Math.max(8, Math.round(r * 8));
+      for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (free(px, pz)) return [px, pz]; }
+    }
+    return [x, z];
+  }
+  // Points praticables hors champ à [rMin, rMax] m de chemin du héros (appels de la horde, embuscades, retardataires).
+  spotsAround(n, rMin = 14, rMax = 26, tries = 400) {
+    const g = this.grid, h = this.hero, out = [];
+    for (let i = 0; i < tries && out.length < n; i++) {
+      const an = Math.random() * 6.2832, r = rMin + Math.random() * (rMax - rMin), x = h.pos.x + Math.sin(an) * r, z = h.pos.z + Math.cos(an) * r, k = g.idx(x, z);
+      if (k < 0 || g.block[k] || g.dyn[k]) continue;
+      const d = g.dist[k] * g.cell; if (d < rMin || d > rMax * 1.3) continue;
+      if (this.inView(_v.set(x, this.terrain.heightAt(x, z), z), 2)) continue;
+      out.push([x, z]);
+    }
+    return out;
+  }
+  // Retardataire : déplacé hors champ près du héros, réveillé.
+  recall(e) {
+    const s = this.spotsAround(1); if (!s.length) return false;
+    const [x, z] = s[0], y = this.terrain.heightAt(x, z);
+    e.body.setTranslation({ x, y: y + e.y0, z }, true); e.body.setNextKinematicTranslation({ x, y: y + e.y0, z }); e.pos.set(x, y, z); e.char.root.position.set(x, y, z);
+    e.wake?.(); return true;
   }
   // campagne : liste des niveaux fournie par main.js (bouton « Niveau suivant »)
   get hasNext() { const L = this.levels || [], i = L.indexOf(this.def); return i >= 0 && i < L.length - 1; }
@@ -253,7 +289,7 @@ export class Game {
   }
   // butin d'un humain tué : posé au sol en éventail autour du corps (ramassé comme les autres)
   dropLoot(x, z, kinds) {
-    kinds.forEach((k, i) => { const a = i * 2.1 + Math.random(), r = 0.5 + 0.25 * i; this.pickups.push(...buildPickups([[k, x + Math.cos(a) * r, z + Math.sin(a) * r]], this.level.root, (px, pz) => this.terrain.heightAt(px, pz))); });
+    kinds.forEach((k, i) => { const a = i * 2.1 + Math.random(), r = 0.5 + 0.25 * i, [px0, pz0] = this.freeSpot(x + Math.cos(a) * r, z + Math.sin(a) * r, 2); this.pickups.push(...buildPickups([[k, px0, pz0]], this.level.root, (px, pz) => this.terrain.heightAt(px, pz))); });
   }
 
   resolveHit(hit, dir, dmg, shooter, { quiet = false } = {}) {

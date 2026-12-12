@@ -17,9 +17,12 @@ const plateau = (x, z) => {
   if (z < 282) return 1;
   return 1 - smooth((z - 282) / 60);
 };
+// sur l'escalier, le relief ne varie pas en travers : les marches sont plates (construites à x = 0) ; sans ça, le décor posé
+// au relief flottait jusqu'à ~0,4 m au-dessus des marches et le terrain perçait sur les côtés. Raccord sur 2,5 m en bas et en haut.
+const stairFlat = (x, z) => (Math.abs(x) > STAIR_X + 0.5 ? 0 : smooth((z - STAIR[0] + 2.5) / 2.5) * (1 - smooth((z - STAIR[3]) / 2.5)));
 const ground = (x, z) => {
-  const ax = Math.abs(x), half = ROAD(z) + (z >= 280 && z < 380 ? 4 : z < 100 ? 3.5 : 0);
-  let h = 0.5 * vnoise(x * 0.05, z * 0.04) + 0.25 * vnoise(x * 0.17 + 9, z * 0.13) + RISE * plateau(x, z) + 1.4 * smooth((z - 40) / 50) - 1.4 * smooth((z - 380) / 40); // relief : la rue monte, plateau de la halle, la gare en contrebas
+  const ax = Math.abs(x), half = ROAD(z) + (z >= 280 && z < 380 ? 4 : z < 100 ? 3.5 : 0), xn = x * (1 - stairFlat(x, z));
+  let h = 0.5 * vnoise(xn * 0.05, z * 0.04) + 0.25 * vnoise(xn * 0.17 + 9, z * 0.13) + RISE * plateau(x, z) + 1.4 * smooth((z - 40) / 50) - 1.4 * smooth((z - 380) / 40); // relief : la rue monte, plateau de la halle, la gare en contrebas
   if (ax > half + 1) h += smooth((ax - half - 1) / 6) * (1.2 + vnoise(x * 0.1, z * 0.1) * 2.5); // talus derrière les façades
   if (z < -8) h += smooth((-8 - z) / 4) * 2;
   return h;
@@ -258,12 +261,17 @@ export default {
       wave2: { delay: 16, toast: 'Ils remontent la rue derrière toi', list: [...Array(14)].map((_, i) => ['walker', -4 + (i % 5) * 2, 72 + Math.floor(i / 5) * 4, i % 2]) },
     }),
     { id: 'E2.done', when: { all: [{ after: 'E2.wave2' }, { cleared: 'E2' }] }, do: [{ banner: 'Le barrage est à toi' }, { objective: 'Passe la halle du marché : la grille vers l\'avenue s\'ouvrira.' }] },
-    // Zone 3 : la grille vers l'avenue est fermée, il faut tenir pendant qu'elle s'ouvre
+    // Zone 3 : la halle n'est pas vide (v0.31.0) : des dormants entre les étals, réveillés à l'approche ou quand la grille se bloque
+    { id: 'H.setup', when: { start: true }, do: [{ group: 'E3', dormant: true, spawn: [
+      ['walker', -6, 202], ['walker', 2.2, 206, 1], ['walker', 6.3, 211], ['walker', -2, 215, 1], ['walker', -11.5, 219], ['walker', 12, 223, 1], ['screamer', 0, 226],
+      ['walker', -6.2, 230], ['walker', 6, 236, 1], ['armored', -2.5, 240], ['walker', 11, 244], ['walker', -12, 248, 1], ['walker', 2.4, 252], ['walker', -6, 258, 1], ['walker', 7, 262]] }] },
+    // la grille vers l'avenue est fermée, il faut tenir pendant qu'elle s'ouvre ; les vagues arrivent autour du héros, hors champ
     { id: 'E3', when: { all: [{ after: 'E2.done' }, { zone: { z: [214, Infinity] } }] }, do: [
       { banner: 'La grille est bloquée : tiens la halle' }, { sfx: 'groan' }, { openDoor: 'gate', time: 40, countdown: 'Ouverture de la grille : {s} s' },
       { group: 'E3', spawn: [...[...Array(16)].map((_, i) => ['walker', (i % 2 ? 1 : -1) * (16 + (i % 3)), 190 + Math.floor(i / 2) * 9, i % 3 === 0 ? 1 : 0]), ['leaper', -14, 214], ['leaper', 14, 232, 1]] }, { engage: 'E3' }] },
-    { id: 'E3.w1', when: { doorElapsed: ['gate', 10] }, do: [{ group: 'E3', spawn: [...Array(22)].map((_, i) => ['walker', -10 + (i % 11) * 2, 184 + Math.floor(i / 11) * 2.5, i % 2]) }, { toast: 'Une horde arrive par le barrage' }] },
-    { id: 'E3.w2', when: { doorElapsed: ['gate', 22] }, do: [{ group: 'E3', spawn: [...Array(24)].map((_, i) => ['walker', (i % 2 ? 1 : -1) * (17 + (i % 3) * 0.8), 200 + Math.floor(i / 2) * 6, i % 3 === 1 ? 1 : 0]) }, { toast: 'Ils sortent des immeubles' }] },
+    { id: 'E3.w1', when: { doorElapsed: ['gate', 8] }, do: [{ group: 'E3', ambush: { n: 20, r: [12, 22] } }, { toast: 'Une horde monte du barrage' }] },
+    { id: 'E3.w2', when: { doorElapsed: ['gate', 19] }, do: [{ group: 'E3', ambush: { n: 22, kinds: ['walker', 'walker', 'walker', 'armored', 'walker', 'walker', 'walker', 'walker', 'leaper', 'walker', 'walker'], r: [13, 24] } }, { toast: 'Ils sortent des immeubles' }] },
+    { id: 'E3.w3', when: { doorElapsed: ['gate', 30] }, do: [{ group: 'E3', ambush: { n: 12, kinds: ['walker', 'walker', 'bloater', 'walker'], r: [12, 20] } }, { toast: 'Encore eux, tiens bon' }] },
     { id: 'E3.open', when: { doorOpen: 'gate' }, do: [{ banner: 'La grille est ouverte' }, { objective: 'Remonte l\'avenue jusqu\'à la gare.' }] },
     ...encounter({
       id: 'E4', triggerZ: 300, label: 'L\'avenue n\'est pas vide',

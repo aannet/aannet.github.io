@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.30.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.31.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Mesures et retours d'Alec sur S23 : Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Mesures et retours d'Alec sur S23 : halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-46 | 2026-12-12 | Le moteur garantit des apparitions atteignables (déplacement hors obstacle) et ramène les derniers restants d'un objectif chiffré ; les vagues d'une phase « tenir » viennent en embuscade autour du héros, hors champ | Retours d'Alec sur le niveau 3 : zombie coincé dans un obstacle, halle déserte | Actée, livrée (v0.31.0) |
 | D-44 | 2026-12-12 | Colosse : 850 PV, plus vif, et une charge (signal 0,9 s, 7 m/s, à terre au contact, esquivable à la roulade, sonné × 1,5 contre un mur) ; recharge réglée par difficulté | Retour d'Alec : « un peu trop simple en moyen » | Actée, livrée (v0.30.0) |
 | D-45 | 2026-12-12 | Quand la suite attend qu'un groupe soit nettoyé, l'objectif le dit et compte les restants ; l'objectif reste affiché en entier | Retour d'Alec : rien n'indiquait au niveau 3 qu'il fallait tout tuer ; objectif réduit trop tôt | Actée, livrée (v0.30.0) |
 | D-43 | 2026-12-12 | HUD v2 d'après les maquettes d'Alec (`docs/hud-v2.md`) : cartes santé et arme, objectif à boussole, panneau Tir / Jet / Frappe à icônes, roue de réglages (qualité, vibration, perfs masquées par défaut), aides qui s'effacent, jauge de bruit et Colosse conservés ; portrait gardé, panneau d'action replié contre le bord droit ; roulade au double tap avec bouton de secours | Refonte du HUD (D-41) ; go d'Alec sur les trois points | Actée, livrée (v0.29.0) |
@@ -119,6 +120,15 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-12 — v0.31.0 : niveau 3, apparitions, halle, escalier
+
+- **Retours d'Alec** : un zombie apparaît dans un obstacle au début du niveau 3 et oblige à tout repasser en sens inverse ; la halle, très dégagée, est déserte ; du décor flotte depuis longtemps au-dessus du grand escalier.
+- **Apparitions** (D-46) : le test de placement des apparitions existait mais ne tournait plus (un `return` laissé avant). Réactivé, il trouvait 21 points sur 241 dans un obstacle au niveau 3, dont 3 inatteignables : la 2e vague du barrage dans la voiture bâchée de la rue (-4, 72), c'est celui d'Alec ; un dormant de l'avenue dans une voiture (-4, 352) ; 4 marcheurs dans les murs de terrasse de l'escalier ; 2 dans une voiture du parvis. Correction moteur plutôt que donnée : `Game.freeSpot`, appliqué à toute apparition et au butin. Plus aucun point en défaut sur les trois niveaux.
+- **Retardataires** : avec un objectif chiffré, les 3 derniers restants trop loin ou sans chemin sont replacés près du héros, hors champ, au bout de 3 s.
+- **Halle** : 15 dormants entre les étals dès le départ (dont un hurleur et un blindé), réveillés à l'approche ou quand la grille se bloque. Les vagues de l'attente (8, 19 et 30 s, nouvelle 3e vague) arrivent en embuscade à 12-24 m de chemin du héros, hors champ, au lieu de points fixes au pied de l'escalier ou sur les côtés.
+- **Escalier** : le décor était posé sur le relief, dont le bruit varie en travers ; les marches, elles, sont plates (construites à x = 0). Écart jusqu'à ~0,4 m, et le terrain perçait sur les côtés. Le relief ne varie plus en travers sur l'emprise de l'escalier, avec un raccord de 2,5 m en bas et en haut. Rien ne dépasse plus le dessus des marches.
+- **Tests** : `placement` contrôle les apparitions (point final après `freeSpot`) ; nouveau `l3-fixes` (escalier plat, dormants de la halle, embuscade hors champ et atteignable, rappel d'un restant laissé à 190 m).
 
 ### 2026-12-12 — v0.30.0 : objectifs chiffrés, plein écran, Colosse
 
