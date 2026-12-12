@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.29.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.30.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Mesures et retours d'Alec sur S23 : HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Mesures et retours d'Alec sur S23 : Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,8 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-44 | 2026-12-12 | Colosse : 850 PV, plus vif, et une charge (signal 0,9 s, 7 m/s, à terre au contact, esquivable à la roulade, sonné × 1,5 contre un mur) ; recharge réglée par difficulté | Retour d'Alec : « un peu trop simple en moyen » | Actée, livrée (v0.30.0) |
+| D-45 | 2026-12-12 | Quand la suite attend qu'un groupe soit nettoyé, l'objectif le dit et compte les restants ; l'objectif reste affiché en entier | Retour d'Alec : rien n'indiquait au niveau 3 qu'il fallait tout tuer ; objectif réduit trop tôt | Actée, livrée (v0.30.0) |
 | D-43 | 2026-12-12 | HUD v2 d'après les maquettes d'Alec (`docs/hud-v2.md`) : cartes santé et arme, objectif à boussole, panneau Tir / Jet / Frappe à icônes, roue de réglages (qualité, vibration, perfs masquées par défaut), aides qui s'effacent, jauge de bruit et Colosse conservés ; portrait gardé, panneau d'action replié contre le bord droit ; roulade au double tap avec bouton de secours | Refonte du HUD (D-41) ; go d'Alec sur les trois points | Actée, livrée (v0.29.0) |
 | D-42 | 2026-12-12 | L'accueil ne construit plus de niveau : le niveau choisi n'est construit qu'au clic sur « Jouer » (message de chargement) ; retour au menu = jeu à l'arrêt | Retour d'Alec : l'accueil ramait et ne répondait plus à moitié pendant la construction du niveau en fond | Actée, livrée (v0.28.0) |
 | D-41 | 2026-12-12 | Ajouter au plan une refonte du HUD et une refonte du sound design (sons échantillonnés à la place du procédural, ambiances, spatialisation, mixage) | Demande d'Alec | Actée, à planifier (ROADMAP, priorité 3) |
@@ -117,6 +119,14 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-12 — v0.30.0 : objectifs chiffrés, plein écran, Colosse
+
+- **Retours d'Alec** : le plein écran perdu (après un passage en portrait) ne revenait plus ; au niveau 3, rien ne disait qu'il fallait tuer tous les zombies pour débloquer la suite ; Colosse trop simple en moyen ; objectifs à afficher en entier par défaut.
+- **Plein écran** : « Reprendre » le redemande (geste utilisateur) ; bouton « Plein écran » dans les réglages (roue crantée).
+- **Objectifs** (D-45) : action `objective` + `track` dans le directeur, `{n}` = restants du groupe. Textes : quai du niveau 1 (« le portail s'ouvrira ensuite »), barrage des niveaux 2 et 3 (au 3 : « la grille de la halle ne s'ouvrira qu'après »), parvis du niveau 3 (« l'évacuation attend que la place soit nette »). L'objectif n'est plus réduit au bout de 6 s : affiché en entier, réduit seulement à l'appui ; en portrait, plus de limite à deux lignes. Barre du Colosse déplacée (bas de l'écran en paysage, sous la carte arme en portrait) pour ne plus chevaucher un objectif long.
+- **Colosse** (D-44) : 650 → 850 PV, vitesse 0,8 → 1, attaque 2,4 → 2 s. Nouvelle charge, voir README. Le compteur de blocage mesure le déplacement réellement obtenu au pas précédent (le contrôleur applique le mouvement au pas physique suivant ; mesuré dans la même frame, il voyait un mur partout).
+- **Tests** : `specials` vérifie la charge (héros immobile à terre) et le bonus « sonné » (24 → 18) ; `hud` vérifie l'objectif chiffré (2 puis 1), l'objectif non réduit après 6 s et le bouton plein écran.
 
 ### 2026-12-12 — v0.29.0 : HUD v2
 

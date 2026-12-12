@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.30.0 : objectifs chiffrés « Restants : n », objectif affiché en entier, plein écran à la reprise, Colosse plus coriace avec charge
 - [x] v0.29.0 : HUD v2 (maquettes d'Alec, paysage et portrait), roulade au double tap, roue de réglages, écrans cachés qui ne captent plus les touchers
 - [x] v0.28.0 : accueil indépendant du chargement (niveau construit au clic sur Jouer), accueil en paysage, banc par niveau, Colosse lisible (anneau rouge, carrure, pas lourds) et flèche hors champ
 

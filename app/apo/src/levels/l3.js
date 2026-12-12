@@ -252,12 +252,12 @@ export default {
       spawn: [['walker', -12, 51], ['walker', -10, 53, 1], ['walker', 12, 50], ['walker', 11, 54], ['walker', 0, 84], ['walker', 2, 88, 1], ['walker', -2, 90], ['walker', 4, 94], ['walker', -4, 96, 1], ['walker', 1, 98], ['walker', -12.5, 54.5], ['walker', 12.6, 52.5, 1]],
     }),
     ...encounter({
-      id: 'E2', triggerZ: 104, label: 'Le barrage est tombé',
+      id: 'E2', triggerZ: 104, label: 'Le barrage est tombé', objective: 'Élimine tout le monde au barrage : la grille de la halle ne s\'ouvrira qu\'après. Restants : {n}',
       raiders: [['raider', -9, 124], ['raider', 9.5, 124.5], ['raider', 0, 143], ['raider', -3, 162]],
       spawn: [...[...Array(18)].map((_, i) => ['walker', -12 + (i % 6) * 4.8, 150 + Math.floor(i / 6) * 9, i % 3 === 0 ? 1 : 0]), ['bloater', -6, 160], ['bloater', 6, 168, 1]],
       wave2: { delay: 16, toast: 'Ils remontent la rue derrière toi', list: [...Array(14)].map((_, i) => ['walker', -4 + (i % 5) * 2, 72 + Math.floor(i / 5) * 4, i % 2]) },
     }),
-    { id: 'E2.done', when: { all: [{ after: 'E2.wave2' }, { cleared: 'E2' }] }, do: [{ banner: 'Le barrage est à toi' }, { objective: 'Passe la halle du marché.' }] },
+    { id: 'E2.done', when: { all: [{ after: 'E2.wave2' }, { cleared: 'E2' }] }, do: [{ banner: 'Le barrage est à toi' }, { objective: 'Passe la halle du marché : la grille vers l\'avenue s\'ouvrira.' }] },
     // Zone 3 : la grille vers l'avenue est fermée, il faut tenir pendant qu'elle s'ouvre
     { id: 'E3', when: { all: [{ after: 'E2.done' }, { zone: { z: [214, Infinity] } }] }, do: [
       { banner: 'La grille est bloquée : tiens la halle' }, { sfx: 'groan' }, { openDoor: 'gate', time: 40, countdown: 'Ouverture de la grille : {s} s' },
@@ -275,7 +275,7 @@ export default {
     // finale : le parvis, la horde entière, puis l'évacuation
     { id: 'F', when: { all: [{ after: 'E3.open' }, { zone: { z: [392, Infinity] } }] }, do: [
       { banner: 'Le parvis grouille : tiens jusqu\'à l\'évacuation' }, { sfx: 'groan' },
-      { group: 'F', spawn: [...[...Array(26)].map((_, i) => [i % 9 === 4 ? 'armored' : 'walker', -16 + (i % 13) * 2.6, 426 + Math.floor(i / 13) * 4, i % 3 === 0 ? 1 : 0]), ['brute', 0, 440], ['leaper', -12, 418], ['leaper', 12, 420, 1], ['bloater', 0, 432]] }, { engage: 'F' }] },
+      { group: 'F', spawn: [...[...Array(26)].map((_, i) => [i % 9 === 4 ? 'armored' : 'walker', -16 + (i % 13) * 2.6, 426 + Math.floor(i / 13) * 4, i % 3 === 0 ? 1 : 0]), ['brute', 0, 440], ['leaper', -12, 418], ['leaper', 12, 420, 1], ['bloater', 0, 432]] }, { engage: 'F' }, { objective: 'Élimine la horde du parvis : l\'évacuation attend que la place soit nette. Restants : {n}', track: 'F' }] },
     { id: 'F.w1', when: { after: 'F', delay: 12 }, do: [{ group: 'F', spawn: [...Array(26)].map((_, i) => ['walker', -5 + (i % 6) * 2, 360 + Math.floor(i / 6) * 3, i % 2]) }, { toast: 'Ils remontent l\'avenue' }] },
     { id: 'F.w2', when: { after: 'F', delay: 24 }, do: [{ group: 'F', spawn: [...Array(20)].map((_, i) => ['walker', (i % 2 ? 1 : -1) * 16.5, 384 + Math.floor(i / 2) * 5, i % 3 === 2 ? 1 : 0]) }, { toast: 'Par les côtés' }] },
     { id: 'clear', when: { all: [{ after: 'F.w2' }, { cleared: 'F' }] }, do: [{ banner: 'Le parvis est dégagé' }, { objective: 'Rejoins le fumigène rouge devant la gare.' }] },

@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.29.0';
+export const VERSION = '0.30.0';
 
 const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -57,14 +57,17 @@ export const BLOATER = { hp: 70, speed: 0.75, attackRange: 1.1, damage: 10, atta
 // Bondisseur : grogne et se ramasse (windup), bondit sur le héros (3,5 à 9 m) ; touché, le héros tombe (down s) ; la roulade esquive.
 export const LEAPER = { hp: 55, speed: 2.0, attackRange: 1.1, damage: 12, attackTime: 1.3, hitAt: 0.5, leapMin: 3.5, leapMax: 9, windup: 0.75, leapTime: 0.55, recover: 1.4, cd: 5, leapDmg: 16, down: 1.0 };
 // Colosse : grand, lent, très résistant ; balles × 0,5, salve rapprochée × 1,3, explosion × 2,5, mêlée × 0,6 ; ni étourdi ni projeté ; son coup renverse.
-export const BRUTE = { hp: 650, speed: 0.8, attackRange: 1.75, damage: 34, attackTime: 2.4, hitAt: 1.15, bullet: 0.5, close: 1.3, explosive: 2.5, melee: 0.6, noStun: true, noRagdoll: true, slamDown: 0.8 };
+// v0.30.0 : plus coriace et plus vif (retour d'Alec, « trop simple en moyen »), et une charge : il se ramasse (0,9 s), fonce en ligne droite
+// à 7 m/s ; touché, le héros tombe ; la roulade passe ; contre un mur, il reste sonné 1,8 s (fenêtre de tir). Recharge × D.charge.
+export const BRUTE = { hp: 850, speed: 1.0, attackRange: 1.75, damage: 34, attackTime: 2.0, hitAt: 0.95,
+  chargeMin: 4.5, chargeMax: 14, windup: 0.9, chargeSpeed: 7, chargeTime: 1.6, chargeDmg: 30, chargeDown: 1.1, chargeCd: 7, chargeRecover: 1.3, wallStun: 1.8, bullet: 0.5, close: 1.3, explosive: 2.5, melee: 0.6, noStun: true, noRagdoll: true, slamDown: 0.8 };
 // Difficulté (D-40) : moyen = réglages d'origine. horde : surcharge de HORDE ; dmg : dégâts reçus par le héros ;
 // hp : PV des ennemis ; ammo : réserve de départ et munitions ramassées ; aim : dispersion des tirs des pillards (plus haut = moins précis) ;
 // leap : délai entre deux bonds du Bondisseur.
 export const DIFFICULTY = {
-  facile: { label: 'Facile', horde: { runners: [1, 2], screamRunners: [1, 2], grace: 50, firstGrace: 20, threshold: 8, lureStart: 2 }, dmg: 0.6, hp: 0.8, ammo: 1.5, aim: 1.4, leap: 1.5 },
-  moyen: { label: 'Moyen', horde: {}, dmg: 1, hp: 1, ammo: 1, aim: 1, leap: 1 },
-  difficile: { label: 'Difficile', horde: { runners: [3, 5], screamRunners: [3, 5], grace: 25, firstGrace: 8, threshold: 5, lureStart: 0 }, dmg: 1.35, hp: 1.25, ammo: 0.7, aim: 0.75, leap: 0.7 },
+  facile: { label: 'Facile', horde: { runners: [1, 2], screamRunners: [1, 2], grace: 50, firstGrace: 20, threshold: 8, lureStart: 2 }, dmg: 0.6, hp: 0.8, ammo: 1.5, aim: 1.4, leap: 1.5, charge: 1.6 },
+  moyen: { label: 'Moyen', horde: {}, dmg: 1, hp: 1, ammo: 1, aim: 1, leap: 1, charge: 1 },
+  difficile: { label: 'Difficile', horde: { runners: [3, 5], screamRunners: [3, 5], grace: 25, firstGrace: 8, threshold: 5, lureStart: 0 }, dmg: 1.35, hp: 1.25, ammo: 0.7, aim: 0.75, leap: 0.7, charge: 0.7 },
 };
 export const RAIDER = { range: 13, hp: 90, damage: 9, shotDelay: 0.38, burst: [2, 3], hide: [1.3, 2.4], peek: 1.1, spread: 0.06 };
 

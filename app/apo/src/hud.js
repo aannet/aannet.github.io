@@ -20,8 +20,8 @@ export class HUD {
     this.wico = this.$('wico').firstElementChild; this.bullets = this.$('bullets'); this._mag = -1;
     this.ghostL = this.$('ghostL'); this.ghostR = this.$('ghostR');
     this.$('ver').textContent = 'v' + VERSION;
-    this.perf = false; this.hintT = 0; this.objT = 0;
-    this.obj.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.objT = 6; this._cls(this.obj, 'mini', false); }); // pastille : un appui rouvre l'objectif
+    this.perf = false; this.hintT = 0;
+    this.obj.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.obj.classList.toggle('mini'); }); // affiché en entier ; un appui le réduit ou le rouvre
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.dbgT = 0;
   }
   // Aides des pouces : affichées aux 3 premiers lancements, effacées après 10 s de jeu (D-43)
@@ -33,9 +33,9 @@ export class HUD {
   objective(t) {
     if (this.objTxt._v === t) return;
     const prev = this.objTxt._v || ''; this._txt(this.objTxt, t); this._cls(this.obj, 'empty', !t);
-    // compte à rebours : même texte au chiffre près, le bandeau reste ouvert sans se rouvrir à chaque seconde
-    if (prev.replace(/\d+/g, '') !== t.replace(/\d+/g, '') || !this.obj.classList.contains('mini')) { this.objT = 6; this._cls(this.obj, 'mini', false); }
+    if (prev.replace(/\d+/g, '') !== t.replace(/\d+/g, '')) this._cls(this.obj, 'mini', false); // nouvel objectif : affiché en entier (un compteur qui bouge ne le rouvre pas)
   }
+
   banner(t) { this.ban.textContent = t; this.ban.classList.remove('show'); void this.ban.offsetWidth; this.ban.classList.add('show'); }
   toast(t) { this.toastEl.textContent = t; this.toastEl.classList.add('show'); this.toastT = 1.8; }
   hurt(n) { this.vigA = Math.min(0.85, this.vigA + n / 40); }
@@ -83,7 +83,6 @@ export class HUD {
     this._cls(this.ghostL, 'off', !!st.L || !playing); this._cls(this.ghostR, 'off', !!st.R || !playing);
     if (this.hintT > 0 && playing) this.hintT -= dt;
     this._cls(this.ui, 'hints', this.hintT > 0 && playing);
-    if (this.objT > 0) { this.objT -= dt; if (this.objT <= 0) this._cls(this.obj, 'mini', true); }
     let boss = null, bd = 18; // Colosse éveillé à moins de 18 m : barre de vie en haut de l'écran
     for (const e of g.enemies) if (!e.dead && e.C?.noRagdoll && e.state !== 'dormant') { const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z); if (d < bd) { bd = d; boss = e; } }
     this._cls(this.boss, 'show', !!boss); if (boss) this._sty(this.bossFill, 'transform', `scaleX(${Math.max(0, boss.hp / (boss.hp0 || boss.C.hp)).toFixed(3)})`);

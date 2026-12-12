@@ -1,12 +1,12 @@
 // Script de niveau déclaratif. Un niveau décrit des événements { id, when, do } :
 // le directeur évalue les conditions à chaque pas et exécute les actions une seule fois.
 // Conditions : start | zone | after (+delay) | cleared | doorOpen | doorElapsed | all
-// Actions : objective | banner | toast | sfx | spawn (+group, dormant) | engage | openDoor | win | call
+// Actions : objective (+track : '{n}' = ennemis restants du groupe, mis à jour en continu) | banner | toast | sfx | spawn (+group, dormant) | engage | openDoor | win | call
 const inZone = (p, z) => (!z.x || (p.x > z.x[0] && p.x < z.x[1])) && (!z.z || (p.z > z.z[0] && p.z < z.z[1])) && (!z.r || Math.hypot(p.x - z.at[0], p.z - z.at[1]) < z.r);
 
 export class Director {
   constructor(game, script, doors = {}) {
-    this.g = game; this.t = 0;
+    this.g = game; this.t = 0; this.track = null;
     this.events = script.map((e, i) => ({ id: e.id || `#${i}`, when: e.when, do: [].concat(e.do || []), done: false, at: 0 }));
     this.byId = new Map(this.events.map((e) => [e.id, e]));
     this.groups = new Map();
@@ -19,6 +19,11 @@ export class Director {
     this.t += dt;
     for (const d of this.doors.values()) if (d.opening) this._door(d, dt);
     for (const e of this.events) if (!e.done && this._test(e.when)) this._run(e);
+    const tr = this.track;
+    if (tr) { // objectif chiffré : « Restants : {n} » (vivants + apparitions en attente)
+      const n = tr.grp.members.reduce((k, m) => k + (m.dead ? 0 : 1), 0) + (tr.grp.pending || 0);
+      if (n !== tr.n) { tr.n = n; this.g.hud.objective(tr.text.replace('{n}', n)); }
+    }
   }
 
   _test(w) {
@@ -36,13 +41,13 @@ export class Director {
     e.done = true; e.at = this.t;
     const g = this.g, hud = g.hud;
     for (const a of e.do) {
-      if (a.objective) hud.objective(a.objective);
+      if (a.objective) { this.track = a.track ? { text: a.objective, grp: this.group(a.track), n: -1 } : null; if (!a.track) hud.objective(a.objective); }
       if (a.banner) hud.banner(a.banner);
       if (a.toast) hud.toast(a.toast);
       if (a.sfx) g.audio[a.sfx]?.();
       if (a.spawn) { const grp = this.group(a.group || e.id); for (const s of a.spawn) g.queueSpawn(s, grp, !!a.dormant); } // étalé sur plusieurs frames
       if (a.engage) { const grp = this.group(a.engage); grp.started = true; for (const m of grp.members) m.wake?.(); for (const q of g.spawnQ) if (q[1] === grp) q[2] = false; }
-      if (a.openDoor) { const d = this.doors.get(a.openDoor); d.opening = true; d.time = d.t = a.time || 0; d.el = 0; d.countdown = a.countdown || null; if (!d.time) this._door(d, 0); }
+      if (a.openDoor) { const d = this.doors.get(a.openDoor); d.opening = true; d.time = d.t = a.time || 0; d.el = 0; d.countdown = a.countdown || null; if (d.countdown) this.track = null; if (!d.time) this._door(d, 0); }
       if (a.win && g.state === 'play') g.win();
       if (a.call) a.call(g, this);
     }
@@ -69,10 +74,10 @@ export class Director {
 
 // Sucre syntaxique : une rencontre « à la niveau 1 » (déclencheur en Z, dormants, pillards, renforts)
 // devient une suite d'événements du directeur.
-export function encounter({ id, triggerZ, label, idle = [], raiders = [], spawn = [], wave2 = null }) {
+export function encounter({ id, triggerZ, label, idle = [], raiders = [], spawn = [], wave2 = null, objective = null }) {
   const ev = [
     { id: id + '.setup', when: { start: true }, do: [{ spawn: idle, group: id, dormant: true }, { spawn: raiders, group: id }] },
-    { id, when: { zone: { z: [triggerZ, Infinity] } }, do: [{ spawn, group: id }, { engage: id }, { banner: label }] },
+    { id, when: { zone: { z: [triggerZ, Infinity] } }, do: [{ spawn, group: id }, { engage: id }, { banner: label }, ...(objective ? [{ objective, track: id }] : [])] },
   ];
   if (wave2) ev.push({ id: id + '.wave2', when: { after: id, delay: wave2.delay }, do: [{ spawn: wave2.list, group: id }, { toast: wave2.toast }] });
   return ev;

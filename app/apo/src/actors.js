@@ -754,6 +754,50 @@ export class Brute extends Walker {
     // anneau rouge au sol : le Colosse se repère d'un coup d'œil dans la foule (un draw)
     this.ring = new THREE.Mesh(_ringGeo(), new THREE.MeshBasicMaterial({ color: 0xd8301c, transparent: true, opacity: 0.55, depthWrite: false }));
     this.ring.renderOrder = 2; game.level.root.add(this.ring); this.stepT = 0;
+    this.chargeCd = 3; this.phase = null; this.pt = 0;
+  }
+  // Charge : se ramasse en rugissant, fonce vers l'endroit où était le héros, s'arrête au bout de sa course ou contre un mur (sonné).
+  special(dt, T, dx, dz, dist) {
+    const g = this.game, h = g.hero, C = this.C;
+    this.chargeCd -= dt;
+    if (this.phase === 'wind') {
+      this.pt -= dt; this.faceTo(yawOf(h.pos.x - this.pos.x, h.pos.z - this.pos.z), dt, 8); this.visY = -0.2 * Math.min(1, (C.windup - this.pt) * 3);
+      if (this.pt <= 0) {
+        const cx = h.pos.x - this.pos.x, cz = h.pos.z - this.pos.z, cd = Math.hypot(cx, cz) || 1;
+        this.ch = { ux: cx / cd, uz: cz / cd, left: Math.min(C.chargeSpeed * C.chargeTime, cd + 3), hit: false, stuck: 0 };
+        this.phase = 'charge'; this.visY = 0; g.audio.swoosh();
+        this.anim.play('F', 'jog', { fade: 0.08, speed: 1.5 });
+      }
+      return true;
+    }
+    if (this.phase === 'charge') {
+      const c = this.ch, step = Math.min(c.left, C.chargeSpeed * dt);
+      // déplacement réellement obtenu par le pas précédent (le contrôleur applique le mouvement au pas physique suivant)
+      const moved = c.px === undefined ? c.pstep : Math.hypot(this.pos.x - c.px, this.pos.z - c.pz);
+      c.px = this.pos.x; c.pz = this.pos.z;
+      this.move(c.ux * step, c.uz * step); this.faceTo(yawOf(c.ux, c.uz), dt, 12); c.left -= step;
+      if (!c.hit && Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z) < 1.4) {
+        c.hit = true;
+        if (h.knockdown(C.chargeDown, this.pos)) { h.damage(C.chargeDmg, this.pos); g.fx.shake = Math.max(g.fx.shake, 0.35); }
+        else if (h.slide) g.toast('Esquivé');
+      }
+      c.stuck = c.pstep && moved < c.pstep * 0.3 ? c.stuck + dt : 0; c.pstep = step;
+      if (c.stuck > 0.12) { // contre un mur : sonné, c'est le moment de vider le chargeur
+        this.phase = 'recover'; this.pt = C.wallStun; this.dazed = true; g.fx.shake = Math.max(g.fx.shake, 0.25); g.audio.thud();
+        g.fx.impact(_v.set(this.pos.x + c.ux * 0.6, this.pos.y + 1.2, this.pos.z + c.uz * 0.6), _w.set(-c.ux, 0, -c.uz), 'dust');
+        this.anim.play('F', 'zIdle', { fade: 0.1, speed: 0.4 }); return true;
+      }
+      if (c.left <= 0.01) { this.phase = 'recover'; this.pt = C.chargeRecover; this.anim.play('F', 'zIdle', { fade: 0.15, speed: 0.7 }); }
+      return true;
+    }
+    if (this.phase === 'recover') { if ((this.pt -= dt) <= 0) { this.phase = null; this.dazed = false; this.chargeCd = C.chargeCd * g.D.charge; this.walkAnim(0.2); } return true; }
+    const hd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
+    if (this.chargeCd <= 0 && !h.dead && T === h && hd > C.chargeMin && hd < C.chargeMax && this.reach(h)) {
+      this.phase = 'wind'; this.pt = C.windup; this.anim.play('F', 'zIdle', { fade: 0.1, speed: 2.5 });
+      g.audio.groan(g.audio.panOf(this.pos.x, h.pos.x), 0.35); g.fx.shake = Math.max(g.fx.shake, 0.08); // rugissement : le signal
+      return true;
+    }
+    return false;
   }
   updateVisual(dt) {
     super.updateVisual(dt);
@@ -768,7 +812,7 @@ export class Brute extends Walker {
   }
   dispose() { if (this.ring) { this.ring.parent?.remove(this.ring); this.ring.material.dispose(); this.ring = null; } super.dispose(); }
   damage(n, dir, ex = false, pw = 0) {
-    const C = this.C, m = ex ? C.explosive : this._hitMelee ? C.melee : this._close && pw >= 0.45 ? C.close : C.bullet;
+    const C = this.C, m = (ex ? C.explosive : this._hitMelee ? C.melee : this._close && pw >= 0.45 ? C.close : C.bullet) * (this.dazed ? 1.5 : 1); // sonné contre un mur : × 1,5
     super.damage(n * m, dir, ex, pw * 0.25); // à peine repoussé
     if (!this.dead && this.knock) this.knock.v *= 0.2;
   }

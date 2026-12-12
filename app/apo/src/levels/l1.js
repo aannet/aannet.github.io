@@ -183,7 +183,7 @@ const LEVEL1 = {
       ],
     }),
     ...encounter({
-      id: 'E2', triggerZ: 70, label: 'Pillards sur le quai',
+      id: 'E2', triggerZ: 70, label: 'Pillards sur le quai', objective: 'Élimine tout le monde sur le quai : le portail s\'ouvrira ensuite. Restants : {n}',
       raiders: [['raider', -10, 95.0], ['raider', -6, 95.0], ['raider', 10.2, 93.6]], // n°3 au flanc est du van, pas derrière (il tirait dedans)
       spawn: [['bloater', 4, 96], ['walker', 10.5, 97.5], ['walker', 8.6, 98.6, 1], ['walker', 11.2, 95.5], ['walker', 9.5, 99.2], ['walker', 1.5, 99], ['walker', -1.5, 99.4, 1]],
       wave2: { delay: 15, toast: 'Des renforts descendent la rampe', list: [['walker', -2, 55], ['walker', 2, 55.5, 1], ['walker', 0, 57], ['walker', -3, 57.5], ['walker', 3, 57, 1], ['walker', 1, 54.5]] },

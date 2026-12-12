@@ -74,7 +74,7 @@ export default {
       spawn: [['walker', -9, 44], ['walker', -6, 48, 1], ['walker', 0, 50], ['walker', 6, 44], ['walker', 9, 49, 1], ['walker', 3, 52], ['walker', -2, 53, 1], ['walker', 7, 53]],
     }),
     ...encounter({
-      id: 'E2', triggerZ: 47, label: 'Barrage de pillards',
+      id: 'E2', triggerZ: 47, label: 'Barrage de pillards', objective: 'Élimine le barrage pour libérer la voie. Restants : {n}',
       raiders: [['raider', -3, 65.2], ['raider', 3.2, 65.7], ['raider', 7, 72]],
       spawn: [['leaper', -3, 82], ['walker', -5, 76], ['walker', 0, 78, 1], ['walker', 5, 77], ['walker', -2, 80], ['leaper', 4, 84, 1]],
       wave2: { delay: 12, toast: 'Ils arrivent dans ton dos', list: [['walker', -3, 22], ['walker', 0, 20, 1], ['walker', 3, 23], ['walker', -1, 18]] },

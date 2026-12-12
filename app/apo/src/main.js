@@ -139,7 +139,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       try { game.start(def); } catch (e) { loadTxt.textContent = 'Erreur de chargement : ' + e.message; console.error(e); starting = false; $('btnPlay').disabled = false; return; }
       $('title').classList.add('hide'); document.body.classList.remove('menu');
       loadTxt.textContent = 'Prêt'; $('btnPlay').disabled = false; starting = false; last = performance.now();
-      try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ }
+      goFull();
     }));
   };
   const play = () => { // depuis l'accueil : niveau choisi ; depuis l'écran de fin : même niveau relancé
@@ -153,7 +153,10 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     else if ($('end').classList.contains('show')) ($('btnNext').style.display === 'none' ? play : () => $('btnNext').click())();
   };
   $('btnRestart').addEventListener('click', play);
-  $('btnResume').addEventListener('click', () => setPause(false));
+  // plein écran : redemandé à la reprise (un passage portrait/paysage ou un retour Android le fait souvent perdre) ; geste utilisateur requis
+  const goFull = () => { if (!document.fullscreenElement) try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ } };
+  $('btnResume').addEventListener('click', () => { setPause(false); goFull(); });
+  $('btnFull').addEventListener('click', () => { goFull(); });
   $('btnPauseRestart').addEventListener('click', () => { setPause(false); game.start(); });
   $('btnPauseMenu').addEventListener('click', () => { // retour à l'accueil : la partie s'arrête, rien n'est reconstruit
     setPause(false); game.state = 'idle';

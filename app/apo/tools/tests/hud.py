@@ -76,11 +76,21 @@ async def main():
         await pg.click('#btnPerf'); await pg.click('#btnResume'); await gwait(1.2)
         perf = await ev("document.getElementById('debug').textContent")
         print('réglages', gear, 'perfs', perf)
+        # objectif chiffré (director, action objective + track) et affichage complet par défaut
+        await ev("""(()=>{const A=__apo, D=A.director; delete D.update; D._run({do:[{objective:'Élimine-les. Restants : {n}', track:'T'}]});
+          window.t1=A.spawn(['walker',0,30], D.group('T')); window.t2=A.spawn(['walker',2,30], D.group('T'));})()"""); await gwait(0.3)
+        o1 = await ev("document.getElementById('objtxt').textContent")
+        await ev("(()=>{ t1._byHero=true; t1.damage(9999, null, false); })()"); await gwait(0.3)
+        o2 = await ev("document.getElementById('objtxt').textContent")
+        await gwait(6.5); mini = await ev("document.getElementById('objective').classList.contains('mini')")
+        await ev("(()=>{ t2._byHero=true; t2.damage(9999, null, false); })()")
+        print('objectif chiffré', o1, '|', o2, '| réduit tout seul', mini, '| bouton plein écran', await ev("!!document.getElementById('btnFull')"))
+        ok_obj = o1.endswith(': 2') and o2.endswith(': 1') and not mini
         await ev("__apo.hud.hintT = 0.05"); await gwait(0.3)
         hints_off = not await ev("document.getElementById('ui').classList.contains('hints')")
         print('aides effacées', hints_off)
         ok = ok_roll and (w1, w2, w3) == ('shotgun', 'shotgun', 'pistol') and sel and ico == ['#i-bouteille', 'Bouteille', '#i-hache', 'Hachette 5'] and ico0 == ['Vide', True, 'Crosse'] \
-            and gear == [True, 'Réglages'] and 'fps' in perf and hints_off
+            and gear == [True, 'Réglages'] and 'fps' in perf and hints_off and ok_obj
         errs = [l for l in logs if 'PAGEERROR' in l]
         print('erreurs', errs or 'no errors')
         print('HUD', 'OK' if ok and not errs else 'KO')

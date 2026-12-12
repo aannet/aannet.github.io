@@ -48,6 +48,16 @@ async def main():
         await ev("(()=>{ br._byHero=true; br.damage(9999, null, false); })()")
         await gwait(pg, 0.3)
         print('colosse mort', await ev("({mort: br.dead, ragdoll: !!br.ragdoll})"))
+        # 4b) charge du Colosse (v0.30.0) : il se ramasse, fonce, le héros immobile tombe ; sonné contre un mur, il prend × 1,5
+        await ev("(()=>{ clearT(); const h=__apo.hero; h.hp=100; h.downT=0; window.bc=mk('brute',0,12); bc.chargeCd=0; })()")
+        await tp(pg, 0, 4)
+        await pg.wait_for_function("bc.phase==='wind' || bc.phase==='charge'", timeout=120000)
+        await pg.wait_for_function("__apo.hero.downT>0 || bc.phase==='recover'", timeout=120000)
+        ch = await ev("({aTerre: __apo.hero.downT>0, hp: Math.round(__apo.hero.hp), phase: bc.phase})")
+        sonne = await ev("""(()=>{const A=__apo, V=bc.pos.constructor, h0=bc.hp; bc.dazed=true; A.hitEnemy(bc, bc.pos.clone(), new V(0,0,-1), new V(0,0,1), 24, {}); bc.dazed=false; return +(h0-bc.hp).toFixed(1)})()""")
+        print('charge colosse', ch, 'sonné (24 → 18 attendu)', sonne)
+        await ev("(()=>{ bc._byHero=true; bc.damage(99999, null, false); __apo.hero.downT=0; __apo.hero.hp=100; })()")
+        await gwait(pg, 0.5)
         # 5) réserve : un marcheur mort en ragdoll, recyclé, s'anime de nouveau
         r = await ev("""(async()=>{const A=__apo; clearT(); const w=mk('walker',0,8); const V=w.pos.constructor; A.hitEnemy(w, w.pos.clone(), new V(0,0,-1), new V(0,0,1), 999, {}); return !!w.ragdoll})()""")
         await gwait(pg, 3.5)
