@@ -6,11 +6,11 @@ import { HERO, WEAPONS, MELEE, THROWN } from './config.js';
 // Registre des ramassables : un objet = une entrée. can(hero) : ramassable maintenant ; apply(hero, game) : effet.
 // Armes de fortune (m_*) et objets à lancer (t_*) sont tirés de MELEE et THROWN.
 export const PICKUPS = {
-  ammo: { label: 'Balles', ring: 0xe0c060, apply: (h, g) => { h.inv.pistol.reserve += WEAPONS.pistol.pickup; g.toast(`+${WEAPONS.pistol.pickup} balles`); } },
-  shells: { label: 'Cartouches', ring: 0xff9a40, apply: (h, g) => { h.inv.shotgun.reserve += WEAPONS.shotgun.pickup; g.toast(`+${WEAPONS.shotgun.pickup} cartouches`); } },
+  ammo: { label: 'Balles', ring: 0xe0c060, apply: (h, g) => { const n = Math.max(1, Math.round(WEAPONS.pistol.pickup * g.D.ammo)); h.inv.pistol.reserve += n; g.toast(`+${n} balles`); } },
+  shells: { label: 'Cartouches', ring: 0xff9a40, apply: (h, g) => { const n = Math.max(1, Math.round(WEAPONS.shotgun.pickup * g.D.ammo)); h.inv.shotgun.reserve += n; g.toast(`+${n} cartouches`); } },
   med: { label: 'Trousse', ring: 0xff5050, can: (h) => h.hp < HERO.hp, apply: (h, g) => { h.hp = Math.min(HERO.hp, h.hp + HERO.medHeal); g.toast(`+${HERO.medHeal} santé`); } },
   lure: { label: 'Pétard', ring: 0x6ad0ff, apply: (h, g) => { h.lures++; g.toast('+1 pétard (leurre)'); } },
-  shotgun: { label: 'Canon scié', ring: 0xff9a40, apply: (h, g) => { const s = h.inv.shotgun; s.owned = true; s.ammo = WEAPONS.shotgun.mag; s.reserve += WEAPONS.shotgun.pickup; h.switchWeapon('shotgun'); g.toast('Canon scié ramassé'); } },
+  shotgun: { label: 'Canon scié', ring: 0xff9a40, apply: (h, g) => { const s = h.inv.shotgun; s.owned = true; s.ammo = WEAPONS.shotgun.mag; s.reserve += Math.max(1, Math.round(WEAPONS.shotgun.pickup * g.D.ammo)); h.switchWeapon('shotgun'); g.toast('Canon scié ramassé'); } },
 };
 for (const [k, M] of Object.entries(MELEE)) if (M.dur) PICKUPS['m_' + k] = { label: M.name, ring: 0xe8e0c8,
   can: (h) => !(h.meleeW && h.meleeW.dur > 2), // on ne lâche pas une arme encore bonne

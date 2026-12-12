@@ -87,7 +87,7 @@ export class Hero extends Actor {
   constructor(game, x, z) {
     super(game, 'hero', x, z, { member: G.HERO, filter: G.STATIC | G.COVER | G.ENEMY | G.PROP, layered: true });
     this.weapon = 'pistol';
-    this.inv = { pistol: { owned: true, ammo: HERO.mag, reserve: HERO.reserve }, shotgun: { owned: false, ammo: 0, reserve: 0 } };
+    this.inv = { pistol: { owned: true, ammo: HERO.mag, reserve: Math.round(HERO.reserve * game.D.ammo) }, shotgun: { owned: false, ammo: 0, reserve: 0 } };
     this.hp = HERO.hp;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
     this.peeking = false; this.hidden = false; this.nearCover = null;
@@ -459,6 +459,7 @@ export class Hero extends Actor {
 
   damage(n, from) {
     if (this.dead) return;
+    n *= this.game.D.dmg; // difficulté
     this.hp -= n; this.hitFlash(); vibrate(Math.min(120, 30 + n * 3));
     if (!this.slide && this.reloading <= 0 && n >= 8) { this.anim.play('U', 'hit', { once: true, restart: true, fade: 0.04, speed: 1.4 }); this.upperBackT = 0.22; }
     this.game.onHeroHurt(n, from);
@@ -732,7 +733,7 @@ export class Leaper extends Walker {
       if (k >= 1) { this.phase = 'recover'; this.pt = C.recover; this.visY = 0; this.anim.play('F', 'zIdle', { fade: 0.15, speed: 0.6 }); }
       return true;
     }
-    if (this.phase === 'recover') { if ((this.pt -= dt) <= 0) { this.phase = null; this.leapCd = C.cd; this.walkAnim(0.2); } return true; }
+    if (this.phase === 'recover') { if ((this.pt -= dt) <= 0) { this.phase = null; this.leapCd = C.cd * this.game.D.leap; this.walkAnim(0.2); } return true; }
     const hd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
     if (this.leapCd <= 0 && !h.dead && hd > C.leapMin && hd < C.leapMax && this.reach(h)) {
       this.phase = 'wind'; this.pt = C.windup; this.anim.play('F', 'zIdle', { fade: 0.1, speed: 3 });
@@ -860,7 +861,7 @@ export class Raider extends Enemy {
     const origin = new THREE.Vector3(this.pos.x + f.x * 0.45, this.pos.y + 1.38, this.pos.z + f.z * 0.45);
     const target = h.targetPoint(new THREE.Vector3());
     const dir = target.clone().sub(origin); const td = dir.length(); dir.divideScalar(td);
-    const spread = RAIDER.spread * (h.slide ? 2.4 : h.sprinting ? 1.9 : h.hidden || Math.abs(h.lean) > 0.3 ? 1 : 1.4) * (1 + dist / 25);
+    const spread = RAIDER.spread * g.D.aim * (h.slide ? 2.4 : h.sprinting ? 1.9 : h.hidden || Math.abs(h.lean) > 0.3 ? 1 : 1.4) * (1 + dist / 25);
     dir.x += rnd(-spread, spread); dir.y += rnd(-spread, spread) * 0.4; dir.z += rnd(-spread, spread); dir.normalize();
     // obstacle haut juste devant (van, mur) : se décaler sur le côté dégagé, comme le héros
     const flt0 = groups(0xffff, G.STATIC | G.COVER);

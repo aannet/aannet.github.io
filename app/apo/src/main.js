@@ -67,6 +67,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);
+      game.difficulty = store.get('apo.difficulty', 'moyen'); diffLabel();
       game.fx.setPixelRatio(renderer.getPixelRatio());
       applyQuality();
       // Ligne de visée
@@ -87,11 +88,21 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     }
   };
 
+  // Pause (D-40) : bouton ❚❚, Échap ou P, Start à la manette ; automatique quand la page passe en arrière-plan
+  let paused = false;
+  const setPause = (on) => {
+    if (on === paused || (on && game?.state !== 'play')) return;
+    paused = on; $('pause').classList.toggle('show', on);
+    if (on) { $('pauseInfo').textContent = `${LEVELS[cur].name} · difficulté ${game.D.label.toLowerCase()}`; audio.ctx?.suspend?.(); }
+    else { audio.ctx?.resume?.(); input.consume(); input.fireHeld = false; last = performance.now(); }
+  };
+  input.onPause = () => setPause(!paused);
   const FWD = new THREE.Vector3(0, 0, 1);
   let last = performance.now(), slowT = 0, drops = 0;
   const loop = (now) => {
     requestAnimationFrame(loop);
     if (libOpen) { last = now; return; } // bibliothèque plein écran par-dessus : rien à calculer ni à rendre
+    if (paused) { last = now; input.poll(); return; } // pause : image figée, seule la manette est lue (Start pour reprendre)
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     hud.tickFps(dt);
     game.frame(dt);
@@ -131,6 +142,20 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     else if ($('end').classList.contains('show')) ($('btnNext').style.display === 'none' ? play : () => $('btnNext').click())();
   };
   $('btnRestart').addEventListener('click', play);
+  $('btnResume').addEventListener('click', () => setPause(false));
+  $('btnPauseRestart').addEventListener('click', () => { setPause(false); game.start(); });
+  $('btnPauseMenu').addEventListener('click', () => { // retour à l'accueil, niveau courant reconstruit en fond
+    setPause(false); game.start(LEVELS[cur]); game.state = 'menu';
+    $('title').classList.remove('hide'); document.body.classList.add('menu'); renderLevels();
+  });
+  // difficulté : facile, moyen (réglages d'origine), difficile ; mémorisée ; le niveau du menu est reconstruit avec
+  const DIFFS = ['facile', 'moyen', 'difficile'];
+  const diffLabel = () => { $('btnDiff').textContent = `Difficulté : ${game ? game.D.label.toLowerCase() : 'moyen'}`; };
+  $('btnDiff').addEventListener('click', () => {
+    if (!game) return;
+    game.difficulty = DIFFS[(DIFFS.indexOf(game.difficulty) + 1) % 3]; store.set('apo.difficulty', game.difficulty); diffLabel();
+    if (game.state === 'menu') { game.start(LEVELS[cur]); game.state = 'menu'; }
+  });
   // Bibliothèque des textures et modèles : bundle séparé (library.js), chargé au premier clic seulement ; rien au démarrage
   const openLibrary = () => {
     if (libOpen) return;
@@ -164,11 +189,12 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   press($('btnSlide'), () => { input.slideTap = true; });
   press($('btnLure'), () => { input.lureTap = true; });
   press($('btnMelee'), () => { input.meleeTap = true; });
+  press($('btnPause'), () => setPause(true));
   const vibeLabel = () => { $('btnVibe').textContent = vibrationOn() ? 'Vibration : oui' : 'Vibration : non'; };
   vibeLabel();
   $('btnVibe').addEventListener('click', () => { setVibration(!vibrationOn()); vibeLabel(); vibrate(40); });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); game?.resize(); });
-  document.addEventListener('visibilitychange', () => { last = performance.now(); if (!document.hidden) audio.ctx?.resume?.(); }); // son repris après une interruption
+  document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) setPause(true); else if (!paused) audio.ctx?.resume?.(); }); // arrière-plan : pause
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud.toast('Affichage perdu, rechargement…'); });
   renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
   boot();

@@ -12,6 +12,7 @@ import { PSXKit } from './psxkit.js';
 import { Hero, ENEMIES } from './actors.js';
 import { Thrown } from './thrown.js';
 import { Hazards } from './hazards.js';
+import { DIFFICULTY } from './config.js';
 import { Horde } from './horde.js';
 import { CharPool } from './assets.js';
 import { DT, MAX_SUBSTEPS, BARREL, G, groups } from './config.js';
@@ -134,6 +135,7 @@ export class Game {
   spawn([kind, x, z, f], group, dormant = false) {
     const make = ENEMIES[kind]; if (!make) throw new Error(`type d'ennemi inconnu : ${kind}`);
     const e = make(this, x, z, !!f, dormant);
+    e.hp = Math.round(e.hp * this.D.hp); e.hp0 = e.hp; // PV selon la difficulté
     e.encounter = group; group.members.push(e); this.enemies.push(e); return e;
   }
   // campagne : liste des niveaux fournie par main.js (bouton « Niveau suivant »)
@@ -342,6 +344,8 @@ export class Game {
     const v = this._frustum.intersectsSphere(_sph); _sph.radius = r; return v;
   }
   // Le niveau construit pour le décor du menu est intact (aucun pas de jeu) : on le joue tel quel
+  // difficulté : lue au début du niveau (horde, PV des ennemis, munitions) ; changer de difficulté reconstruit le niveau du menu
+  get D() { return DIFFICULTY[this.difficulty] || DIFFICULTY.moyen; }
   beginFromMenu() { this.state = 'play'; this.input.consume(); this.input.fireHeld = false; this.hitStop = 0; this.fx.shake = 0; this.timers = []; }
 
   render() {

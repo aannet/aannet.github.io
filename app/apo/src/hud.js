@@ -7,7 +7,7 @@ export class HUD {
     this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve'); this.wname = this.$('wname'); this.wBtn = this.$('btnWeapon');
     this.obj = this.$('objective'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
-    this.boss = this.$('boss'); this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.meleeBtn = this.$('btnMelee');
+    this.boss = this.$('boss'); this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.pauseBtn = this.$('btnPause'); this.meleeBtn = this.$('btnMelee');
     this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
     this.$('ver').textContent = 'v' + VERSION;
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.dbgT = 0;
@@ -44,12 +44,13 @@ export class HUD {
     if (canSwitch) this._txt(this.wBtn, other === 'shotgun' ? 'Canon scié' : 'Pistolet');
     let boss = null, bd = 18; // Colosse éveillé à moins de 18 m : barre de vie en haut de l'écran
     for (const e of g.enemies) if (!e.dead && e.C?.noRagdoll && e.state !== 'dormant') { const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z); if (d < bd) { bd = d; boss = e; } }
-    this._cls(this.boss, 'show', !!boss); if (boss) this._sty(this.bossFill, 'transform', `scaleX(${Math.max(0, boss.hp / boss.C.hp).toFixed(3)})`);
+    this._cls(this.boss, 'show', !!boss); if (boss) this._sty(this.bossFill, 'transform', `scaleX(${Math.max(0, boss.hp / (boss.hp0 || boss.C.hp)).toFixed(3)})`);
     const nz = g.horde ? g.horde.meter : 0; // jauge de bruit : pleine, la horde envoie des coureurs
     this._cls(this.noise, 'show', nz > 0.04 && !h.dead); this._cls(this.noise, 'hot', nz > 0.7);
     this._sty(this.noiseFill, 'transform', `scaleX(${nz.toFixed(2)})`);
     const playing = g.state === 'play' && !h.dead, lureOk = playing && (h.held || h.lures > 0);
     this._cls(this.lureBtn, 'show', lureOk); if (lureOk) this._txt(this.lureBtn, h.held ? `Lancer ${THROWN[h.held].name.toLowerCase()}` : h.lures > 1 ? `Pétard ×${h.lures}` : 'Pétard');
+    this._cls(this.pauseBtn, 'show', g.state === 'play');
     this._cls(this.meleeBtn, 'show', playing); if (playing) this._txt(this.meleeBtn, h.meleeW ? `${MELEE[h.meleeW.kind].name} ${h.meleeW.dur}` : 'Frapper');
     let alive = 0; for (const e of g.enemies) if (!e.dead && e.encounter?.started) alive++;
     this._txt(this.count, alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : '');
@@ -70,7 +71,7 @@ export class HUD {
     this.$('btnNext').style.display = won && g.hasNext ? '' : 'none';
     const h = g.hero; const acc = h.shots ? Math.round((h.hits / h.shots) * 100) : 0;
     const t = Math.round(g.time); const mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
-    this.$('endStats').textContent = `${g.kills} éliminés · précision ${acc} % · ${mm}:${ss}`;
+    this.$('endStats').textContent = `${g.kills} éliminés · précision ${acc} % · ${mm}:${ss} · ${g.D.label.toLowerCase()}`;
     el.classList.add('show');
   }
   hideEnd() { this.$('end').classList.remove('show'); this.vigA = 0; }

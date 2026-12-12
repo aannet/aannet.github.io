@@ -11,7 +11,7 @@ export class Horde {
   constructor(game) {
     this.g = game; this.heat = 0; this.calls = 0; this.lure = null; this.lureD = null;
     const o = game.def.horde; this.on = o !== false && !game.benchMode;
-    this.C = { ...HORDE, ...(o || {}) }; this.cd = this.C.firstGrace;
+    this.C = { ...HORDE, ...game.D.horde, ...(o || {}) }; this.cd = this.C.firstGrace; // constantes < difficulté < niveau
   }
   // loud : 1 = un tir de pistolet. heat:false pour un bruit qui réveille sans compter (tirs des pillards)
   noise(x, z, loud, { heat = true } = {}) {

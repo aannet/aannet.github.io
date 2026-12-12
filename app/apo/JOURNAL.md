@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-10)
 
-**Version en ligne** : 0.26.0 (lot 3 « Les spéciaux »), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.27.0 (pause et difficulté), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
 
@@ -21,7 +21,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
 
 **Questions ouvertes** :
-- Lot 3 livré (v0.26.0). Idée d'Alec à arbitrer : le bruit attire des zombies immobiles au départ (D-38, `docs/mecanique-bruit.md`). À mesurer : banc `?bench=1` sur S23 depuis v0.25.0 (référence v0.24.0 : 47,8 fps à 100 zombies). Restent des revues : LOD et proxy d'ombre des zombies, herbe fusionnée, shader du terrain, démembrement précalculé, feintes à valider. Ensuite : lots 4 à 6 de D-33.
+- Lot 3 livré (v0.26.0), pause et difficulté (v0.27.0). Idée d'Alec à arbitrer : le bruit attire des zombies immobiles au départ (D-38, `docs/mecanique-bruit.md`). À mesurer : banc `?bench=1` sur S23 depuis v0.25.0 (référence v0.24.0 : 47,8 fps à 100 zombies). Restent des revues : LOD et proxy d'ombre des zombies, herbe fusionnée, shader du terrain, démembrement précalculé, feintes à valider. Ensuite : lots 4 à 6 de D-33.
 - Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
 - Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
 - Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
@@ -58,6 +58,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-40 | 2026-12-12 | Bouton pause ; trois difficultés (facile, moyen = réglages actuels, difficile) qui jouent sur les Coureurs et sur d'autres paramètres : seuil et grâce de la horde, pétards au départ, dégâts reçus, PV des ennemis, munitions, précision des pillards, fréquence des bonds | Demande d'Alec | Actée, livrée (v0.27.0) |
 | D-39 | 2026-12-12 | Lot 3 « Les spéciaux » lancé par Alec : Gonflé (nuage toxique à la mort), Bondisseur (bond télégraphié, renverse, esquive à la roulade), Colosse (résistances, coup qui renverse, barre de vie) | Demande d'Alec, lot 3 de D-33 | Actée, livrée (v0.26.0) |
 | D-38 | 2026-12-12 | Idée d'Alec : au départ les zombies ne bougent pas, le bruit les attire. Sources : le héros et les autres humains ; course (au lieu de la marche), coup de feu, explosion ; chacune avec son diamètre d'écoute. Règles proposées et écarts avec le lot 1 dans `docs/mecanique-bruit.md` | Alec | Proposée |
 | D-37 | 2026-12-11 | Arbitrages par défaut, faute de réponse : `MELEE.max` et `cut` branchés (la hachette touche 2 ennemis au plus, arrache plus souvent) ; pillards non étourdissables par la mêlée (inchangé) ; bonbonne trop proche du héros : mèche de 1,5 s au lieu d'une explosion immédiate | Revues v0.24.0 (M5, 6.2, B03) | Actée, réversible sur avis d'Alec |
@@ -81,6 +82,14 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-12 — v0.27.0 : pause et difficulté
+
+- **Demande d'Alec** (D-40) : un bouton pause ; trois niveaux de difficulté, l'actuel étant le moyen, qui jouent surtout sur le nombre de Coureurs mais aussi sur d'autres paramètres.
+- **Pause** : bouton en haut à droite, Échap ou P, Start ; pause automatique quand la page passe en arrière-plan (appel, changement d'appli). Écran Reprendre / Recommencer le niveau / Menu.
+- **Difficulté** : table `DIFFICULTY` lue par la horde, le héros (dégâts reçus, réserve), les ramassables (munitions), `game.spawn` (PV des ennemis), les pillards (dispersion) et le Bondisseur (délai entre deux bonds). Bouton sur l'accueil, choix mémorisé.
+- **Correctif au passage** : l'écran de fin, invisible mais toujours présent, interceptait les appuis de l'écran posé dessous (ses boutons gardaient `pointer-events`). Les écrans masqués sont maintenant en `visibility: hidden`.
+- **Vérification** : test `difficulty.py` (pause qui fige le temps et reprend, retour au menu, difficulté changée depuis l'accueil, valeurs des trois niveaux) et la batterie complète.
 
 ### 2026-12-12 — v0.26.0 : lot 3 « Les spéciaux » ; idée de mécanique du bruit
 
