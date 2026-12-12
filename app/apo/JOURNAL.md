@@ -6,30 +6,62 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ---
 
-## État et cap (mis à jour le 2026-12-10)
+## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.27.1 (version sur l'accueil), aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.27.1, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
-**Où en est le produit** : deux niveaux jouables de bout en bout (« La côte Marceau » de jour gris, « Les Halles, de nuit »), campagne avec progression, deux armes (pistolet, fusil à canon scié), marcheurs et pillards, couverts destructibles, voitures froissées par les explosions, ragdolls articulés pour toutes les morts. 60 fps sur S23 dans le niveau 1. L'architecture multi-niveaux est terminée : un niveau est un fichier de données.
+**Où en est le produit** :
+- Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
+- Trois difficultés, moyen par défaut. Pause.
+- Armes : pistolet, fusil à canon scié, mêlée (crosse et quatre armes de fortune), six objets à lancer, pétards leurres.
+- Ennemis : marcheurs, pillards (attaqués par les zombies, ils lâchent du butin), et les spéciaux Coureur, Hurleur, Blindé, Gonflé, Bondisseur, Colosse.
+- La horde répond au bruit : une jauge appelle des Coureurs.
+- Couverts destructibles, ragdolls, démembrement.
+- Décor en assets photo CC0 et herbe repoussée.
+- Bibliothèque des assets depuis l'accueil.
 
-**Cap demandé par Alec** : plus de zombies à l'écran, un level design et une direction artistique plus réalistes ; un niveau plus long avec un niveau de détail « à la The Last of Us » (demande du 2026-12-10, besoins en cours de cadrage).
+**Technique** :
+- Un niveau est un fichier de données. Registres d'ennemis et de ramassables.
+- Tests dans le dépôt : `tools/run-tests.sh`, 16 tests.
+- Séparation des zombies en JS et réserve de personnages (v0.25.0).
+- Dernier banc S23 (v0.24.0, avant ces optimisations) : 60 fps jusqu'à 60 zombies, 47,8 fps à 100. La logique faisait 10,4 ms ; la séparation en JS l'a divisée par deux au banc headless.
 
-**Prochaines actions proposées** (non arbitrées) :
-1. Banc de horde : mesuré sur S23 le 2026-12-10, 100 zombies à 60 fps (voir l'entrée du jour). Reste à mesurer les morts en masse (ragdolls) et l'endurance (chauffe du téléphone).
-2. Optimisations de foule : apparitions étalées sur plusieurs frames (accroc de 54 à 119 ms aujourd'hui). VAT et zombies sans contrôleur physique reportés : pas nécessaires d'après les mesures.
-3. Direction artistique : assets photo CC0 en place sur tout le décor sauf les toits ; puis ombres et occlusion précalculées, modules de façade, densité de détails.
-4. Niveau 3 « La Traversée » : première passe jouable (v0.18.0). Passe 2 après retour d'Alec : gare et halle, lierre, décalques, équilibrage.
+**Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
+1. Mesures et retours d'Alec sur S23 : banc v0.25.0+, lots 1 à 3, difficultés.
+2. Arbitrage de la mécanique du bruit (D-38).
+3. Présentation : refonte du HUD et du sound design (D-41).
+4. Lots 4 à 6.
+
+Détail par priorité : section « À faire » de `ROADMAP.md`.
 
 **Questions ouvertes** :
-- Lot 3 livré (v0.26.0), pause et difficulté (v0.27.0). Idée d'Alec à arbitrer : le bruit attire des zombies immobiles au départ (D-38, `docs/mecanique-bruit.md`). À mesurer : banc `?bench=1` sur S23 depuis v0.25.0 (référence v0.24.0 : 47,8 fps à 100 zombies). Restent des revues : LOD et proxy d'ombre des zombies, herbe fusionnée, shader du terrain, démembrement précalculé, feintes à valider. Ensuite : lots 4 à 6 de D-33.
-- Direction artistique : quelle cible de réalisme après le no-go du crépuscule ? Remplacer les assets PSX ou les garder ?
-- Assets : Poly Haven et ambientCG sont bloqués depuis la session ; Alec fournit les packs (diffuse 1K ou 2K suffit).
-- Nombre de zombies visé : le S23 tient 100 marcheurs en mouvement ; plafond de design à fixer après le test de morts en masse.
+- Mécanique du bruit (D-38) : go, et faut-il garder la jauge et l'appel de Coureurs du lot 1 à côté ?
+- Arbitrages pris par défaut (D-37) à confirmer :
+  - la hachette touche 2 ennemis au plus ;
+  - les pillards ne sont pas sonnés par la mêlée ;
+  - la bonbonne trop proche du héros a une mèche de 1,5 s.
+- Nombre de zombies visé : plafond de design à fixer après le prochain banc et un test de morts en masse.
+- Direction artistique : quelle cible après le no-go du crépuscule (D-21) ? Garder ou remplacer les assets PSX restants ?
+- Assets : Poly Haven et ambientCG ne sont pas joignables depuis la session de travail. Alec fournit les packs ; il faudra aussi des sons CC0 pour la refonte du sound design.
 
 **Dette et restes connus** :
-- Revue d'architecture : trottoirs sur le matériau béton du décor (R7), petites duplications (R13 teinte des voitures, R14 repère des couverts, R15 boîte englobante), nettoyage par registre de propriété (R17), textures du sol à graine, 8 numéros de matière en dur (R19).
-- Revue d'optimisations : envois partiels au GPU, patchs Rapier, pool de zombies, LOD zombies et proxy d'ombre, murs PSX en texture array, `compileAsync`, résolution dynamique, une lumière d'effet de moins, allocations des particules, ombres statiques précalculées, assets meshopt, wasm séparé, KTX2.
-- Revue level design : munitions moins abondantes, îlots plus profonds, camp des pillards sur le quai.
+- Revues v0.24.0 :
+  - version simplifiée des zombies au loin et ombre allégée (C2) ;
+  - herbe fusionnée par tranche (C4) ;
+  - shader du terrain allégé (G6) ;
+  - démembrement précalculé (G7) ;
+  - allocations des particules (G10) ;
+  - pool complet des acteurs ;
+  - astuces visuelles à valider sur S23.
+- Architecture :
+  - numéros de matière en dur dans les niveaux ;
+  - aides recopiées entre niveaux (D13) ;
+  - nettoyage par conventions `userData` (R17) ;
+  - la bibliothèque ne montre pas les modèles du lot 2 (armes de fortune, objets lancés, procéduraux).
+- Bugs mineurs connus :
+  - la bonbonne blesse encore un héros resté immobile dessus (mèche de 1,5 s) ;
+  - 42 brins d'herbe dans des colliders au niveau 3.
+- Revue level design (v0.5.1) : munitions moins abondantes, îlots plus profonds, camp des pillards sur le quai.
 - Jamais fait sur l'appareil : stress test de 80 corps dynamiques, réglage fin de la caméra, équilibrage.
 
 ---
@@ -58,6 +90,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-41 | 2026-12-12 | Ajouter au plan une refonte du HUD et une refonte du sound design (sons échantillonnés à la place du procédural, ambiances, spatialisation, mixage) | Demande d'Alec | Actée, à planifier (ROADMAP, priorité 3) |
 | D-40 | 2026-12-12 | Bouton pause ; trois difficultés (facile, moyen = réglages actuels, difficile) qui jouent sur les Coureurs et sur d'autres paramètres : seuil et grâce de la horde, pétards au départ, dégâts reçus, PV des ennemis, munitions, précision des pillards, fréquence des bonds | Demande d'Alec | Actée, livrée (v0.27.0) |
 | D-39 | 2026-12-12 | Lot 3 « Les spéciaux » lancé par Alec : Gonflé (nuage toxique à la mort), Bondisseur (bond télégraphié, renverse, esquive à la roulade), Colosse (résistances, coup qui renverse, barre de vie) | Demande d'Alec, lot 3 de D-33 | Actée, livrée (v0.26.0) |
 | D-38 | 2026-12-12 | Idée d'Alec : au départ les zombies ne bougent pas, le bruit les attire. Sources : le héros et les autres humains ; course (au lieu de la marche), coup de feu, explosion ; chacune avec son diamètre d'écoute. Règles proposées et écarts avec le lot 1 dans `docs/mecanique-bruit.md` | Alec | Proposée |
@@ -82,6 +115,14 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 ---
 
 ## Entrées
+
+### 2026-12-12 — Mise à jour des fichiers de suivi
+
+- **Constat** (récap demandé par Alec) : « État et cap » était resté au 10 décembre (deux niveaux, actions déjà faites) et la feuille de route gardait une dizaine de cases non cochées déjà livrées. La règle de `CLAUDE.md` n'avait pas été tenue sur ce point.
+- **Fait** :
+  - « État et cap » réécrit ;
+  - `ROADMAP.md` réordonné : historique des versions dans l'ordre, M3 cochée (3 niveaux, sauvegarde, Colosse), nouvelle section « À faire, par priorité » en cinq blocs (mesures, gameplay, présentation, niveaux et DA, technique).
+- **Ajouté au plan** (D-41) : refonte du HUD et refonte du sound design.
 
 ### 2026-12-12 — v0.27.1 : version sur l'accueil ; système de tir décrit pour un LLM
 
