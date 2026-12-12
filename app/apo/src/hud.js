@@ -1,18 +1,41 @@
 import { VERSION, HERO, MELEE, THROWN } from './config.js';
+import { iconSprite } from './icons.js';
 
 // HUD DOM : tout le texte est posé en textContent.
 export class HUD {
   constructor(root) {
+    document.body.insertAdjacentHTML('afterbegin', iconSprite());
     this.$ = (id) => root.querySelector('#' + id);
-    this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve'); this.wname = this.$('wname'); this.wBtn = this.$('btnWeapon');
-    this.obj = this.$('objective'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
+    this.ui = this.$('ui') || root;
+    this.hp = this.$('hpfill'); this.hpTxt = this.$('hptxt'); this.ammo = this.$('ammo'); this.res = this.$('reserve'); this.wname = this.$('wname');
+    this.obj = this.$('objective'); this.objTxt = this.$('objtxt'); this.ban = this.$('banner'); this.toastEl = this.$('toast');
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
-    this.boss = this.$('boss'); this.bossArrow = this.$('bossArrow'); this._bv = null; this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill'); this.lureBtn = this.$('btnLure'); this.pauseBtn = this.$('btnPause'); this.meleeBtn = this.$('btnMelee');
-    this.badge = this.$('coverBadge'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload'); this.count = this.$('count');
+    this.boss = this.$('boss'); this.bossArrow = this.$('bossArrow'); this._bv = null; this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill');
+    this.pauseBtn = this.$('btnPause'); this.gearBtn = this.$('btnGear');
+    this.act = this.$('act'); this.wP = this.$('btnWpistol'); this.wS = this.$('btnWshotgun');
+    this.lureBtn = this.$('btnLure'); this.lureIco = this.$('lureIco'); this.lureTxt = this.$('lureTxt');
+    this.meleeBtn = this.$('btnMelee'); this.meleeIco = this.$('meleeIco'); this.meleeTxt = this.$('meleeTxt');
+    this.shield = this.$('shield'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload');
+    this.count = this.$('count'); this.countPill = this.$('countPill');
+    this.wico = this.$('wico').firstElementChild; this.bullets = this.$('bullets'); this._mag = -1;
+    this.ghostL = this.$('ghostL'); this.ghostR = this.$('ghostR');
     this.$('ver').textContent = 'v' + VERSION;
+    this.perf = false; this.hintT = 0; this.objT = 0;
+    this.obj.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.objT = 6; this._cls(this.obj, 'mini', false); }); // pastille : un appui rouvre l'objectif
     this.fps = 60; this.frames = 0; this.fpsT = 0; this.vigA = 0; this.toastT = 0; this.dbgT = 0;
   }
-  objective(t) { this.obj.textContent = t; }
+  // Aides des pouces : affichées aux 3 premiers lancements, effacées après 10 s de jeu (D-43)
+  onStart() {
+    let n = 0; try { n = +localStorage.getItem('apo.hints') || 0; localStorage.setItem('apo.hints', String(n + 1)); } catch { /* stockage indisponible */ }
+    this.hintT = n < 3 ? 10 : 0; this._mag = -1;
+  }
+  setPerf(on) { this.perf = on; if (!on) this._txt(this.dbg, ''); this.dbgT = 0; }
+  objective(t) {
+    if (this.objTxt._v === t) return;
+    const prev = this.objTxt._v || ''; this._txt(this.objTxt, t); this._cls(this.obj, 'empty', !t);
+    // compte à rebours : même texte au chiffre près, le bandeau reste ouvert sans se rouvrir à chaque seconde
+    if (prev.replace(/\d+/g, '') !== t.replace(/\d+/g, '') || !this.obj.classList.contains('mini')) { this.objT = 6; this._cls(this.obj, 'mini', false); }
+  }
   banner(t) { this.ban.textContent = t; this.ban.classList.remove('show'); void this.ban.offsetWidth; this.ban.classList.add('show'); }
   toast(t) { this.toastEl.textContent = t; this.toastEl.classList.add('show'); this.toastT = 1.8; }
   hurt(n) { this.vigA = Math.min(0.85, this.vigA + n / 40); }
@@ -27,21 +50,40 @@ export class HUD {
   _sty(el, p, v) { const k = '_s' + p; if (el[k] !== v) { el[k] = v; el.style[p] = v; } }
   update(g) {
     const h = g.hero; const dt = 1 / Math.max(30, this.fps);
+    const playing = g.state === 'play' && !h.dead;
     this._sty(this.hp, 'transform', `scaleX(${Math.max(0, h.hp / HERO.hp).toFixed(3)})`); // composité, sans mise en page
     this._cls(this.hp, 'low', h.hp < 35);
     this._txt(this.hpTxt, String(Math.ceil(h.hp)));
     this._txt(this.ammo, h.reloading > 0 ? '…' : String(h.ammo));
     this._txt(this.res, String(h.reserve));
     this._cls(this.ammo, 'empty', h.ammo === 0);
-    const st = h.dead ? '' : h.hidden ? 'À couvert' : Math.abs(h.lean) > 0.3 ? 'Penché' : '';
-    this._txt(this.badge, st); this._cls(this.badge, 'show', !!st);
-    // boutons gardés sous le pouce pendant l'action (grisés) : un second appui ne tombe pas sur le stick de visée
-    this._cls(this.slideBtn, 'show', g.state === 'play' && !h.dead); this._cls(this.slideBtn, 'busy', !!h.slide);
-    this._cls(this.reloadBtn, 'show', h.ammo < h.W.mag && h.reserve > 0 && !h.dead); this._cls(this.reloadBtn, 'busy', h.reloading > 0);
+    // bouclier : couvert plein (à couvert) ou partiel (penché) ; remplace le badge texte
+    this._cls(this.shield, 'on', !h.dead && !!h.hidden); this._cls(this.shield, 'half', !h.dead && !h.hidden && Math.abs(h.lean) > 0.3);
+    // carte arme : icône et balles du chargeur
     this._txt(this.wname, h.W.name);
-    const other = h.weapon === 'pistol' ? 'shotgun' : 'pistol', canSwitch = g.state === 'play' && !h.dead && h.inv[other].owned;
-    this._cls(this.wBtn, 'show', canSwitch);
-    if (canSwitch) this._txt(this.wBtn, other === 'shotgun' ? 'Canon scié' : 'Pistolet');
+    if (this.wico._w !== h.weapon) { this.wico._w = h.weapon; this.wico.setAttribute('href', '#i-' + h.weapon); }
+    if (this._mag !== h.W.mag) { this._mag = h.W.mag; this.bullets.innerHTML = '<i></i>'.repeat(h.W.mag); this._bul = [...this.bullets.children]; this._shown = -1; }
+    const shown = h.reloading > 0 ? 0 : h.ammo;
+    if (this._shown !== shown) { this._shown = shown; this._bul.forEach((el, i) => el.classList.toggle('e', i >= shown)); }
+    // panneau d'action
+    this._cls(this.act, 'show', playing);
+    this._cls(this.wP, 'show', true); this._cls(this.wS, 'show', !!h.inv.shotgun?.owned);
+    this._cls(this.wP, 'sel', h.weapon === 'pistol'); this._cls(this.wS, 'sel', h.weapon === 'shotgun');
+    this._cls(this.reloadBtn, 'off', h.ammo >= h.W.mag || h.reserve <= 0); this._cls(this.reloadBtn, 'busy', h.reloading > 0);
+    this._cls(this.slideBtn, 'busy', !!h.slide);
+    const lureOk = playing && (h.held || h.lures > 0), lk = h.held ? h.held : 'petard';
+    this._cls(this.lureBtn, 'off', !lureOk);
+    if (this.lureIco._k !== lk) { this.lureIco._k = lk; this.lureIco.setAttribute('href', '#i-' + lk); }
+    this._txt(this.lureTxt, h.held ? THROWN[h.held].name : h.lures > 1 ? `Pétard ×${h.lures}` : h.lures ? 'Pétard' : 'Vide');
+    const mk = h.meleeW ? h.meleeW.kind : 'crosse';
+    if (this.meleeIco._k !== mk) { this.meleeIco._k = mk; this.meleeIco.setAttribute('href', '#i-' + mk); }
+    this._txt(this.meleeTxt, h.meleeW ? `${MELEE[mk].name} ${h.meleeW.dur}` : MELEE.crosse.name);
+    // repères des pouces : masqués quand le stick correspondant est posé ; aides effacées après quelques secondes
+    const st = g.input?.sticks || {};
+    this._cls(this.ghostL, 'off', !!st.L || !playing); this._cls(this.ghostR, 'off', !!st.R || !playing);
+    if (this.hintT > 0 && playing) this.hintT -= dt;
+    this._cls(this.ui, 'hints', this.hintT > 0 && playing);
+    if (this.objT > 0) { this.objT -= dt; if (this.objT <= 0) this._cls(this.obj, 'mini', true); }
     let boss = null, bd = 18; // Colosse éveillé à moins de 18 m : barre de vie en haut de l'écran
     for (const e of g.enemies) if (!e.dead && e.C?.noRagdoll && e.state !== 'dormant') { const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z); if (d < bd) { bd = d; boss = e; } }
     this._cls(this.boss, 'show', !!boss); if (boss) this._sty(this.bossFill, 'transform', `scaleX(${Math.max(0, boss.hp / (boss.hp0 || boss.C.hp)).toFixed(3)})`);
@@ -61,18 +103,15 @@ export class HUD {
     const nz = g.horde ? g.horde.meter : 0; // jauge de bruit : pleine, la horde envoie des coureurs
     this._cls(this.noise, 'show', nz > 0.04 && !h.dead); this._cls(this.noise, 'hot', nz > 0.7);
     this._sty(this.noiseFill, 'transform', `scaleX(${nz.toFixed(2)})`);
-    const playing = g.state === 'play' && !h.dead, lureOk = playing && (h.held || h.lures > 0);
-    this._cls(this.lureBtn, 'show', lureOk); if (lureOk) this._txt(this.lureBtn, h.held ? `Lancer ${THROWN[h.held].name.toLowerCase()}` : h.lures > 1 ? `Pétard ×${h.lures}` : 'Pétard');
-    this._cls(this.pauseBtn, 'show', g.state === 'play');
-    this._cls(this.meleeBtn, 'show', playing); if (playing) this._txt(this.meleeBtn, h.meleeW ? `${MELEE[h.meleeW.kind].name} ${h.meleeW.dur}` : 'Frapper');
+    this._cls(this.pauseBtn, 'show', g.state === 'play'); this._cls(this.gearBtn, 'show', g.state === 'play');
     let alive = 0; for (const e of g.enemies) if (!e.dead && e.encounter?.started) alive++;
-    this._txt(this.count, alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : '');
+    this._txt(this.count, alive ? `${alive} hostile${alive > 1 ? 's' : ''}` : ''); this._cls(this.countPill, 'show', alive > 0);
     this.vigA = Math.max(0, this.vigA - dt * 0.9);
     const low = h.hp < 35 && !h.dead ? 0.25 + 0.12 * Math.sin(performance.now() / 180) : 0;
     this._sty(this.vig, 'opacity', Math.max(this.vigA, low).toFixed(2));
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toastEl.classList.remove('show'); }
     this.dbgT -= dt;
-    if (this.dbgT <= 0) {
+    if (this.perf && this.dbgT <= 0) {
       const s = g.stats();
       this._txt(this.dbg, `${Math.round(this.fps)} fps · phys ${s.physMs.toFixed(1)} ms · ${s.bodies} corps`);
       this.dbgT = 0.5;

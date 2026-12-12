@@ -34,7 +34,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if (game) { game.fx.setPixelRatio(renderer.getPixelRatio()); game.sun.castShadow = shadows; game.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
-    $('btnQuality').textContent = quality === 'low' ? 'Qualité : économie' : 'Qualité : haute';
+    $('btnQuality').textContent = $('btnQuality2').textContent = quality === 'low' ? 'Qualité : économie' : 'Qualité : haute';
   };
 
   const audio = new Audio();
@@ -90,9 +90,9 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
 
   // Pause (D-40) : bouton ❚❚, Échap ou P, Start à la manette ; automatique quand la page passe en arrière-plan
   let paused = false;
-  const setPause = (on) => {
+  const setPause = (on, title = 'Pause') => {
     if (on === paused || (on && game?.state !== 'play')) return;
-    paused = on; $('pause').classList.toggle('show', on);
+    paused = on; $('pause').classList.toggle('show', on); $('pauseTitle').textContent = title;
     if (on) { $('pauseInfo').textContent = `${LEVELS[cur].name} · difficulté ${game.D.label.toLowerCase()}`; audio.ctx?.suspend?.(); }
     else { audio.ctx?.resume?.(); input.consume(); input.fireHeld = false; last = performance.now(); }
   };
@@ -185,24 +185,32 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     if (cur + 1 >= LEVELS.length) return;
     cur++; renderLevels(); game.start(LEVELS[cur]); hud.hideEnd(); last = performance.now();
   });
-  $('btnQuality').addEventListener('click', () => {
+  const toggleQuality = () => {
     quality = quality === 'low' ? 'high' : 'low';
     try { localStorage.setItem('apo.quality', quality); } catch { /* stockage indisponible */ }
     applyQuality();
-  });
+  };
+  $('btnQuality').addEventListener('click', toggleQuality); $('btnQuality2').addEventListener('click', toggleQuality);
+  // réglages en jeu (roue crantée) : perfs à l'écran, masquées par défaut (D-43)
+  const perfLabel = () => { $('btnPerf').textContent = hud.perf ? 'Perfs : oui' : 'Perfs : non'; };
+  hud.setPerf(store.get('apo.perf', '0') === '1' || !!new URLSearchParams(location.search).get('bench')); perfLabel();
+  $('btnPerf').addEventListener('click', () => { hud.setPerf(!hud.perf); store.set('apo.perf', hud.perf ? '1' : '0'); perfLabel(); });
   const press = (el, fn) => {
     el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
     el.addEventListener('mousedown', (e) => { e.stopPropagation(); fn(); });
   };
   press($('btnReload'), () => { input.reloadTap = true; });
-  press($('btnWeapon'), () => { input.switchTap = true; });
+  press($('btnWpistol'), () => { input.switchTap = true; input.switchTo = 'pistol'; });
+  press($('btnWshotgun'), () => { input.switchTap = true; input.switchTo = 'shotgun'; });
+  press($('btnGear'), () => setPause(true, 'Réglages'));
   press($('btnSlide'), () => { input.slideTap = true; });
   press($('btnLure'), () => { input.lureTap = true; });
   press($('btnMelee'), () => { input.meleeTap = true; });
   press($('btnPause'), () => setPause(true));
-  const vibeLabel = () => { $('btnVibe').textContent = vibrationOn() ? 'Vibration : oui' : 'Vibration : non'; };
+  const vibeLabel = () => { $('btnVibe').textContent = $('btnVibe2').textContent = vibrationOn() ? 'Vibration : oui' : 'Vibration : non'; };
   vibeLabel();
-  $('btnVibe').addEventListener('click', () => { setVibration(!vibrationOn()); vibeLabel(); vibrate(40); });
+  const toggleVibe = () => { setVibration(!vibrationOn()); vibeLabel(); vibrate(40); };
+  $('btnVibe').addEventListener('click', toggleVibe); $('btnVibe2').addEventListener('click', toggleVibe);
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); game?.resize(); });
   document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) setPause(true); else if (!paused) audio.ctx?.resume?.(); }); // arrière-plan : pause
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud.toast('Affichage perdu, rechargement…'); });

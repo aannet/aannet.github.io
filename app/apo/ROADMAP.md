@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.29.0 : HUD v2 (maquettes d'Alec, paysage et portrait), roulade au double tap, roue de réglages, écrans cachés qui ne captent plus les touchers
 - [x] v0.28.0 : accueil indépendant du chargement (niveau construit au clic sur Jouer), accueil en paysage, banc par niveau, Colosse lisible (anneau rouge, carrure, pas lourds) et flèche hors champ
 
 ## M3 — Campagne courte ✅
@@ -100,7 +101,7 @@
 - [ ] Glissade au sol (clips Slide de UAL2) à la place de la roulade
 
 ### 3. Présentation (D-41)
-- [ ] Refonte du HUD : lisibilité au pouce, hiérarchie des infos (santé, munitions, objectif, jauge de bruit, boutons contextuels), placement portrait et paysage, cohérence visuelle avec la direction artistique
+- [x] Refonte du HUD, v0.29.0 (D-43). Reste à régler au ressenti sur S23 : lisibilité au pouce, hiérarchie des infos (santé, munitions, objectif, jauge de bruit, boutons contextuels), placement portrait et paysage, cohérence visuelle avec la direction artistique
 - [ ] Refonte du sound design : sons échantillonnés (CC0) à la place du procédural, ambiances par niveau, zombies et spéciaux reconnaissables à l'oreille, spatialisation, mixage (tirs, impacts, musique de tension)
 - [ ] Masquage des objets entre la caméra et le héros
 

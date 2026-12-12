@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.28.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.29.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Mesures et retours d'Alec sur S23 : banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Mesures et retours d'Alec sur S23 : HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-43 | 2026-12-12 | HUD v2 d'après les maquettes d'Alec (`docs/hud-v2.md`) : cartes santé et arme, objectif à boussole, panneau Tir / Jet / Frappe à icônes, roue de réglages (qualité, vibration, perfs masquées par défaut), aides qui s'effacent, jauge de bruit et Colosse conservés ; portrait gardé, panneau d'action replié contre le bord droit ; roulade au double tap avec bouton de secours | Refonte du HUD (D-41) ; go d'Alec sur les trois points | Actée, livrée (v0.29.0) |
 | D-42 | 2026-12-12 | L'accueil ne construit plus de niveau : le niveau choisi n'est construit qu'au clic sur « Jouer » (message de chargement) ; retour au menu = jeu à l'arrêt | Retour d'Alec : l'accueil ramait et ne répondait plus à moitié pendant la construction du niveau en fond | Actée, livrée (v0.28.0) |
 | D-41 | 2026-12-12 | Ajouter au plan une refonte du HUD et une refonte du sound design (sons échantillonnés à la place du procédural, ambiances, spatialisation, mixage) | Demande d'Alec | Actée, à planifier (ROADMAP, priorité 3) |
 | D-40 | 2026-12-12 | Bouton pause ; trois difficultés (facile, moyen = réglages actuels, difficile) qui jouent sur les Coureurs et sur d'autres paramètres : seuil et grâce de la horde, pétards au départ, dégâts reçus, PV des ennemis, munitions, précision des pillards, fréquence des bonds | Demande d'Alec | Actée, livrée (v0.27.0) |
@@ -116,6 +117,28 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-12 — v0.29.0 : HUD v2
+
+- **Go d'Alec** sur les trois points ouverts : variante portrait avec le panneau d'action replié à droite, roulade au double tap avec garde-fous et bouton de secours, roue crantée (qualité, vibration, perfs).
+- **Livré** (D-43) :
+  - icônes SVG originales (`src/icons.js`, 25 symboles : 2 armes à feu, pétard, 6 objets à lancer, 5 armes de mêlée, interface) ;
+  - colonne gauche : carte santé avec bouclier de couvert (remplace le badge « À couvert »), pastille des hostiles, carte arme avec icône et balles du chargeur, jauge de bruit ;
+  - objectif à boussole, réduit en pastille après 6 s ; un compte à rebours ne le rouvre pas à chaque seconde ;
+  - panneau d'action : cartes d'arme à sélection directe, Recharger permanent (grisé chargeur plein), roulade de secours, Jet (objet tenu sinon pétards, « Vide » grisé), Frappe (arme et durabilité, sinon crosse) ;
+  - roue crantée : écran de pause titré « Réglages », avec qualité, vibration et perfs ; perfs masquées par défaut ;
+  - repères des pouces (stick au repos, réticule) et aides aux 3 premiers lancements, effacées après 10 s.
+- **Écarts assumés avec la maquette** : seuils « 25-45 % » remplacés par « pousse plus loin pour tirer » ; Recharger à 44 px de haut ; en portrait, panneau entre ~45 et 80 % de la hauteur (portée du pouce, champ avant dégagé) au lieu de 18-35 %.
+- **Bug corrigé en passant** : l'accueil caché (opacité 0) gardait ses boutons actifs (`pointer-events:auto`). En jeu, un toucher dans leur zone tombait sur Difficulté, Qualité, Vibration ou Bibliothèque au lieu du stick. Les écrans cachés passent en `visibility:hidden`.
+- **Tests** : nouveau `hud.py` (double tap, tap simple, reprise du stick, taps espacés, double tap + glisser, cartes d'arme, icônes Jet / Frappe, roue, perfs, aides). Les gestes utilisent une horloge d'événements simulée, car SwiftShader rend à ~10 fps.
+- **Perf** : HUD 100 % DOM, aucun draw call ajouté, pas de `backdrop-filter` ; écritures filtrées comme avant.
+- **Outillage** : `run-tests.sh` masquait les échecs (sortie coupée à deux lignes, code de sortie toujours nul). Il garde maintenant le journal complet de chaque test (`/tmp/apo-test-<test>.log`), signale un échec (code non nul, trace Python, erreur de page, verdict KO) et finit sur « tout est vert » ou la liste des échecs. Ce masquage cachait `switch`, cassé depuis la v0.28.0 (il supposait un niveau construit à l'accueil) ; corrigé.
+
+### 2026-12-12 — Analyse de la maquette HUD v2
+
+- **Reçu** : maquette de HUD d'Alec, en paysage (`docs/hud-v2-maquette.jpg`).
+- **Analyse** : `docs/hud-v2.md`. Écart avec le HUD actuel, éléments absents de la maquette (jauge de bruit, Colosse), points de vigilance (doublon de l'arme active, place réelle sur S23, cibles tactiles, double tap, coût du flou), découpage en 8 étapes pour une v0.29.0.
+- **En attente d'Alec** (D-43, proposée) : portrait ou paysage seul, roulade au double tap, contenu de la roue crantée.
 
 ### 2026-12-12 — v0.28.0 : accueil découplé, banc niveau 3, Colosse lisible
 

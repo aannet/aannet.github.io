@@ -30,8 +30,13 @@ export class Input {
     const R = 58;
     const els = { L: this._stickEl('L'), R: this._stickEl('R') };
     const wait = { L: [], R: [] }; // doigts posés sur un côté déjà pris : le plus ancien reprend le stick quand l'autre se lève
-    const grab = (side, id, x, y) => {
-      this.sticks[side] = { id, ox: x, oy: y };
+    // Roulade au double tap sur le côté gauche (D-43) : un tap bref et immobile, puis un second appui dans les 260 ms.
+    // La roulade part quand ce second doigt glisse (dans sa direction) ou se lève (droit devant). Reprendre le stick
+    // après l'avoir tenu ne compte pas : le premier appui doit durer moins de 220 ms et bouger de moins de 14 px.
+    let lastTap = null;
+    const grab = (side, id, x, y, now = performance.now()) => { // now : horodatage de l'événement, insensible aux frames lentes
+      this.sticks[side] = { id, ox: x, oy: y, x0: x, y0: y, t0: now, far: 0 };
+      if (side === 'L' && lastTap && now - lastTap.t < 260 && Math.hypot(x - lastTap.x, y - lastTap.y) < 60) { this.sticks.L.dbl = true; lastTap = null; }
       const { base, knob } = els[side];
       base.style.left = x - R + 'px'; base.style.top = y - R + 'px';
       base.classList.add('on'); knob.style.transform = 'translate(0,0)';
@@ -43,7 +48,7 @@ export class Input {
       for (const t of e.changedTouches) {
         const side = t.clientX < innerWidth * 0.5 ? 'L' : 'R';
         if (this.sticks[side]) { wait[side].push({ id: t.identifier, x: t.clientX, y: t.clientY }); continue; }
-        grab(side, t.identifier, t.clientX, t.clientY);
+        grab(side, t.identifier, t.clientX, t.clientY, e.timeStamp);
       }
       this.usingMouse = false;
       e.preventDefault();
@@ -56,6 +61,8 @@ export class Input {
           if (!s || s.id !== t.identifier) continue;
           let dx = t.clientX - s.ox, dy = t.clientY - s.oy;
           const d = Math.hypot(dx, dy);
+          s.far = Math.max(s.far, Math.hypot(t.clientX - s.x0, t.clientY - s.y0));
+          if (s.dbl && d > 20) { s.dbl = false; this.slideTap = true; } // double tap puis glisser : roulade dans la direction du glisser
           if (d > R) { // le stick suit le doigt au-delà du rayon
             s.ox += dx * (1 - R / d); s.oy += dy * (1 - R / d);
             dx = t.clientX - s.ox; dy = t.clientY - s.oy;
@@ -76,9 +83,13 @@ export class Input {
           if (!s || s.id !== t.identifier) continue;
           this.sticks[side] = null;
           els[side].base.classList.remove('on');
+          if (side === 'L') {
+            if (s.dbl) this.slideTap = true; // double tap sans glisser : roulade droit devant
+            else lastTap = e.timeStamp - s.t0 < 220 && s.far < 14 ? { t: e.timeStamp, x: s.x0, y: s.y0 } : null;
+          }
           const v = side === 'L' ? this.move : this.aim;
           v.x = 0; v.y = 0;
-          const w = wait[side].shift(); if (w) grab(side, w.id, w.x, w.y); // le doigt resté posé prend le relais
+          const w = wait[side].shift(); if (w) grab(side, w.id, w.x, w.y, e.timeStamp); // le doigt resté posé prend le relais
         }
       }
     };
