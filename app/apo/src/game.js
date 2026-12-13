@@ -296,7 +296,8 @@ export class Game {
     for (const e of this.enemies) if (!e.gone && !e.dead && this.inView(e.pos, 3)) vis.push(e); // même marge que les ombres portées (v0.35.1)
     this._crowdT = (this._crowdT || 0) + SHADOWS.every;
     const want = this.crowd ? vis.length > SHADOWS.calm : vis.length > SHADOWS.crowd;
-    if (want !== !!this.crowd && this._crowdT >= SHADOWS.hold) { this.crowd = want; this._crowdT = 0; this._applyPR(); } // pas de bascule plus d'une fois par 3 s
+    // v0.36.1 : entrer en foule vite (0,6 s), en sortir lentement (3 s) ; avant, 3 s dans les deux sens, et chaque début de partie restait 3 s au calme
+    if (want !== !!this.crowd && this._crowdT >= (want ? SHADOWS.enter : SHADOWS.hold)) { this.crowd = want; this._crowdT = 0; this._applyPR(); }
     if (!this.crowd) { for (const e of this.enemies) e.shadowOk = true; return; }
     for (const e of vis) e._d2 = (e.pos.x - h.pos.x) ** 2 + (e.pos.z - h.pos.z) ** 2;
     vis.sort((a, b) => a._d2 - b._d2);

@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.36.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.36.1, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -124,6 +124,12 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — Banc v0.36.0, v0.36.1
+
+- **Banc d'Alec** (S23, v0.36.0, niveau 3, 891×411, z 270, ×1,2 en fin de passe) : N=30 58,4 fps, p95 20,8 ms, 6,2 % > 20 ms, rendu CPU 8,6 ms, 6 ombres ; N=60 59,6 fps, 8,4 %, 9,2 ms, 13 ombres ; N=100 57,0 fps, p95 24,8 ms, 12,7 %, logique 3,6 ms, rendu CPU 11,3 ms, 667 k tri, 20 ombres. À-coups à 100 : CPU 20,4 contre 14,1 ms, rendu +3,4.
+- **Lecture** : 20 ombres en moyenne à 100 zombies au lieu de 10 au plus : la bascule en foule demandait 3 s dans les deux sens, et chaque passe repart d'une partie neuve, donc ~3 s au calme sur 8 s de mesure (ombres pour tous, ×1,5). Mesure biaisée, gains de D-50 non lisibles.
+- **v0.36.1** : entrée en foule après 0,6 s, retour au calme après 3 s au moins. Vérifié en local : 100 zombies dans la halle, 10 ombres dès la première seconde.
 
 ### 2026-12-13 — v0.36.0 : résolution en foule, squelettes au loin
 
