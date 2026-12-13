@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Banc du niveau 3 dans la halle (v0.34.0), puis choix des travaux de perf ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Arbitrage d'Alec sur les travaux de perf (D-49, proposée) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-49 | 2026-12-13 | Travaux de perf d'après le banc de la halle : 1) ombres réelles pour les ~10 zombies les plus proches, disque de contact pour les autres ; 2) animation à mi-régime au-delà de 20 m et hors champ ; 3) chasse aux à-coups périodiques (6 à 7 % de frames > 20 ms à 10 ms de CPU) ; plus tard : modèle allégé pour les lointains, voire animation sur GPU | Banc v0.34.3 : 40 fps à 100 zombies, ~23 ms de CPU par frame | Proposée |
 | D-48 | 2026-12-13 | Deux armes : fusil d'assaut (automatique) et lance-roquettes (munitions rares, réserve plafonnée à 4) ; filet de munitions sur les zombies abattus quand le stock est bas | Proposition d'Alec après un niveau 3 terminé à sec (0 munition, 120 zombies restants) | Actée, livrée (v0.33.0) |
 | D-47 | 2026-12-13 | Ombre d'un toit peinte au sol (projetée selon le soleil) plutôt que portée par la carte d'ombre ; disque d'ombre de contact sous les personnages | Retour d'Alec : dans la halle, les ombres des personnages se confondaient avec celle du toit | Actée, livrée (v0.32.0) |
 | D-46 | 2026-12-12 | Le moteur garantit des apparitions atteignables (déplacement hors obstacle) et ramène les derniers restants d'un objectif chiffré ; les vagues d'une phase « tenir » viennent en embuscade autour du héros, hors champ | Retours d'Alec sur le niveau 3 : zombie coincé dans un obstacle, halle déserte | Actée, livrée (v0.31.0) |
@@ -122,6 +123,19 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — Premier banc fiable dans la halle
+
+- **Banc d'Alec** (S23, v0.34.3, niveau 3, 806×269, z 270, préchauffe 3,9 s) :
+
+  | N | fps | p95 | > 20 ms | logique | rendu CPU | phys | draws | tri | pic |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 30 | 59,4 | 20,5 ms | 6,1 % | 1,7 ms | 7,8 ms | 0,3 ms | 139 | 453 k | 32 ms |
+  | 60 | 59,9 | 20,9 ms | 7,1 % | 2,8 ms | 9,6 ms | 0,6 ms | 177 | 719 k | 59 ms |
+  | 100 | 40,0 | 62,1 ms | 45,3 % | 6,2 ms | 15,9 ms | 1,1 ms | 206 | 889 k | 107 ms |
+
+- **Lecture** : à 100 zombies le CPU dépasse le budget (6,2 + 15,9 + 1,1 ≈ 23 ms pour 16,7). Le rendu coûte ~0,12 ms par zombie de plus, surtout en animation des squelettes et en double passe (couleur + ombre) ; ~6 k triangles par zombie et par frame, passe d'ombre comprise. La logique double entre 60 et 100. À 30 et 60, le CPU tient (10 à 13 ms) mais 6 à 7 % des frames dépassent 20 ms : des à-coups périodiques sans lien avec la foule. Plus de pic d'apparition (32 à 107 ms) : la préchauffe fait son travail.
+- **Proposition** (D-49, proposée) : voir le registre ; gain attendu de 1 et 2 : 4 à 6 ms par frame à 100 zombies, soit de quoi revenir vers 55-60 fps.
 
 ### 2026-12-13 — v0.34.3 : le banc mesurait en partie l'ancien niveau
 

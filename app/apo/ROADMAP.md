@@ -91,13 +91,16 @@
 ### 1. Mesurer et arbitrer (Alec, sur S23)
 - [x] Banc niveau 1 sur la v0.27.1 : 59,9 fps à 60 zombies, 46,7 fps à 100 ; logique 3,0 ms (10,4 ms en v0.24.0), le rendu CPU (9,5 ms, 815 k triangles, 222 draw calls) est devenu le goulot
 - [x] Banc niveau 3 sur la v0.33.0 : en réalité mesuré au début du niveau (bug du banc) : 59,8 fps à 100, p95 20,7 ms, rendu CPU 10,5 ms, mais pic de 5 s au premier rendu
-- [ ] Banc niveau 3 sur la v0.34.0, dans la halle : `?bench=1&level=3`
+- [x] Banc niveau 3 dans la halle (v0.34.3, z 270) : 59,4 / 59,9 / 40,0 fps à 30 / 60 / 100 ; CPU ~23 ms à 100 zombies
 - [ ] Jouer les lots 1 à 3 et les trois difficultés : rythme des Coureurs, bonds, nuage, endurance du Colosse
 - [ ] Arbitrer la mécanique du bruit (`docs/mecanique-bruit.md`, D-38 proposée)
 - [ ] Stress test de 80 corps dynamiques, réglage fin de la caméra, équilibrage (dégâts, munitions)
 
 ### 1 bis. Performance (le rendu est le goulot depuis la v0.27.1)
-- [ ] C2 des revues : LOD des personnages lointains et proxy d'ombre
+- [ ] (D-49, proposée) Ombres réelles pour les ~10 zombies les plus proches, disque de contact pour les autres
+- [ ] (D-49, proposée) Animation à mi-régime au-delà de 20 m et hors champ
+- [ ] (D-49, proposée) Chasse aux à-coups périodiques (6-7 % de frames > 20 ms à faible charge)
+- [ ] Plus tard : modèle allégé pour les zombies lointains, voire animation sur GPU (C2 des revues)
 - [ ] Coût de l'herbe dans le banc (`?grass=0` pour comparer)
 
 ### 2. Gameplay
