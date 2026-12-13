@@ -4,6 +4,8 @@ const P = 'M6 9h40l3 2v6H28l-1.6 2.6 2.8 1.1-.9 2.3-3.2-1.3L22 29h-9l3.4-11H9l-3
 const S = {
   pistol: ['0 0 64 32', `<path d="${P}"/><path d="M46 10h4v3h-4z"/>`],
   shotgun: ['0 0 64 32', '<path d="M2 10h38v3H2zm0 4h38v3H2z"/><path d="M40 8h6l13 5 3 7-3 2-11-4h-3l-3 7h-6l3-8h1z"/><path d="M31 18h3l-1 4h-3z"/>'],
+  rifle: ['0 0 64 32', '<path d="M2 12l9-1h3l2-2h22l2 1h14v3H42l-1 1H30l-2 1-3 9-5-1 2-7h-3l-2 2-4 1-1-1H11L3 16z"/><path d="M28 16h5l1 9-4 1z"/><path d="M40 11h3v-2h2v2h1v2h-6z"/>'],
+  rpg: ['0 0 64 32', '<path d="M4 13h40v5H4z"/><path d="M44 11.5l8-1.5 10 5.5-10 5.5-8-1.5z"/><path d="M18 18h4l-1 7h-3zm9 0h4l-1 5h-3z"/><path d="M2 12h3v7H2z"/>'],
   petard: ['0 0 24 24', '<path d="M4 17.5l8.5-8.5 3.5 3.5L7.5 21z"/><path d="M14.5 9.5c.8-2.4 2.6-3.6 4.5-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="20" cy="4.5" r="1.8"/><path d="M20 1v1.5M23 4.5h-1.5M22.2 2.3l-1 1" stroke="currentColor" stroke-width="1.2"/>'],
   brique: ['0 0 24 24', '<path fill-rule="evenodd" d="M2 7h20v10H2zm0 4.6h20v.8H2zM11.6 7h.8v4.6h-.8zM6.6 12.4h.8V17h-.8zm10 0h.8V17h-.8z"/>'],
   parpaing: ['0 0 24 24', '<path fill-rule="evenodd" d="M2 6h20v12H2zm3 3h5.5v6H5zm8.5 0H19v6h-5.5z"/>'],

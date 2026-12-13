@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.33.0 : fusil d'assaut, lance-roquettes, munitions du niveau 3 rééquilibrées, filet de munitions
 - [x] v0.32.0 : plantes recentrées (décor flottant au-dessus de l'escalier), Bondisseur adouci, ombres lisibles sous la halle
 - [x] v0.31.0 : niveau 3, apparitions sorties des obstacles, halle peuplée, embuscades, retardataires rappelés, escalier sans décor flottant
 - [x] v0.30.0 : objectifs chiffrés « Restants : n », objectif affiché en entier, plein écran à la reprise, Colosse plus coriace avec charge

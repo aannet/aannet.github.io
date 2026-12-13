@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.32.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.33.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Mesures et retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Mesures et retours d'Alec sur S23 : équilibrage du niveau 3 avec les deux nouvelles armes, ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-48 | 2026-12-13 | Deux armes : fusil d'assaut (automatique) et lance-roquettes (munitions rares, réserve plafonnée à 4) ; filet de munitions sur les zombies abattus quand le stock est bas | Proposition d'Alec après un niveau 3 terminé à sec (0 munition, 120 zombies restants) | Actée, livrée (v0.33.0) |
 | D-47 | 2026-12-13 | Ombre d'un toit peinte au sol (projetée selon le soleil) plutôt que portée par la carte d'ombre ; disque d'ombre de contact sous les personnages | Retour d'Alec : dans la halle, les ombres des personnages se confondaient avec celle du toit | Actée, livrée (v0.32.0) |
 | D-46 | 2026-12-12 | Le moteur garantit des apparitions atteignables (déplacement hors obstacle) et ramène les derniers restants d'un objectif chiffré ; les vagues d'une phase « tenir » viennent en embuscade autour du héros, hors champ | Retours d'Alec sur le niveau 3 : zombie coincé dans un obstacle, halle déserte | Actée, livrée (v0.31.0) |
 | D-44 | 2026-12-12 | Colosse : 850 PV, plus vif, et une charge (signal 0,9 s, 7 m/s, à terre au contact, esquivable à la roulade, sonné × 1,5 contre un mur) ; recharge réglée par difficulté | Retour d'Alec : « un peu trop simple en moyen » | Actée, livrée (v0.30.0) |
@@ -121,6 +122,19 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.33.0 : fusil d'assaut, lance-roquettes, munitions du niveau 3
+
+- **Retour d'Alec** : niveau 3 mal équilibré, à 0 munition avec 120 zombies restants ; il propose un fusil d'assaut et un lance-roquettes à munitions très limitées.
+- **Bilan chiffré avant correction** (moyen) : environ 270 ennemis au niveau 3 (210 placés, 54 en embuscade, plus les appels de la horde), soit ~19 000 PV, Colosse compris. Munitions disponibles : ~190 balles de pistolet (6 700 dégâts) et ~40 salves de canon scié (5 600 au mieux). Il manquait environ 40 % de dégâts, avant même les tirs ratés.
+- **Livré** (D-48) :
+  - fusil d'assaut et lance-roquettes, voir README et `docs/systeme-tir-joueur.md` (section 7 bis) ;
+  - niveau 3 : fusil avant le barrage (z 66), lance-roquettes à l'entrée de la halle (z 204, 1 + 1 roquette), 2 roquettes plus loin (avenue, parvis), 9 chargeurs de fusil, 2 boîtes de balles de plus ;
+  - pillards : chargeur de fusil dans le butin si le héros a le fusil ;
+  - filet de munitions : un zombie abattu lâche parfois des munitions, plus souvent quand le stock est bas.
+- **Budget après correction** : ~360 balles de fusil (9 400), ~210 de pistolet (7 300), ~40 salves (5 600), 4 roquettes (un groupe chacune), plus le filet (16 objets pour 60 zombies abattus à sec, au test). Environ 22 000 à 24 000 dégâts pour ~19 000 PV.
+- **HUD** : cartes d'arme deux par ligne (la 3e et la 4e passent dessous), munitions totales en coin, carte grisée à sec ; balles du fusil en petit dans la carte arme.
+- **Tests** : nouveau `weapons.py` (rafale de fusil, dispersion qui s'ouvre puis se referme, roquette sur un groupe de 4, héros hors du souffle indemne, cycle Tab, cartes, filet de munitions).
 
 ### 2026-12-13 — v0.32.0 : décor de l'escalier, Bondisseur, ombres de la halle
 

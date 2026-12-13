@@ -3,7 +3,7 @@ import { RAPIER } from './physics.js';
 import { meleeMesh } from './thrown.js';
 import { PICKUPS } from './pickups.js';
 import { makeCharacter, Animator } from './assets.js';
-import { G, groups, HERO, WALKER, RAIDER, WEAPONS, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN, BLOATER, LEAPER, BRUTE } from './config.js';
+import { G, groups, HERO, WALKER, RAIDER, WEAPONS, WEAPON_ORDER, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN, BLOATER, LEAPER, BRUTE } from './config.js';
 import { vibrate } from './haptics.js';
 const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
@@ -89,7 +89,9 @@ export class Hero extends Actor {
   constructor(game, x, z) {
     super(game, 'hero', x, z, { member: G.HERO, filter: G.STATIC | G.COVER | G.ENEMY | G.PROP, layered: true });
     this.weapon = 'pistol';
-    this.inv = { pistol: { owned: true, ammo: HERO.mag, reserve: Math.round(HERO.reserve * game.D.ammo) }, shotgun: { owned: false, ammo: 0, reserve: 0 } };
+    this.inv = { pistol: { owned: true, ammo: HERO.mag, reserve: Math.round(HERO.reserve * game.D.ammo) } };
+    for (const k of WEAPON_ORDER) if (k !== 'pistol') this.inv[k] = { owned: false, ammo: 0, reserve: 0 };
+    this.bloom = 0;
     this.hp = HERO.hp;
     this.fireCd = 0; this.reloading = 0; this.aimDir = new THREE.Vector3(0, 0, 1);
     this.peeking = false; this.hidden = false; this.nearCover = null;
@@ -186,7 +188,7 @@ export class Hero extends Actor {
   set reserve(v) { this.inv[this.weapon].reserve = v; }
   get W() { return WEAPONS[this.weapon]; }
   switchWeapon(name = null) {
-    const next = name || (this.weapon === 'pistol' ? 'shotgun' : 'pistol');
+    const own = WEAPON_ORDER.filter((k) => this.inv[k].owned), next = name || own[(own.indexOf(this.weapon) + 1) % own.length]; // Tab / Y : arme possédée suivante
     if (next === this.weapon || !this.inv[next].owned || this.dead) return;
     this.weapon = next; this.reloading = 0; this.fireCd = 0.3;
     if (this.char.guns) for (const [k, m] of Object.entries(this.char.guns)) m.visible = k === next;
@@ -219,7 +221,7 @@ export class Hero extends Actor {
         if (p) this.aimDir.set(p.x - this.pos.x, 0, p.z - this.pos.z).normalize();
       } else if (Math.hypot(input.aim.x, input.aim.y) > 0.2) this.aimDir.set(-input.aim.x, 0, input.aim.y).normalize();
     }
-    this.fireCd -= dt;
+    this.fireCd -= dt; if (this.fireCd < -0.08) this.bloom = Math.max(0, this.bloom - dt * 0.09); // dispersion du fusil : se referme hors rafale
 
     // Recharge
     if (this.reloading > 0) {
@@ -412,18 +414,35 @@ export class Hero extends Actor {
 
   fire() {
     if (this.weapon === 'shotgun') return this.fireShotgun();
-    const g = this.game;
-    this.fireCd = this.W.fireDelay; this.ammo--; this.shots++;
+    if (this.weapon === 'rpg') return this.fireRocket();
+    const g = this.game, W = this.W, rifle = this.weapon === 'rifle';
+    this.fireCd = W.fireDelay; this.ammo--; this.shots++;
     const { origin, dir } = this.aimSolution();
-    dir.x += rnd(-0.01, 0.01); dir.z += rnd(-0.01, 0.01); dir.normalize();
+    const sp = rifle ? W.spread + this.bloom : 0.01; // fusil : la rafale ouvre la dispersion, qui se referme dès qu'on lâche
+    if (rifle) this.bloom = Math.min(W.bloomMax, this.bloom + W.bloom);
+    dir.x += rnd(-sp, sp); dir.z += rnd(-sp, sp); dir.normalize();
     const hit = g.phys.raycast(origin, dir, this.W.range, groups(0xffff, G.STATIC | G.COVER | G.ENEMY | G.PROP | G.DEBRIS | G.GROUND), null, this.shotFilter());
     const end = hit ? hit.point : origin.clone().addScaledVector(dir, this.W.range);
-    g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); g.audio.shot(); vibrate(12);
-    g.horde.noise(this.pos.x, this.pos.z, 1);
-    this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 2.2, once: true });
+    g.fx.tracer(origin, end); g.fx.muzzle(origin, dir); if (rifle) g.audio.rifle(); else g.audio.shot(); vibrate(rifle ? 8 : 12);
+    g.horde.noise(this.pos.x, this.pos.z, W.noise || 1);
+    this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: rifle ? 3 : 2.2, once: true });
     this.upperBackT = 0.14;
-    g.fx.shake = Math.max(g.fx.shake, 0.08);
-    if (hit) g.resolveHit(hit, dir, this.W.damage, this);
+    g.fx.shake = Math.max(g.fx.shake, rifle ? 0.06 : 0.08);
+    if (hit) g.resolveHit(hit, dir, W.damage, this);
+  }
+
+  // Roquette : projectile visible (src/rockets.js), explose au premier contact ou en bout de portée.
+  fireRocket() {
+    const g = this.game, W = this.W;
+    this.fireCd = W.fireDelay; this.ammo--; this.shots++;
+    const { origin, dir } = this.aimSolution();
+    g.rockets.launch(origin, dir, this);
+    g.fx.muzzle(origin, dir, true); g.audio.rocket(); vibrate(60);
+    g.horde.noise(this.pos.x, this.pos.z, 1.5); // le départ ; l'explosion fait le reste
+    g.fx.shake = Math.max(g.fx.shake, 0.3);
+    this.move(-dir.x * 0.2, -dir.z * 0.2);
+    this.anim.play('U', 'shoot', { fade: 0.03, restart: true, speed: 1.1, once: true });
+    this.upperBackT = 0.3;
   }
 
   // Salve de plombs : chaque plomb est un raycast ; les plombs qui touchent un même ennemi sont cumulés
@@ -854,6 +873,7 @@ export class Raider extends Enemy {
   die(dir, explosive, power = 0) {
     super.die(dir, explosive, power);
     const loot = this.gun === 'shotgun' ? ['shells', 'shells'] : ['ammo'];
+    if (this.game.hero.inv.rifle?.owned && Math.random() < 0.6) loot.push('rammo'); // v0.33.0 : le fusil se nourrit aussi sur les pillards
     if (this.gun === 'shotgun' && !this.game.hero.inv.shotgun.owned) loot.unshift('shotgun');
     if (Math.random() < 0.3) loot.push('med');
     if (Math.random() < 0.35) loot.push('lure'); // pétards des pillards

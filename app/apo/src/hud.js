@@ -1,4 +1,4 @@
-import { VERSION, HERO, MELEE, THROWN } from './config.js';
+import { VERSION, HERO, MELEE, THROWN, WEAPON_ORDER } from './config.js';
 import { iconSprite } from './icons.js';
 
 // HUD DOM : tout le texte est posé en textContent.
@@ -12,7 +12,7 @@ export class HUD {
     this.vig = this.$('vignette'); this.dbg = this.$('debug'); this.hm = this.$('hitmark');
     this.boss = this.$('boss'); this.bossArrow = this.$('bossArrow'); this._bv = null; this.bossFill = this.$('bossfill'); this.noise = this.$('noise'); this.noiseFill = this.$('noisefill');
     this.pauseBtn = this.$('btnPause'); this.gearBtn = this.$('btnGear');
-    this.act = this.$('act'); this.wP = this.$('btnWpistol'); this.wS = this.$('btnWshotgun');
+    this.act = this.$('act'); this.wBtn = Object.fromEntries(WEAPON_ORDER.map((k) => [k, [this.$('btnW' + k), this.$('wq' + k)]]));
     this.lureBtn = this.$('btnLure'); this.lureIco = this.$('lureIco'); this.lureTxt = this.$('lureTxt');
     this.meleeBtn = this.$('btnMelee'); this.meleeIco = this.$('meleeIco'); this.meleeTxt = this.$('meleeTxt');
     this.shield = this.$('shield'); this.slideBtn = this.$('btnSlide'); this.reloadBtn = this.$('btnReload');
@@ -62,13 +62,15 @@ export class HUD {
     // carte arme : icône et balles du chargeur
     this._txt(this.wname, h.W.name);
     if (this.wico._w !== h.weapon) { this.wico._w = h.weapon; this.wico.setAttribute('href', '#i-' + h.weapon); }
-    if (this._mag !== h.W.mag) { this._mag = h.W.mag; this.bullets.innerHTML = '<i></i>'.repeat(h.W.mag); this._bul = [...this.bullets.children]; this._shown = -1; }
+    if (this._mag !== h.W.mag) { this._mag = h.W.mag; this.bullets.classList.toggle('dense', h.W.mag > 12); this.bullets.innerHTML = '<i></i>'.repeat(h.W.mag); this._bul = [...this.bullets.children]; this._shown = -1; }
     const shown = h.reloading > 0 ? 0 : h.ammo;
     if (this._shown !== shown) { this._shown = shown; this._bul.forEach((el, i) => el.classList.toggle('e', i >= shown)); }
     // panneau d'action
     this._cls(this.act, 'show', playing);
-    this._cls(this.wP, 'show', true); this._cls(this.wS, 'show', !!h.inv.shotgun?.owned);
-    this._cls(this.wP, 'sel', h.weapon === 'pistol'); this._cls(this.wS, 'sel', h.weapon === 'shotgun');
+    for (const k of WEAPON_ORDER) { // cartes des armes possédées, munitions totales en coin, grisée à sec
+      const [b, q] = this.wBtn[k], s = h.inv[k], n = s.ammo + s.reserve;
+      this._cls(b, 'show', s.owned); this._cls(b, 'sel', h.weapon === k); this._cls(b, 'dry', s.owned && n === 0); if (s.owned) this._txt(q, String(n));
+    }
     this._cls(this.reloadBtn, 'off', h.ammo >= h.W.mag || h.reserve <= 0); this._cls(this.reloadBtn, 'busy', h.reloading > 0);
     this._cls(this.slideBtn, 'busy', !!h.slide);
     const lureOk = playing && (h.held || h.lures > 0), lk = h.held ? h.held : 'petard';

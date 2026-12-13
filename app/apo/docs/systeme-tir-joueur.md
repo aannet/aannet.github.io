@@ -101,6 +101,22 @@ Le raycast touche le décor fixe, les couverts, les ennemis, les accessoires, le
 - Une salve qui touche compte une seule touche pour la précision.
 - Recul du héros de 0,14 m, secousse 0,32, vibration de 48 ms. Bruit d'intensité 1,8.
 
+## 7 bis. Fusil d'assaut et lance-roquettes (v0.33.0)
+
+| | Fusil d'assaut (`rifle`) | Lance-roquettes (`rpg`) |
+|---|---|---|
+| Chargeur | 30 | 1 |
+| Cadence | 0,1 s (automatique en tir maintenu) | 0,9 s |
+| Dégâts | 26 par balle | explosion : 280 × (0,35 + 0,65 × proximité), rayon 5,8 m |
+| Portée | 45 m | 60 m (roquette à 30 m/s) |
+| Rechargement | 1,9 s | 2,3 s |
+| Dispersion | 0,008, + 0,003 par coup jusqu'à 0,03, se referme hors rafale (`hero.bloom`) | aucune (direction d'`aimSolution`) |
+| Bruit | 1,4 | 1,5 au départ, puis 3,2 à l'explosion |
+
+- Le fusil passe par `fire()` (hitscan, comme le pistolet). Le lance-roquettes passe par `fireRocket()` : la roquette est un projectile de `src/rockets.js`, raycast à chaque pas sur la distance parcourue, explosion via `game.explode(point, WEAPONS.rpg)`. Le héros prend 70 × (1 − distance / rayon) s'il est dans le souffle.
+- Réserve de roquettes plafonnée à 4 (`maxReserve`) : une roquette au sol n'est pas ramassable au-delà.
+- Changement d'arme : Tab / Y = arme possédée suivante dans `WEAPON_ORDER` ; 1 à 4 au clavier ; une carte par arme possédée dans le HUD.
+
 ## 8. Résolution d'un impact (`game.resolveHit` puis `game.hitEnemy`)
 
 - **Ennemi** : `hitEnemy(actor, point, normale, dir, dégâts, options)`.

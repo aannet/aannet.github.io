@@ -132,6 +132,27 @@ export const shotgunParts = (() => {
   return { steel: mergeGeometries(steel), wood: mergeGeometries(wood) };
 })();
 const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a3a22 });
+// fusil d'assaut (v0.33.0) : boîtier, canon, chargeur courbe, crosse ; même axe que le pistolet (+Y local = canon)
+export const rifleParts = (() => {
+  const steel = [], poly = [];
+  const rec = new THREE.BoxGeometry(0.06, 0.34, 0.08); rec.translate(0, 0.1, 0.01); steel.push(rec);
+  const bar = new THREE.CylinderGeometry(0.014, 0.014, 0.3, 8); bar.translate(0, 0.42, 0.03); steel.push(bar);
+  const mag = new THREE.BoxGeometry(0.04, 0.07, 0.15); mag.rotateX(0.3); mag.translate(0, 0.12, -0.09); steel.push(mag);
+  const hand = new THREE.BoxGeometry(0.07, 0.18, 0.07); hand.translate(0, 0.3, 0.01); poly.push(hand);
+  const grip = new THREE.BoxGeometry(0.04, 0.05, 0.11); grip.rotateX(-0.3); grip.translate(0, -0.02, -0.06); poly.push(grip);
+  const stock = new THREE.BoxGeometry(0.05, 0.22, 0.09); stock.translate(0, -0.17, -0.01); poly.push(stock);
+  return { steel: mergeGeometries(steel), poly: mergeGeometries(poly) };
+})();
+// lance-roquettes : tube sur l'épaule (le long de +Y local), ogive à l'avant, poignée
+export const rpgParts = (() => {
+  const tube = [], head = [];
+  const t = new THREE.CylinderGeometry(0.05, 0.05, 0.95, 10); t.translate(0, 0.18, 0.09); tube.push(t);
+  const gr = new THREE.BoxGeometry(0.04, 0.05, 0.12); gr.rotateX(-0.3); gr.translate(0, -0.01, -0.02); tube.push(gr);
+  const w = new THREE.ConeGeometry(0.075, 0.2, 10); w.translate(0, 0.75, 0.09); head.push(w);
+  const w2 = new THREE.CylinderGeometry(0.075, 0.05, 0.08, 10); w2.translate(0, 0.62, 0.09); head.push(w2);
+  return { tube: mergeGeometries(tube), head: mergeGeometries(head) };
+})();
+const oliveMat = new THREE.MeshLambertMaterial({ color: 0x4a5236 }), headMat = new THREE.MeshLambertMaterial({ color: 0x6b6e5a });
 
 // Fabrique de personnage. kind: 'hero' | 'raider' | 'zombie'
 function zombieOutfit(look) {
@@ -210,7 +231,8 @@ export function makeCharacter(assets, kind, female = false, look = null, pool = 
       const sg = new THREE.Group(); sg.add(new THREE.Mesh(shotgunParts.steel, gunMat), new THREE.Mesh(shotgunParts.wood, woodMat));
       sg.position.copy(gun.position); sg.rotation.copy(gun.rotation); sg.visible = false; sg.traverse((o) => { o.castShadow = true; });
       bones.hand_r.add(sg);
-      guns = { pistol: gun, shotgun: sg };
+      const mk = (parts) => { const gr = new THREE.Group(); for (const [geo, mat] of parts) gr.add(new THREE.Mesh(geo, mat)); gr.position.copy(gun.position); gr.rotation.copy(gun.rotation); gr.visible = false; gr.traverse((o) => { o.castShadow = true; }); bones.hand_r.add(gr); return gr; };
+      guns = { pistol: gun, shotgun: sg, rifle: mk([[rifleParts.steel, gunMat], [rifleParts.poly, gunMat]]), rpg: mk([[rpgParts.tube, oliveMat], [rpgParts.head, headMat]]) };
     }
   }
   root.updateMatrixWorld(true);

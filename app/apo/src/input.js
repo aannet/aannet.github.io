@@ -109,6 +109,8 @@ export class Input {
       if (e.code === 'KeyR') this.reloadTap = true;
       if (e.code === 'Digit1') { this.switchTap = true; this.switchTo = 'pistol'; }
       else if (e.code === 'Digit2') { this.switchTap = true; this.switchTo = 'shotgun'; }
+      else if (e.code === 'Digit3') { this.switchTap = true; this.switchTo = 'rifle'; }
+      else if (e.code === 'Digit4') { this.switchTap = true; this.switchTo = 'rpg'; }
       else if (e.code === 'Tab' && !inMenu()) { this.switchTap = true; this.switchTo = null; e.preventDefault(); }
       if (e.code === 'KeyE') this.slideTap = true;
       if (e.code === 'Escape' || e.code === 'KeyP') this.onPause?.(); // pause

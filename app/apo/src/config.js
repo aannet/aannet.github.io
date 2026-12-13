@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.32.0';
+export const VERSION = '0.33.0';
 
 const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -22,7 +22,11 @@ export const HERO = {
 export const WEAPONS = {
   pistol: { name: 'Pistolet', mag: 12, fireDelay: 0.2, damage: 35, reloadTime: 1.3, range: 40, pellets: 1, pickup: 12 },
   shotgun: { name: 'Canon scié', mag: 2, fireDelay: 0.42, damage: 15, reloadTime: 1.45, range: 18, pellets: 9, spread: 0.065, falloff: [6, 18], pickup: 4 },
+  // v0.33.0 (proposition d'Alec) : fusil d'assaut automatique, dispersion qui s'ouvre en rafale ; lance-roquettes à munitions rares.
+  rifle: { name: "Fusil d'assaut", mag: 30, fireDelay: 0.1, damage: 26, reloadTime: 1.9, range: 45, pellets: 1, spread: 0.008, bloom: 0.003, bloomMax: 0.03, pickup: 30, start: 30, noise: 1.4 },
+  rpg: { name: 'Lance-roquettes', mag: 1, fireDelay: 0.9, reloadTime: 2.3, range: 60, speed: 30, radius: 5.8, damage: 280, heroDamage: 70, impulse: 12, pickup: 1, start: 1, maxReserve: 4, noise: 3.2 },
 };
+export const WEAPON_ORDER = ['pistol', 'shotgun', 'rifle', 'rpg'];
 export const WALKER = { hp: 70, speed: 1.15, attackRange: 1.15, damage: 14, attackTime: 1.8, hitAt: 0.75 };
 // Coureur : infecté frais, rapide (sous le sprint du héros), fragile ; après une attaque il recule un instant (fenêtre de tir)
 export const RUNNER = { hp: 45, speed: 3.3, attackRange: 1.15, damage: 10, attackTime: 1.25, hitAt: 0.5, recoil: 0.7 };

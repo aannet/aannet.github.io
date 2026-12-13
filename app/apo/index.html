@@ -57,7 +57,7 @@ body.menu #ui{visibility:hidden}
 #wname{margin-left:6px;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
 #wico{display:block;width:84px;height:42px;fill:var(--ink);margin:2px 0 0 4px}
 #bullets{position:absolute;right:9px;bottom:20px;display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:2px;max-width:46px}
-#bullets i{width:5px;height:11px;border-radius:2px 2px 1px 1px;background:#d9b46a}#bullets i.e{background:rgba(236,229,216,.16)}
+#bullets i{width:5px;height:11px;border-radius:2px 2px 1px 1px;background:#d9b46a}#bullets.dense{max-width:62px;gap:1px}#bullets.dense i{width:3px;height:8px}#bullets i.e{background:rgba(236,229,216,.16)}
 #wcard small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 #coverBadge{display:none}
 #noise{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);opacity:0;transition:opacity .25s}
@@ -94,9 +94,10 @@ body.menu #ui{visibility:hidden}
 .lab{font-size:15px;letter-spacing:.08em;text-transform:uppercase;line-height:1}
 .tir{display:grid;grid-template-columns:auto auto;align-items:end;gap:6px 8px;margin-top:8px}
 .tir .lab{color:var(--ink)}.tir .lab2{justify-self:end;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
-.wsel{grid-column:1/3;display:flex;gap:6px;padding:5px}
+.wsel{grid-column:1/3;display:grid;grid-template-columns:repeat(2,auto);gap:6px;padding:5px;justify-content:start} /* 2 armes par ligne : la 3e et la 4e passent dessous */
 .wbtn{pointer-events:auto;position:relative;width:70px;height:62px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px;background:rgba(236,229,216,.04);color:var(--ink);border:1px solid var(--line);border-radius:5px;font:600 12px 'Saira Extra Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;touch-action:none}
 .wbtn.show{display:flex}.wbtn svg{width:50px;height:25px;fill:currentColor}
+.wbtn i{position:absolute;left:5px;top:3px;font-style:normal;font-size:10px;color:var(--dim);letter-spacing:0}.wbtn.dry{opacity:.45}
 .wbtn.sel{background:rgba(236,229,216,.13);border-color:rgba(236,229,216,.6)}.wbtn.sel::after{content:'';position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--jet)}
 .trow{grid-column:1/3;display:flex;gap:8px;align-items:center}
 .pbtn{pointer-events:auto;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;color:var(--ink);font:600 14px 'Saira Extra Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;touch-action:none}
@@ -171,7 +172,7 @@ body.menu #ui{visibility:hidden}
   <div id="act">
     <svg class="arc" viewBox="0 0 260 300" aria-hidden="true"><path d="M150 4A200 200 0 0 0 150 296" fill="none" stroke="rgba(236,229,216,.28)" stroke-width="1.5"/></svg>
     <div class="tir"><span class="lab cond">Tir</span><span class="lab2 cond">Sélection arme</span>
-      <div class="wsel card"><button class="wbtn" id="btnWpistol" aria-label="Pistolet"><svg><use href="#i-pistol"/></svg>Pistolet</button><button class="wbtn" id="btnWshotgun" aria-label="Canon scié"><svg><use href="#i-shotgun"/></svg>Canon scié</button></div>
+      <div class="wsel card"><button class="wbtn" id="btnWpistol" aria-label="Pistolet"><i id="wqpistol"></i><svg><use href="#i-pistol"/></svg>Pistolet</button><button class="wbtn" id="btnWshotgun" aria-label="Canon scié"><i id="wqshotgun"></i><svg><use href="#i-shotgun"/></svg>Canon scié</button><button class="wbtn" id="btnWrifle" aria-label="Fusil d'assaut"><i id="wqrifle"></i><svg><use href="#i-rifle"/></svg>Fusil</button><button class="wbtn" id="btnWrpg" aria-label="Lance-roquettes"><i id="wqrpg"></i><svg><use href="#i-rpg"/></svg>Roquettes</button></div>
       <div class="trow"><button class="pbtn card" id="btnReload"><svg class="ico"><use href="#i-reload"/></svg>Recharger</button></div>
     </div>
     <button class="pbtn card" id="btnSlide" aria-label="Roulade"><svg class="ico"><use href="#i-roll"/></svg></button>

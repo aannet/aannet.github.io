@@ -240,7 +240,11 @@ export default {
   doors: { gate: { kit: 'slidingGate', x: 0, z: 279.5, y: GATE, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } },
   bench: { x: 0, z: 410 }, // banc de horde : le parvis, prairies et façades (pire cas de rendu)
   grass: { count: 190, seed: 31, dry: 0.35, open: 0.5 },
-  pickups: [['shotgun', 1.6, 4], ['lure', -6.4, 96], ['lure', 8, 290], ['lure', -5, 236],
+  // v0.33.0 (équilibrage, « 0 munition pour 120 zombies ») : fusil d'assaut avant le barrage, lance-roquettes à l'entrée de la halle,
+  // 2 roquettes plus loin (avenue, parvis), 9 chargeurs de fusil, 2 boîtes de balles de plus ; et le filet de sécurité de Game._ammoAssist.
+  pickups: [['shotgun', 1.6, 4], ['rifle', 3.5, 66], ['rammo', -9.5, 100], ['rammo', 10, 150], ['rpg', -3, 204], ['rammo', 6, 216], ['rammo', -10, 240],
+    ['rammo', 10, 284], ['rocket', -4, 330], ['rammo', 5, 352], ['rammo', -9, 382], ['rocket', 6, 394], ['rammo', -4, 416], ['rammo', 9, 432], ['ammo', 6, 110], ['ammo', -6, 340],
+    ['lure', -6.4, 96], ['lure', 8, 290], ['lure', -5, 236],
     ['m_hache', 5, 20], ['t_brique', -5, 44], ['t_bonbonne', -4, 112], ['m_batte', 6, 150], ['t_extincteur', 6, 200], ['t_bouteille', -6, 250], ['m_barre', 4, 296], ['t_parpaing', -5, 330], ['t_pot', 3, 400], ['ammo', -6.4, 12], ['shells', 6.4, 30], ['ammo', -6.4, 58], ['med', 6.4, 84],
     ['ammo', -12, 126], ['shells', 12, 131], ['med', -10.6, 134.5], ['ammo', 9, 162], ['shells', -9, 176],
     ['ammo', -8, 200], ['shells', 8, 214], ['med', 0, 230], ['ammo', -8, 244], ['shells', 8, 250], ['ammo', 0, 266], ['med', -15, 270],

@@ -140,6 +140,10 @@ export class FX {
     this.decal(p.x, p.z, rnd(2.6, 3.4));
     this.shake = Math.max(this.shake, 0.6);
   }
+  trail(p, dir) { // traînée de roquette : flamme à l'arrière, fumée qui reste
+    this.add.emit(new THREE.Vector3(p.x - dir.x * 0.35, p.y - dir.y * 0.35, p.z - dir.z * 0.35), v.set(rnd(-0.3, 0.3), rnd(-0.2, 0.3), rnd(-0.3, 0.3)), COL.fire, rnd(0.12, 0.2), rnd(0.08, 0.14), { grav: 0, grow: -0.5 });
+    if (Math.random() < 0.7) this.norm.emit(new THREE.Vector3(p.x - dir.x * 0.5, p.y, p.z - dir.z * 0.5), v.set(rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2)), COL.smoke, rnd(0.25, 0.4), rnd(0.9, 1.4), { grav: 0.1, grow: 1.6, alpha: 0.55 });
+  }
   carFire(p, k = 1) { // voiture en feu : flammes larges, fumée noire épaisse
     if (this.add.n > this.add.max * 0.55) return; // les feux d'ambiance laissent la place aux tirs et aux explosions
     if (Math.random() < 0.9 * k) this.add.emit(new THREE.Vector3(p.x + rnd(-0.8, 0.8), p.y + rnd(0, 0.4), p.z + rnd(-0.8, 0.8)), v.set(rnd(-0.3, 0.3), rnd(1.2, 2.4), rnd(-0.3, 0.3)), Math.random() < 0.5 ? COL.fire : COL.spark, rnd(0.35, 0.7), rnd(0.35, 0.7), { grav: 0.6, grow: -0.6 });

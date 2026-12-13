@@ -11,6 +11,7 @@ import { Terrain } from './terrain.js';
 import { PSXKit } from './psxkit.js';
 import { Hero, ENEMIES } from './actors.js';
 import { Thrown } from './thrown.js';
+import { Rockets } from './rockets.js';
 import { Hazards } from './hazards.js';
 import { DIFFICULTY } from './config.js';
 import { Horde } from './horde.js';
@@ -107,6 +108,7 @@ export class Game {
     if (!this.charPool) { this.charPool = new CharPool(this.assets); this.charPool.prewarm(16); } // réserve de zombies, gardée d'un niveau à l'autre
     this.horde?.dispose(); this.horde = new Horde(this); // bruit, appels de Coureurs, leurres
     this.thrown?.dispose(); this.thrown = new Thrown(this); // objets lancés (lot 2)
+    this.rockets?.dispose(); this.rockets = new Rockets(this); // roquettes (v0.33.0)
     this.hazards?.dispose(); this.hazards = new Hazards(this); // nuages toxiques (lot 3)
     this.hero = new Hero(this, def.start.x, def.start.z);
     this.hero.yaw = def.start.yaw || 0;
@@ -273,7 +275,7 @@ export class Game {
     this.ragdolls.update(dt);
     this.director.update(dt);
     if (this.state === 'play') this.horde.update(dt);
-    this.thrown.update(dt); this.hazards.update(dt);
+    this.thrown.update(dt); this.rockets.update(dt); this.hazards.update(dt);
   }
 
   _camera(dt) {
@@ -345,16 +347,16 @@ export class Game {
     }
   }
 
-  explode(p) {
-    this.fx.explosion(p); this.audio.explosion(); this.horde.noise(p.x, p.z, 3);
-    this.dest.blast(p, BARREL.radius, BARREL.impulse);
+  explode(p, X = BARREL) { // X : baril par défaut, ou roquette (WEAPONS.rpg : radius, damage, heroDamage, impulse)
+    this.fx.explosion(p); this.audio.explosion(); this.horde.noise(p.x, p.z, X.noise || 3);
+    this.dest.blast(p, X.radius, X.impulse);
     for (const e of this.enemies) {
       if (e.dead) continue;
       const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
-      if (d > BARREL.radius) continue;
-      const k = 1 - d / BARREL.radius;
+      if (d > X.radius) continue;
+      const k = 1 - d / X.radius;
       const away = _v.set(e.pos.x - p.x, 0, e.pos.z - p.z).normalize().clone(), was = !e.dead;
-      e._byHero = true; e.damage(BARREL.damage * (0.35 + 0.65 * k), away, true);
+      e._byHero = true; e.damage(X.damage * (0.35 + 0.65 * k), away, true);
       // le souffle laisse aussi du sang : gerbe et flaque à l'endroit où le zombie est pris
       const at = new THREE.Vector3(e.pos.x, e.pos.y + 0.9, e.pos.z);
       if (was && e.dead) { this.fx.kill(at, away); this.fx.splash(at, away, 1.2); } else if (!e.dead) this.fx.splash(at, away, 0.7);
@@ -362,13 +364,24 @@ export class Game {
     }
     const h = this.hero;
     const dh = Math.hypot(h.pos.x - p.x, h.pos.z - p.z);
-    if (dh < BARREL.radius) h.damage(BARREL.heroDamage * (1 - dh / BARREL.radius), p);
+    if (dh < X.radius) h.damage(X.heroDamage * (1 - dh / X.radius), p);
     else if (dh < 16) vibrate([90 - dh * 4, 30, 50 - dh * 2]);
     this.navDirty = true;
   }
 
   onEnemyKilled(e) { if (e._byHero) this.kills++; // seules les éliminations du héros (tir, mêlée, objet, explosion) comptent
+    if (e.kind === 'zombie' && e._byHero) this._ammoAssist(e);
     if (e.kind === 'zombie') this.audio.groan(0, 0.08); }
+  // Filet de sécurité (v0.33.0) : un zombie abattu lâche parfois des munitions pour une arme possédée ; la chance monte quand le stock
+  // total est bas (balles et cartouches converties en « coups ») : on ne reste plus à sec face à 120 zombies.
+  _ammoAssist(e) {
+    const h = this.hero, inv = h.inv;
+    const shots = (inv.pistol.ammo + inv.pistol.reserve) + (inv.shotgun.ammo + inv.shotgun.reserve) * 3 + (inv.rifle.owned ? (inv.rifle.ammo + inv.rifle.reserve) * 0.75 : 0);
+    const p = (shots < 15 ? 0.22 : shots < 40 ? 0.1 : 0.03) * this.D.ammo;
+    if (Math.random() > p) return;
+    const opts = ['ammo']; if (inv.shotgun.owned) opts.push('shells'); if (inv.rifle.owned) opts.push('rammo', 'rammo');
+    this.dropLoot(e.pos.x, e.pos.z, [opts[(Math.random() * opts.length) | 0]]);
+  }
   onHeroHurt(n, from) { this.hud.hurt(n); this.audio.hurt(); this.fx.shake = Math.max(this.fx.shake, 0.25); }
   onHeroDead() { if (this.state !== 'play') return; this.state = 'dead'; this.after(1.6, () => { if (this.state === 'dead') this.hud.showEnd(false, this); }); }
   // Minuteur en temps de jeu (remplace setTimeout) : purgé au changement de partie, jamais appelé sur un niveau déchargé
