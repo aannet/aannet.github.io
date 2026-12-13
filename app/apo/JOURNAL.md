@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-50 | 2026-12-13 | Suite perf : A) résolution ×1,5 → ×1,2 en mode foule (même déclencheur que les ombres) ; B) squelettes des ennemis lointains recalculés seulement quand leur animation l'est (30 / 15 Hz) | Bancs v0.35.1 à ×1,5 et ×1 : la part GPU des à-coups est confirmée, le CPU reste près du budget à 100 zombies | Proposée |
 | D-49 | 2026-12-13 | Travaux de perf d'après le banc de la halle : 1) budget d'ombres seulement en foule (plus de 16 ennemis à l'écran : ombres réelles pour les 10 plus proches, disque de contact pour les autres ; sinon ombres normales) ; 2) animation à mi-régime au-delà de 20 m ; 3) relevé des à-coups dans le banc, puis correction ; plus tard : modèle allégé, animation sur GPU | Banc v0.34.3 : 40 fps à 100 zombies ; Alec : garder un rendu de qualité quand il y a peu de zombies à l'écran, la simplification ne se remarque qu'en foule | Actée, livrée (v0.35.0) |
 | D-48 | 2026-12-13 | Deux armes : fusil d'assaut (automatique) et lance-roquettes (munitions rares, réserve plafonnée à 4) ; filet de munitions sur les zombies abattus quand le stock est bas | Proposition d'Alec après un niveau 3 terminé à sec (0 munition, 120 zombies restants) | Actée, livrée (v0.33.0) |
 | D-47 | 2026-12-13 | Ombre d'un toit peinte au sol (projetée selon le soleil) plutôt que portée par la carte d'ombre ; disque d'ombre de contact sous les personnages | Retour d'Alec : dans la halle, les ombres des personnages se confondaient avec celle du toit | Actée, livrée (v0.32.0) |
@@ -123,6 +124,23 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — Bancs v0.35.1 : résolution ×1,5 contre ×1
+
+- **Banc d'Alec**, niveau 3, z 270 (S23) :
+
+  | N | rendu | fps | p95 | > 20 ms | logique | rendu CPU | tri | ombres | à-coups : CPU lent / normal, en hausse |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 30 | ×1,5 | 59,8 | 20,1 ms | 5,2 % | 1,7 ms | 7,3 ms | 438 k | 6 | 15,4 / 8,6 ; rendu +3,8, ennemis +1,3 |
+  | 60 | ×1,5 | 55,6 | 28,2 ms | 14,8 % | 3,7 ms | 10,1 ms | 553 k | 9 | 22,8 / 12,1 ; rendu +7,2, ennemis +2,0 |
+  | 100 | ×1,5 | 57,9 | 23,9 ms | 14,9 % | 2,8 ms | 11,2 ms | 575 k | 10 | 19,8 / 12,9 ; rendu +6,1 |
+  | 30 | ×1 | 58,1 | 20,6 ms | 7,5 % | 2,4 ms | 8,3 ms | 474 k | 8 | 19,4 / 10,0 ; physique +4,9, rendu +2,2 |
+  | 60 | ×1 | 59,7 | 20,3 ms | 5,6 % | 2,7 ms | 9,3 ms | 569 k | 10 | 16,2 / 11,7 ; rendu +1,9 |
+  | 100 | ×1 | 59,8 | 21,8 ms | 10,0 % | 3,0 ms | 9,9 ms | 601 k | 11 | 16,4 / 12,4 ; rendu +2,7 |
+
+  (×1,5 mesuré en 806×269, ×1 en 891×411 : tailles d'écran différentes.)
+- **Lecture** : le budget d'ombres tient (10-11 ombres réelles à 100). Le double pas physique a disparu des frames lentes à 100 zombies. À ×1, les à-coups de rendu sont divisés par deux (+6,1 → +2,7 ms) et les frames lentes passent de 15 % à 10 % : une partie des à-coups vient de la carte graphique. Le reste vient du CPU : à 100 zombies, une frame normale coûte déjà 12,4 à 12,9 ms pour 16,7 ms de budget, dont ~10-11 ms de rendu, surtout le recalcul et l'envoi des squelettes.
+- **Proposition** : D-50 (proposée), voir le registre.
 
 ### 2026-12-13 — Banc v0.35.0 dans la halle, v0.35.1
 
