@@ -25,7 +25,7 @@ export function installBench(game, { restart }) {
   let busy = false;
   const runSeq = async (ns) => {
     if (busy) return; busy = true;
-    for (const n of ns) { lines.push(fmt(await run(game, n, restart, (s) => show(s)))); show(); }
+    for (const n of ns) { lines.push(fmt(await run(game, n, restart, (s) => show(s)))); lines[0] = header(); show(); } // en-tête relu : préchauffe de la dernière passe
     busy = false;
   };
   for (const n of [30, 60, 100]) btn(String(n), () => runSeq([n]));
@@ -43,8 +43,8 @@ function header() {
   const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'GPU inconnu';
   const lv = +new URLSearchParams(location.search).get('level') || 1;
-  const pw = window.__apo?.lastPrewarm;
-  return `APO v${VERSION} · niveau ${lv} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)}${pw ? ` · préchauffe ${pw.ms} ms (${pw.textures} textures)` : ''}`;
+  const pw = window.__apo?.lastPrewarm; // lu au moment du rapport (après la préchauffe de la dernière passe)
+  return `APO v${VERSION} · niveau ${lv} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)}${pw ? ` · préchauffe ${pw.ms} ms (${pw.textures} textures, ${pw.programs} shaders)` : ''}`;
 }
 
 const sleepFrames = (pred) => new Promise((res) => { const f = () => (pred() ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
@@ -55,7 +55,7 @@ async function run(game, n, restart, progress) {
   await sleepFrames(() => game.state === 'play');
   game.director.update = () => {}; // script du niveau suspendu : seuls les marcheurs du banc comptent
   game.horde.on = false; // pas d'appel de horde pendant la mesure
-  const SPOT = game.def.bench || SPOT0;
+  const q = new URLSearchParams(location.search), SPOT = q.get('z') ? { x: +(q.get('x') || 0), z: +q.get('z') } : game.def.bench || SPOT0; // &x=…&z=… : point au choix
   const h = game.hero; h.damage = () => {};
   const y = game.terrain.heightAt(SPOT.x, SPOT.z) + h.y0;
   // v0.34.0 : position logique aussi (sans elle, le pas suivant ramenait le héros au départ : tous les bancs tournaient au début du niveau)
@@ -72,11 +72,12 @@ async function run(game, n, restart, progress) {
   // apparition : pic de frame mesuré sur les 30 frames qui suivent
   let spike = 0, frames = 0;
   BENCH.tick = () => { frames++; };
-  const t0 = performance.now();
+  const t0 = performance.now(), prog0 = game.renderer.info.programs?.length || 0;
   spots.forEach(([x, z], i) => game.spawn(['walker', x, z, i % 3 === 0], grp));
   const spawnMs = performance.now() - t0;
   let last = performance.now();
   await new Promise((res) => { BENCH.tick = () => { const now = performance.now(); spike = Math.max(spike, now - last); last = now; if (++frames > 30) res(); }; });
+  const newProg = (game.renderer.info.programs?.length || 0) - prog0; // shaders compilés pendant le pic : s'il y en a, c'est lui
   // chauffe puis mesure
   const S = { dt: [], logic: [], render: [], phys: [], calls: [], tris: [] };
   await new Promise((res) => {
@@ -92,7 +93,7 @@ async function run(game, n, restart, progress) {
   BENCH.tick = null;
   const alive = game.enemies.filter((e) => e.encounter === grp && !e.dead).length;
   window.__apoNoAutoQ = false;
-  return { n: spots.length, alive, spawnMs, spike, where, ...summarize(S) };
+  return { n: spots.length, alive, spawnMs, spike, where, newProg, ...summarize(S) };
 }
 
 const avg = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
@@ -103,5 +104,5 @@ function summarize(S) {
 }
 function fmt(r) {
   const f = (v, d = 1) => v.toFixed(d);
-  return `N=${r.n} (${r.alive} debout, ${r.where}) : ${f(r.fps)} fps · p95 ${f(r.p95)} ms · >20 ms ${f(r.slow * 100)} % · logique ${f(r.logic)} ms · rendu CPU ${f(r.render)} ms · phys ${f(r.phys)} ms · ${Math.round(r.calls)} draws · ${Math.round(r.tris / 1000)} k tri · apparition ${f(r.spawnMs, 0)} ms (pic ${f(r.spike, 0)} ms)`;
+  return `N=${r.n} (${r.alive} debout, ${r.where}) : ${f(r.fps)} fps · p95 ${f(r.p95)} ms · >20 ms ${f(r.slow * 100)} % · logique ${f(r.logic)} ms · rendu CPU ${f(r.render)} ms · phys ${f(r.phys)} ms · ${Math.round(r.calls)} draws · ${Math.round(r.tris / 1000)} k tri · apparition ${f(r.spawnMs, 0)} ms (pic ${f(r.spike, 0)} ms, shaders +${r.newProg})`;
 }

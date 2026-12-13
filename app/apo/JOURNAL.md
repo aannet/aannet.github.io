@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.34.1, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.34.2, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -122,6 +122,12 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.34.2 : banc diagnostique
+
+- **Banc d'Alec** (S23, v0.34.1, niveau 3, 411×694, position x 0 z 232 confirmée) : 59,8 / 59,9 / 59,1 fps ; p95 20,7 / 19,4 / 21,6 ms ; 9 / 4,2 / 10,1 % de frames au-delà de 20 ms ; logique 2,2 à 2,8 ms ; rendu CPU 7,5 à 10 ms ; 143 à 148 draws ; ~400 k triangles ; pic d'apparition 3,5 à 4,2 s. Alec dit ne pas être dans la halle, alors que le héros est à z 232, sous le toit (vérifié en local par capture). À clarifier avec lui.
+- **Pic de ~4 s** : la préchauffe n'a pas suffi. Hypothèse : le programme d'ombre des maillages animés n'est compilé qu'au premier zombie proche (compileAsync ne compile que la couleur, les ombres ne portent que près du champ). La préchauffe pose désormais deux zombies de la réserve devant le héros, visibles et portant ombre, pour un rendu complet.
+- **Diagnostic ajouté au banc** : nombre de shaders compilés pendant la fenêtre du pic (« shaders +n ») ; en-tête relu après chaque passe (durée de préchauffe, textures, shaders) ; point au choix `&x=…&z=…`.
 
 ### 2026-12-13 — v0.34.1 : anti-cache, banc vérifiable
 
