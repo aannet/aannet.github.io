@@ -34,10 +34,18 @@ export function installBench(game, { restart }) {
   // mesures par frame : on enveloppe frame() et render() de cette instance
   const f0 = game.frame.bind(game), r0 = game.render.bind(game);
   game.frame = (dt) => { const t = performance.now(); f0(dt); BENCH.logic = performance.now() - t; };
-  game.render = () => { const t = performance.now(); r0(); BENCH.render = performance.now() - t; const i = game.renderer.info.render; BENCH.calls = i.calls; BENCH.tris = i.triangles; BENCH.tick?.(); };
+  game.prof = new Prof();
+  game.render = () => { const t = performance.now(); r0(); BENCH.render = performance.now() - t; game.prof.seg.rendu = BENCH.render; const i = game.renderer.info.render; BENCH.calls = i.calls; BENCH.tris = i.triangles; BENCH.tick?.(); };
 }
 
 const BENCH = { logic: 0, render: 0, calls: 0, tris: 0, tick: null };
+// Profileur des à-coups (D-49) : temps par poste dans chaque frame (Game.frame / Game.tick appellent mark) ; le banc compare les frames
+// lentes (> 20 ms) aux autres. Si le CPU du jeu ne bouge pas dans les frames lentes, l'à-coup vient d'ailleurs (GC, GPU, compositeur).
+class Prof {
+  constructor() { this.seg = {}; this.t = 0; }
+  start() { this.seg = {}; this.t = performance.now(); }
+  mark(k) { const n = performance.now(); this.seg[k] = (this.seg[k] || 0) + n - this.t; this.t = n; }
+}
 
 function header() {
   const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -83,12 +91,12 @@ async function run(game, n, restart, progress) {
   await new Promise((res) => { BENCH.tick = () => { const now = performance.now(); spike = Math.max(spike, now - last); last = now; if (++frames > 30) res(); }; });
   const newProg = (game.renderer.info.programs?.length || 0) - prog0; // shaders compilés pendant le pic : s'il y en a, c'est lui
   // chauffe puis mesure
-  const S = { dt: [], logic: [], render: [], phys: [], calls: [], tris: [] };
+  const S = { dt: [], logic: [], render: [], phys: [], calls: [], tris: [], seg: [], casters: [] };
   await new Promise((res) => {
     let tStart = performance.now(), prev = tStart;
     BENCH.tick = () => {
       const now = performance.now(), el = (now - tStart) / 1000;
-      if (el > WARM) { S.dt.push(now - prev); S.logic.push(BENCH.logic); S.render.push(BENCH.render); S.phys.push(game.phys?.stepMs || 0); S.calls.push(BENCH.calls); S.tris.push(BENCH.tris); }
+      if (el > WARM) { S.dt.push(now - prev); S.logic.push(BENCH.logic); S.render.push(BENCH.render); S.phys.push(game.phys?.stepMs || 0); S.calls.push(BENCH.calls); S.tris.push(BENCH.tris); S.seg.push({ ...game.prof.seg }); S.casters.push(game.enemies.reduce((k, e) => k + (e._shadowOn ? 1 : 0), 0)); }
       prev = now;
       if ((frames++ & 15) === 0) progress(`N=${n} : ${el < WARM ? 'chauffe' : 'mesure'} ${Math.max(0, Math.ceil(WARM + MEASURE - el))} s`);
       if (el > WARM + MEASURE) res();
@@ -104,10 +112,18 @@ async function run(game, n, restart, progress) {
 const avg = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
 const pct = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * p))] || 0; };
 function summarize(S) {
+  // à-coups : postes en hausse dans les frames lentes par rapport aux frames normales
+  const slowI = [], fastI = []; S.dt.forEach((d, i) => (d > 20 ? slowI : fastI).push(i));
+  const keys = new Set(); S.seg.forEach((o) => Object.keys(o).forEach((k) => keys.add(k)));
+  const mean = (I, k) => I.length ? I.reduce((a, i) => a + (S.seg[i][k] || 0), 0) / I.length : 0;
+  const cpu = (I) => [...keys].reduce((a, k) => a + mean(I, k), 0);
+  const diffs = [...keys].map((k) => [k, mean(slowI, k) - mean(fastI, k)]).sort((a, b) => b[1] - a[1]).filter((d) => d[1] > 0.3).slice(0, 3);
+  const hitch = slowI.length ? { n: slowI.length, cpuSlow: cpu(slowI), cpuFast: cpu(fastI), diffs } : null;
   const fps = 1000 / avg(S.dt);
-  return { fps, p95: pct(S.dt, 0.95), slow: S.dt.filter((d) => d > 20).length / Math.max(1, S.dt.length), logic: avg(S.logic), render: avg(S.render), phys: avg(S.phys), calls: avg(S.calls), tris: avg(S.tris) };
+  return { hitch, casters: avg(S.casters), fps, p95: pct(S.dt, 0.95), slow: S.dt.filter((d) => d > 20).length / Math.max(1, S.dt.length), logic: avg(S.logic), render: avg(S.render), phys: avg(S.phys), calls: avg(S.calls), tris: avg(S.tris) };
 }
 function fmt(r) {
   const f = (v, d = 1) => v.toFixed(d);
-  return `N=${r.n} (${r.alive} debout, ${r.where}) : ${f(r.fps)} fps · p95 ${f(r.p95)} ms · >20 ms ${f(r.slow * 100)} % · logique ${f(r.logic)} ms · rendu CPU ${f(r.render)} ms · phys ${f(r.phys)} ms · ${Math.round(r.calls)} draws · ${Math.round(r.tris / 1000)} k tri · apparition ${f(r.spawnMs, 0)} ms (pic ${f(r.spike, 0)} ms, shaders +${r.newProg})`;
+  return `N=${r.n} (${r.alive} debout, ${r.where}) : ${f(r.fps)} fps · p95 ${f(r.p95)} ms · >20 ms ${f(r.slow * 100)} % · logique ${f(r.logic)} ms · rendu CPU ${f(r.render)} ms · phys ${f(r.phys)} ms · ${Math.round(r.calls)} draws · ${Math.round(r.tris / 1000)} k tri · apparition ${f(r.spawnMs, 0)} ms (pic ${f(r.spike, 0)} ms, shaders +${r.newProg}) · ombres ${f(r.casters, 0)}`
+    + (r.hitch ? `\n   à-coups : ${r.hitch.n} frames > 20 ms, CPU jeu ${f(r.hitch.cpuSlow)} ms contre ${f(r.hitch.cpuFast)} ms` + (r.hitch.diffs.length ? ` ; en hausse : ${r.hitch.diffs.map(([k, d]) => `${k} +${f(d)}`).join(', ')}` : ' ; rien en hausse : hors CPU du jeu (GC, GPU, compositeur)') : '');
 }

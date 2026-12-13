@@ -3,7 +3,7 @@ import { RAPIER } from './physics.js';
 import { meleeMesh } from './thrown.js';
 import { PICKUPS } from './pickups.js';
 import { makeCharacter, Animator } from './assets.js';
-import { G, groups, HERO, WALKER, RAIDER, WEAPONS, WEAPON_ORDER, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN, BLOATER, LEAPER, BRUTE } from './config.js';
+import { G, groups, HERO, WALKER, RAIDER, WEAPONS, WEAPON_ORDER, ANIM_LOD, RUNNER, SCREAMER, HORDE, ARMORED, MELEE, THROWN, BLOATER, LEAPER, BRUTE } from './config.js';
 import { vibrate } from './haptics.js';
 const gauss = () => { let u = 0; for (let i = 0; i < 3; i++) u += Math.random(); return (u - 1.5) / 0.5; }; // approx. normale
 
@@ -58,13 +58,15 @@ class Actor {
   updateVisual(dt) {
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 6); for (const m of this.char.mats) m.userData.u.uFlash.value = this.flash * 0.7; }
     if (this.kind !== 'hero') { // ombre portée seulement près du champ (marge : l'ombre tombe vers +x, +z)
-      const near = this.game.inView(this.pos, 3);
+      const near = this.game.inView(this.pos, 3) && this.shadowOk !== false; // budget d'ombres en foule (Game._shadowBudget)
       if (near !== this._shadowOn) { this._shadowOn = near; for (const m of (this._casters ||= this._findCasters())) m.castShadow = near; }
     }
     if (this.char.frozenRagdoll || this.ragdoll) return;
-    if (this.kind !== 'hero' && !this.game.inView(this.pos)) { // hors champ : animation à 8 Hz
-      this._animAcc = (this._animAcc || 0) + dt; if (this._animAcc < 0.125) return;
-      dt = this._animAcc; this._animAcc = 0;
+    if (this.kind !== 'hero') { // hors champ : animation à 8 Hz ; au loin dans le champ : 30 puis 15 Hz (D-49)
+      let step = 0;
+      if (!this.game.inView(this.pos)) step = 0.125;
+      else { const h = this.game.hero.pos, d = Math.hypot(this.pos.x - h.x, this.pos.z - h.z); for (const [r, s] of ANIM_LOD) if (d > r) step = s; }
+      if (step) { this._animAcc = (this._animAcc || 0) + dt; if (this._animAcc < step) return; dt = this._animAcc; this._animAcc = 0; }
     }
     this.anim.update(dt);
     this.game.dismember.enforce(this); // os coupés : l'animation ne doit pas les faire réapparaître

@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.34.3, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.35.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Arbitrage d'Alec sur les travaux de perf (D-49, proposée) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Banc de la halle sur la v0.35.0 (effet du budget d'ombres et de l'animation au loin, poste des à-coups) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,7 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
-| D-49 | 2026-12-13 | Travaux de perf d'après le banc de la halle : 1) ombres réelles pour les ~10 zombies les plus proches, disque de contact pour les autres ; 2) animation à mi-régime au-delà de 20 m et hors champ ; 3) chasse aux à-coups périodiques (6 à 7 % de frames > 20 ms à 10 ms de CPU) ; plus tard : modèle allégé pour les lointains, voire animation sur GPU | Banc v0.34.3 : 40 fps à 100 zombies, ~23 ms de CPU par frame | Proposée |
+| D-49 | 2026-12-13 | Travaux de perf d'après le banc de la halle : 1) budget d'ombres seulement en foule (plus de 16 ennemis à l'écran : ombres réelles pour les 10 plus proches, disque de contact pour les autres ; sinon ombres normales) ; 2) animation à mi-régime au-delà de 20 m ; 3) relevé des à-coups dans le banc, puis correction ; plus tard : modèle allégé, animation sur GPU | Banc v0.34.3 : 40 fps à 100 zombies ; Alec : garder un rendu de qualité quand il y a peu de zombies à l'écran, la simplification ne se remarque qu'en foule | Actée, livrée (v0.35.0) |
 | D-48 | 2026-12-13 | Deux armes : fusil d'assaut (automatique) et lance-roquettes (munitions rares, réserve plafonnée à 4) ; filet de munitions sur les zombies abattus quand le stock est bas | Proposition d'Alec après un niveau 3 terminé à sec (0 munition, 120 zombies restants) | Actée, livrée (v0.33.0) |
 | D-47 | 2026-12-13 | Ombre d'un toit peinte au sol (projetée selon le soleil) plutôt que portée par la carte d'ombre ; disque d'ombre de contact sous les personnages | Retour d'Alec : dans la halle, les ombres des personnages se confondaient avec celle du toit | Actée, livrée (v0.32.0) |
 | D-46 | 2026-12-12 | Le moteur garantit des apparitions atteignables (déplacement hors obstacle) et ramène les derniers restants d'un objectif chiffré ; les vagues d'une phase « tenir » viennent en embuscade autour du héros, hors champ | Retours d'Alec sur le niveau 3 : zombie coincé dans un obstacle, halle déserte | Actée, livrée (v0.31.0) |
@@ -123,6 +123,12 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.35.0 : budget d'ombres, animation au loin, relevé des à-coups
+
+- **Arbitrage d'Alec** sur D-49 : 1 oui, mais seulement en foule ; avec peu de zombies à l'écran, ombres normales (rendu de qualité pour l'œil ; en foule, la simplification ne se remarque pas). 2 et 3 oui.
+- **Livré** : budget d'ombres avec hystérésis (foule au-delà de 16 ennemis à l'écran, calme sous 12 ; 10 ombres réelles en foule, recalcul toutes les 0,3 s) ; animation à 30 Hz au-delà de 20 m et 15 Hz au-delà de 32 m dans le champ ; relevé des à-coups par poste dans le banc.
+- **À mesurer** : banc de la halle (`?bench=1&level=3&z=270`, « Auto ») ; attendu à 100 zombies : 4 à 6 ms de moins par frame. La ligne « à-coups » désignera le poste à corriger.
 
 ### 2026-12-13 — Premier banc fiable dans la halle
 

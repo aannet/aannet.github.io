@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.34.3';
+export const VERSION = '0.35.0';
 
 const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -65,6 +65,10 @@ export const LEAPER = { hp: 55, speed: 1.8, attackRange: 1.1, damage: 12, attack
 // Colosse : grand, lent, très résistant ; balles × 0,5, salve rapprochée × 1,3, explosion × 2,5, mêlée × 0,6 ; ni étourdi ni projeté ; son coup renverse.
 // v0.30.0 : plus coriace et plus vif (retour d'Alec, « trop simple en moyen »), et une charge : il se ramasse (0,9 s), fonce en ligne droite
 // à 7 m/s ; touché, le héros tombe ; la roulade passe ; contre un mur, il reste sonné 1,8 s (fenêtre de tir). Recharge × D.charge.
+// v0.35.0 (D-49) : budget d'ombres. Peu de zombies à l'écran : ombres normales pour tous. Foule (plus de `crowd` à l'écran, retour
+// sous `calm`) : ombres réelles pour les `keep` plus proches, disque de contact pour les autres. Animation : mi-régime au loin.
+export const SHADOWS = { crowd: 16, calm: 12, keep: 10, every: 0.3 };
+export const ANIM_LOD = [[20, 0.03], [32, 0.06]]; // [distance au héros, pas minimal entre deux mises à jour de l'animation]
 export const BRUTE = { hp: 850, speed: 1.0, attackRange: 1.75, damage: 34, attackTime: 2.0, hitAt: 0.95,
   chargeMin: 4.5, chargeMax: 14, windup: 0.9, chargeSpeed: 7, chargeTime: 1.6, chargeDmg: 30, chargeDown: 1.1, chargeCd: 7, chargeRecover: 1.3, wallStun: 1.8, bullet: 0.5, close: 1.3, explosive: 2.5, melee: 0.6, noStun: true, noRagdoll: true, slamDown: 0.8 };
 // Difficulté (D-40) : moyen = réglages d'origine. horde : surcharge de HORDE ; dmg : dégâts reçus par le héros ;

@@ -13,7 +13,7 @@ import { Hero, ENEMIES } from './actors.js';
 import { Thrown } from './thrown.js';
 import { Rockets } from './rockets.js';
 import { Hazards } from './hazards.js';
-import { DIFFICULTY } from './config.js';
+import { DIFFICULTY, SHADOWS } from './config.js';
 import { Horde } from './horde.js';
 import { CharPool } from './assets.js';
 import { DT, MAX_SUBSTEPS, BARREL, G, groups } from './config.js';
@@ -238,16 +238,17 @@ export class Game {
   frame(dt) {
     if (!this.phys) return;
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.08; } // arrêt sur image bref à chaque élimination
+    const P = this.prof; if (P) P.start();
     this.input.poll();
     this._timers(dt);
-    this._spawnQueue();
+    this._spawnQueue(); if (P) P.mark('entrées');
     if (this.state !== 'play' && this.state !== 'dead') this.input.consume(); // un appui sur un écran ne se reporte pas sur la partie suivante
     if (this.state === 'play' || this.state === 'dead') {
       this.acc += Math.min(dt, 0.1);
       let n = 0;
       while (this.acc >= DT && n < MAX_SUBSTEPS) {
         this.tick(DT); this.phys.step(); this.acc -= DT; n++;
-        for (const e of this.enemies) e.syncPos();
+        for (const e of this.enemies) e.syncPos(); if (P) P.mark('physique');
         this.hero.syncPos();
         this.input.consume();
       }
@@ -255,9 +256,10 @@ export class Game {
       this.phys.interpolate(this.acc / DT);
     }
     // visuels à la fréquence d'affichage
+    this._shadowBudget(dt);
     this.hero.updateVisual(dt);
     for (const e of this.enemies) if (!e.gone) e.updateVisual(dt);
-    this._blobs();
+    this._blobs(); if (P) P.mark('visuels');
     this.ragdolls.pose();
     this.dismember.update(dt);
     this.horde.flyStep(dt);
@@ -272,28 +274,44 @@ export class Game {
     }
     for (const f of this.fires) { f.acc = (f.acc || 0) + dt * 60; while (f.acc >= 1) { f.acc--; this.fx.fireSmoke(f.p); } }
     for (const p of this.pickups) if (!p.taken) { p.obj.rotation.y += dt * 1.5; p.obj.position.y = p.y0 + Math.sin(this.time * 3 + p.x) * 0.04; }
+    if (P) P.mark('effets');
     if (this.heroLight.intensity) this.heroLight.position.set(this.hero.pos.x, this.hero.pos.y + 2.4, this.hero.pos.z + 0.6);
     this._camera(dt);
-    this.hud.update(this);
+    this.hud.update(this); if (P) P.mark('caméra+hud');
+  }
+  // Budget d'ombres (D-49) : recalculé toutes les 0,3 s. Calme : chaque ennemi près du champ porte son ombre. Foule : seuls les
+  // SHADOWS.keep plus proches du héros la portent ; les autres gardent le disque de contact (Game._blobs). Hystérésis crowd / calm.
+  _shadowBudget(dt) {
+    if ((this._sbT = (this._sbT || 0) - dt) > 0) return; this._sbT = SHADOWS.every;
+    const h = this.hero, vis = [];
+    for (const e of this.enemies) if (!e.gone && !e.dead && this.inView(e.pos)) vis.push(e);
+    this.crowd = this.crowd ? vis.length > SHADOWS.calm : vis.length > SHADOWS.crowd;
+    if (!this.crowd) { for (const e of this.enemies) e.shadowOk = true; return; }
+    for (const e of vis) e._d2 = (e.pos.x - h.pos.x) ** 2 + (e.pos.z - h.pos.z) ** 2;
+    vis.sort((a, b) => a._d2 - b._d2);
+    for (const e of this.enemies) e.shadowOk = false;
+    for (let i = 0; i < Math.min(SHADOWS.keep, vis.length); i++) vis[i].shadowOk = true;
   }
 
   tick(dt) {
     this.time += dt;
-    const h = this.hero;
-    h.update(dt, this.input);
+    const h = this.hero, P = this.prof;
+    h.update(dt, this.input); if (P) P.mark('héros');
     // champ de flux : recalcul périodique
     this.navT -= dt;
     if (this.navT <= 0) {
       if (this.navDirty) { this.grid.setDynamic(this.dest.covers.map((c) => this.dest.coverWorldRect(c)).filter(Boolean).map((r) => [r[0] + 0.1, r[1] + 0.1, r[2] - 0.1, r[3] - 0.1])); this.navDirty = false; }
       this.grid.compute(h.pos.x, h.pos.z); this.navT = 0.3;
     }
-    this._separate();
+    if (P) P.mark('grille');
+    this._separate(); if (P) P.mark('séparation');
     for (const e of this.enemies) if (!e.gone) e.update(dt);
     for (const e of this.enemies) if (!e.dead && (e.sepX || e.sepZ) && Math.abs(e.sepX) + Math.abs(e.sepZ) > 0.004) e.move(0, 0); // immobiles mais serrés : la poussée seule
-    this.ragdolls.update(dt);
+    if (P) P.mark('ennemis');
+    this.ragdolls.update(dt); if (P) P.mark('ragdolls');
     this.director.update(dt);
     if (this.state === 'play') this.horde.update(dt);
-    this.thrown.update(dt); this.rockets.update(dt); this.hazards.update(dt);
+    this.thrown.update(dt); this.rockets.update(dt); this.hazards.update(dt); if (P) P.mark('script+horde');
   }
 
   _camera(dt) {

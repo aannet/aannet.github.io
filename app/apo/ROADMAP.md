@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.35.0 : budget d'ombres en foule, animation à mi-régime au loin, relevé des à-coups dans le banc (D-49)
 - [x] v0.34.3 : banc, chaque passe attend la nouvelle partie (`game.starts`)
 - [x] v0.34.2 : banc avec point au choix (`&z=`) et compte des shaders compilés pendant le pic ; préchauffe des ombres des zombies
 - [x] v0.34.1 : anti-cache de game.js et library.js, le banc affiche sa version et sa position à l'écran
@@ -97,9 +98,9 @@
 - [ ] Stress test de 80 corps dynamiques, réglage fin de la caméra, équilibrage (dégâts, munitions)
 
 ### 1 bis. Performance (le rendu est le goulot depuis la v0.27.1)
-- [ ] (D-49, proposée) Ombres réelles pour les ~10 zombies les plus proches, disque de contact pour les autres
-- [ ] (D-49, proposée) Animation à mi-régime au-delà de 20 m et hors champ
-- [ ] (D-49, proposée) Chasse aux à-coups périodiques (6-7 % de frames > 20 ms à faible charge)
+- [x] v0.35.0 : ombres réelles pour les 10 plus proches en foule seulement (plus de 16 à l'écran)
+- [x] v0.35.0 : animation à mi-régime au-delà de 20 m
+- [ ] Chasse aux à-coups : relevé en place dans le banc (v0.35.0), correction selon le poste trouvé
 - [ ] Plus tard : modèle allégé pour les zombies lointains, voire animation sur GPU (C2 des revues)
 - [ ] Coût de l'herbe dans le banc (`?grass=0` pour comparer)
 
