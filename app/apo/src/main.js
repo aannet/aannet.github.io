@@ -68,6 +68,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       loadTxt.textContent = 'Chargement des survivants…';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);
+      audio.load('sfx/', '?v=' + VERSION).then((n) => { game.sfxLoaded = n; }); // échantillons en tâche de fond (repli procédural en attendant)
       game.difficulty = store.get('apo.difficulty', 'moyen'); diffLabel();
       game.fx.setPixelRatio(renderer.getPixelRatio()); game.basePR = renderer.getPixelRatio();
       applyQuality();
@@ -93,7 +94,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   let paused = false;
   const setPause = (on, title = 'Pause') => {
     if (on === paused || (on && game?.state !== 'play')) return;
-    paused = on; $('pause').classList.toggle('show', on); $('pauseTitle').textContent = title;
+    paused = on; $('pause').classList.toggle('show', on); $('pauseTitle').textContent = title; audio.duck(on);
     if (on) { $('pauseInfo').textContent = `${LEVELS[cur].name} · difficulté ${game.D.label.toLowerCase()}`; audio.ctx?.suspend?.(); }
     else { audio.ctx?.resume?.(); input.consume(); input.fireHeld = false; last = performance.now(); }
   };
@@ -140,7 +141,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       try { game.start(def); } catch (e) { loadTxt.textContent = 'Erreur de chargement : ' + e.message; console.error(e); starting = false; $('btnPlay').disabled = false; return; }
       game.state = 'idle'; loadTxt.textContent = `Chargement : ${def.name}… préparation de l'affichage`; // le jeu attend la fin de la préchauffe
       try { game.lastPrewarm = await game.prewarm(); } catch (e) { console.warn('préchauffe', e); }
-      game.state = 'play';
+      game.state = 'play'; audio.ambient(def.ambiance?.sound || 'amb_street');
       $('title').classList.add('hide'); document.body.classList.remove('menu');
       loadTxt.textContent = 'Prêt'; $('btnPlay').disabled = false; starting = false; last = performance.now();
       goFull();
@@ -164,7 +165,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   $('btnFull').addEventListener('click', () => { goFull(); });
   $('btnPauseRestart').addEventListener('click', () => { setPause(false); game.start(); });
   $('btnPauseMenu').addEventListener('click', () => { // retour à l'accueil : la partie s'arrête, rien n'est reconstruit
-    setPause(false); game.state = 'idle';
+    setPause(false); game.state = 'idle'; audio.ambient(null);
     $('title').classList.remove('hide'); document.body.classList.add('menu'); renderLevels();
   });
   // difficulté : facile, moyen (réglages d'origine), difficile ; mémorisée ; le niveau du menu est reconstruit avec

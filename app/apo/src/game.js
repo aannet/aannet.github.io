@@ -261,6 +261,7 @@ export class Game {
     }
     // visuels à la fréquence d'affichage
     this._shadowBudget(dt);
+    this.audio.at(this.hero.pos.x, this.hero.pos.z);
     this.hero.updateVisual(dt);
     for (const e of this.enemies) if (!e.gone) e.updateVisual(dt);
     this._blobs(); if (P) P.mark('visuels');
@@ -350,7 +351,7 @@ export class Game {
   // Impact sur un ennemi : gerbe (splash > 1 pour une salve), sang au mur derrière, dégâts, recul (power)
   hitEnemy(actor, point, normal, dir, dmg, { splash = 1, power = 0, fromHero = true, melee = false, close = false } = {}) {
     actor._byHero = fromHero; actor._close = close; actor._hitMelee = melee; // auteur et nature du dernier coup
-    if (actor.deflect?.(dir, power, melee, close)) { this.fx.impact(point, normal, 'metal'); this.audio.impact(); if (fromHero) this.hud.hitMarker(false); dmg *= actor.C.front; }
+    if (actor.deflect?.(dir, power, melee, close)) { this.fx.impact(point, normal, 'metal'); if (!this.audio.play('twang', { x: point.x, z: point.z, vol: 0.6, gap: 0.1 })) this.audio.impact(); if (fromHero) this.hud.hitMarker(false); dmg *= actor.C.front; }
     else { this.fx.impact(point, normal, 'flesh', dir); this.audio.flesh(); }
     if (splash > 1) this.fx.splash(point, dir, splash - 1);
     const back = this.phys.raycast(point.clone().addScaledVector(dir, 0.45), dir, 2.4 + power, groups(0xffff, G.STATIC | G.COVER));
@@ -384,7 +385,7 @@ export class Game {
       } else (o.chunk.holes ||= []).push(this.fx.hole(hit.point, hit.normal, kind));
       this.dest.damageChunk(o.chunk, dmg, dir);
     } else if (o?.type === 'barrel') {
-      this.fx.impact(hit.point, hit.normal, 'metal'); this.audio.impact();
+      this.fx.impact(hit.point, hit.normal, 'metal'); if (!this.audio.play('twang', { x: hit.point.x, z: hit.point.z, vol: 0.5, gap: 0.12 })) this.audio.impact();
       o.prop.body.applyImpulseAtPoint({ x: dir.x * 2, y: 0.5, z: dir.z * 2 }, hit.point, true);
       this.dest.damageBarrel(o.prop, dmg);
     } else {

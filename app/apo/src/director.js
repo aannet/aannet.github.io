@@ -51,6 +51,7 @@ export class Director {
     e.done = true; e.at = this.t;
     const g = this.g, hud = g.hud;
     for (const a of e.do) {
+      if (a.objective) g.audio.play('stinger', { bus: 'ui', vol: 0.8, jitter: 0, gap: 1 }); // nouvel objectif : un signal (choix d'Alec)
       if (a.objective) { this.track = a.track ? { text: a.objective, grp: this.group(a.track), n: -1 } : null; if (!a.track) hud.objective(a.objective); }
       if (a.banner) hud.banner(a.banner);
       if (a.toast) hud.toast(a.toast);
@@ -61,7 +62,7 @@ export class Director {
         if (spots.length) for (let i = 0; i < n; i++) { const [x, z] = spots[i % spots.length]; g.queueSpawn([kinds[i % kinds.length], x + (Math.random() - 0.5) * 1.2, z + (Math.random() - 0.5) * 1.2, i % 3 === 1 ? 1 : 0], grp); }
       }
       if (a.engage) { const grp = this.group(a.engage); grp.started = true; for (const m of grp.members) m.wake?.(); for (const q of g.spawnQ) if (q[1] === grp) q[2] = false; }
-      if (a.openDoor) { const d = this.doors.get(a.openDoor); d.opening = true; d.time = d.t = a.time || 0; d.el = 0; d.countdown = a.countdown || null; if (d.countdown) this.track = null; if (!d.time) this._door(d, 0); }
+      if (a.openDoor) { const d = this.doors.get(a.openDoor); g.audio.play('gate', { x: d.x, z: d.z, vol: 1.4, jitter: 0 }); d.opening = true; d.time = d.t = a.time || 0; d.el = 0; d.countdown = a.countdown || null; if (d.countdown) this.track = null; if (!d.time) this._door(d, 0); }
       if (a.win && g.state === 'play') g.win();
       if (a.call) a.call(g, this);
     }
@@ -78,7 +79,7 @@ export class Director {
     const sec = Math.ceil(d.t);
     if (d.countdown && sec !== d.sec) { d.sec = sec; this.g.hud.objective(d.countdown.replace('{s}', sec)); }
     if (d.t <= 0) {
-      d.opening = false; d.open = true;
+      d.opening = false; d.open = true; this.g.audio.play('gate', { x: d.x, z: d.z, vol: 1.4, jitter: 0.05 }); // la grille finit de s'ouvrir
       if (d.col) this.g.phys.removeCollider(d.col);
       this.g.grid.openTag(d.id);
       if (d.mesh) d.mesh.visible = false;

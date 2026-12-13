@@ -157,7 +157,7 @@ export class Hero extends Actor {
       if (!e.dead && e.stun !== undefined && !e.C?.noStun) { e.stun = Math.max(e.stun, M.stun); e.onStun?.(); }
     }
     if (!hits.length) return;
-    g.audio.thud(); g.hitStop = Math.max(g.hitStop || 0, 0.035); vibrate(25);
+    if (!g.audio.play('injured', { vol: 0.9 })) g.audio.thud(); g.hitStop = Math.max(g.hitStop || 0, 0.035); vibrate(25);
     if (this.meleeW && --this.meleeW.dur <= 0) { g.audio.snap(); g.toast(`${M.name} cassée`); this.meleeW = null; this._showMelee(false); }
   }
   _showMelee(on) {
@@ -282,6 +282,9 @@ export class Hero extends Actor {
     const speed = aiming ? HERO.aimSpeed : this.crouchWalk ? HERO.coverSpeed : this.sprinting ? HERO.sprintSpeed : HERO.speed;
     const v = mag > 0.05 ? (this.sprinting ? speed : speed * Math.min(1, mag * 1.4)) : 0;
     if (v > 0) this.move(mx / mag * v * dt, mz / mag * v * dt);
+    // pas du héros (v0.37.0) : un pas tous les 0,62 m en marche, 1,05 m en sprint ; accroupi derrière un couvert, rien
+    if (v > 0 && !this.crouchWalk) { this.stepAcc = (this.stepAcc || 0) + v * dt; const L = this.sprinting ? 1.05 : 0.62;
+      if (this.stepAcc >= L) { this.stepAcc = 0; this.game.audio.play(this.sprinting ? 'step_run' : 'step_walk', { vol: this.sprinting ? 0.55 : 0.4, jitter: 0.08 }); } }
     if (this.hidden) {
       if (this.crouchWalk) this.faceTo(yawOf(mx, mz), dt, 14);
       else this.faceTo(yawOf(low.cx - this.pos.x, low.cz - this.pos.z), dt, 10);
@@ -648,6 +651,7 @@ export class Walker extends Enemy {
     const close = dist < 2.5 && this.reach(T); // ligne droite et attaque seulement si la cible est atteignable (pas au travers d'un mur ni d'un étage)
     if (dist < C.attackRange && close) {
       this.state = 'attack'; this.atk = 0; this.didHit = false;
+      if (this.kind === 'zombie') this.game.audio.play('attack', { x: this.pos.x, z: this.pos.z, vol: 0.75, bus: 'voice', gap: 0.15 }); // grognement d'attaque
       this.anim.play('F', 'zAttack', { once: true, fade: 0.12, restart: true, speed: WALKER.attackTime / C.attackTime });
       return;
     }
@@ -766,7 +770,7 @@ export class Leaper extends Walker {
     const hd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
     if (this.leapCd <= 0 && !h.dead && hd > C.leapMin && hd < C.leapMax && this.reach(h)) {
       this.phase = 'wind'; this.pt = C.windup; this.anim.play('F', 'zIdle', { fade: 0.1, speed: 3 });
-      g.audio.groan(g.audio.panOf(this.pos.x, h.pos.x), 0.22); // grognement : le signal
+      if (!g.audio.play('leaper', { x: this.pos.x, z: this.pos.z, vol: 1.1, bus: 'voice' })) g.audio.groan(g.audio.panOf(this.pos.x, h.pos.x), 0.22); // grognement : le signal
       return true;
     }
     return false;
@@ -821,7 +825,7 @@ export class Brute extends Walker {
     const hd = Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z);
     if (this.chargeCd <= 0 && !h.dead && T === h && hd > C.chargeMin && hd < C.chargeMax && this.reach(h)) {
       this.phase = 'wind'; this.pt = C.windup; this.anim.play('F', 'zIdle', { fade: 0.1, speed: 2.5 });
-      g.audio.groan(g.audio.panOf(this.pos.x, h.pos.x), 0.35); g.fx.shake = Math.max(g.fx.shake, 0.08); // rugissement : le signal
+      if (!g.audio.play('roar', { x: this.pos.x, z: this.pos.z, vol: 1.3, jitter: 0.03 })) g.audio.groan(g.audio.panOf(this.pos.x, h.pos.x), 0.35); g.fx.shake = Math.max(g.fx.shake, 0.08); // rugissement : le signal
       return true;
     }
     return false;

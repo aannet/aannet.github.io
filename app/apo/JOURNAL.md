@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.36.1, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.37.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Son (D-52) : liste à valider, packs à fournir, moteur à écrire ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Son (D-52) : écoute du premier pack sur S23, licence du pack à confirmer, sons restants (tirs, explosions, spéciaux, musique) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,7 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
-| D-52 | 2026-12-13 | Refonte du son : cahier des charges `docs/sound-design.md` (principes, moteur, ~75 sons à fournir en packs CC0, ambiances, musique par états) ; étape 1 = moteur avec repli procédural, sans attendre les sons | Go d'Alec pour le son après l'arrêt de la perf (D-51) | Proposée |
+| D-52 | 2026-12-13 | Refonte du son : cahier des charges `docs/sound-design.md` ; échantillons fournis par Alec, moteur avec repli procédural ; premier pack « Horror SFX Free » (sélection d'Alec) intégré | Go d'Alec pour le son après l'arrêt de la perf (D-51) | Actée, en cours (v0.37.0) |
 | D-51 | 2026-12-13 | Fin du chantier perf pour l'instant : on garde les acquis (budget d'ombres et résolution en foule, animation et squelettes au loin, pas lissé, préchauffe) ; banc de contrôle de la v0.36.1 non fait ; à-coups restants (~10-13 % à 100 zombies) acceptés | Décision d'Alec | Actée |
 | D-50 | 2026-12-13 | Suite perf : A) résolution ×1,5 → ×1,2 en mode foule (même déclencheur que les ombres, bascule au plus toutes les 3 s) ; B) squelettes des ennemis lointains recalculés seulement quand leur animation l'est (30 / 15 Hz) | Bancs v0.35.1 à ×1,5 et ×1 : la part GPU des à-coups est confirmée, le CPU reste près du budget à 100 zombies ; go d'Alec | Actée, livrée (v0.36.0) |
 | D-49 | 2026-12-13 | Travaux de perf d'après le banc de la halle : 1) budget d'ombres seulement en foule (plus de 16 ennemis à l'écran : ombres réelles pour les 10 plus proches, disque de contact pour les autres ; sinon ombres normales) ; 2) animation à mi-régime au-delà de 20 m ; 3) relevé des à-coups dans le banc, puis correction ; plus tard : modèle allégé, animation sur GPU | Banc v0.34.3 : 40 fps à 100 zombies ; Alec : garder un rendu de qualité quand il y a peu de zombies à l'écran, la simplification ne se remarque qu'en foule | Actée, livrée (v0.35.0) |
@@ -126,6 +126,14 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.37.0 : moteur son et premier pack
+
+- **Pack d'Alec** : « Horror SFX Free » (150 sons, 300 Mo en WAV, aucun fichier de licence dans le zip), avec sa sélection : grognements (Monster growl 1 et 5, Robotic groan 3, Monster roar 4, Zombie, Zombie 6 et 8), pas en marche et en course, Injured pour un coup de mêlée qui touche, Metal twang pour les impacts sur métal et voitures, Stinger pour un nouvel objectif, Mechanical moan pour la grille qui s'ouvre, Metal random tapping (deux premiers clics) pour le rechargement, Suburban neighborhood pour l'ambiance.
+- **Affectation** : Zombie, Zombie 6 et 8 → grognements de proximité (variantes) ; Monster growl 1 → attaque d'un zombie ; Monster growl 5 → signal du Bondisseur ; Monster roar 4 → rugissement du Colosse avant la charge ; Robotic groan 3 → appel de la horde (Coureurs) ; pas découpés en 4 + 4 variantes ; ambiance : 90 s calmes (à partir de 1 min 5 s) des 13 min de l'enregistrement, bouclées sans couture.
+- **Moteur** : voir README (son). 21 fichiers MP3, 1,6 Mo, dont 1,26 Mo d'ambiance. Les sons sans fichier gardent leur version procédurale (tirs, explosions, Hurleur, etc.).
+- **Tests** : nouveau `sound.py` (21 échantillons chargés, ambiance lancée, 6 voix au plus, pas en marchant, signal d'objectif, repli pour une clé absente).
+- **À confirmer** : licence du pack (aucun fichier de licence dans le zip).
 
 ### 2026-12-13 — Cahier des charges du son
 
