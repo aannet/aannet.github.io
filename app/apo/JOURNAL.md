@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Chantier perf arrêté (D-51). Prochain chantier à choisir par Alec, le son en tête ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Son (D-52) : liste à valider, packs à fournir, moteur à écrire ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-52 | 2026-12-13 | Refonte du son : cahier des charges `docs/sound-design.md` (principes, moteur, ~75 sons à fournir en packs CC0, ambiances, musique par états) ; étape 1 = moteur avec repli procédural, sans attendre les sons | Go d'Alec pour le son après l'arrêt de la perf (D-51) | Proposée |
 | D-51 | 2026-12-13 | Fin du chantier perf pour l'instant : on garde les acquis (budget d'ombres et résolution en foule, animation et squelettes au loin, pas lissé, préchauffe) ; banc de contrôle de la v0.36.1 non fait ; à-coups restants (~10-13 % à 100 zombies) acceptés | Décision d'Alec | Actée |
 | D-50 | 2026-12-13 | Suite perf : A) résolution ×1,5 → ×1,2 en mode foule (même déclencheur que les ombres, bascule au plus toutes les 3 s) ; B) squelettes des ennemis lointains recalculés seulement quand leur animation l'est (30 / 15 Hz) | Bancs v0.35.1 à ×1,5 et ×1 : la part GPU des à-coups est confirmée, le CPU reste près du budget à 100 zombies ; go d'Alec | Actée, livrée (v0.36.0) |
 | D-49 | 2026-12-13 | Travaux de perf d'après le banc de la halle : 1) budget d'ombres seulement en foule (plus de 16 ennemis à l'écran : ombres réelles pour les 10 plus proches, disque de contact pour les autres ; sinon ombres normales) ; 2) animation à mi-régime au-delà de 20 m ; 3) relevé des à-coups dans le banc, puis correction ; plus tard : modèle allégé, animation sur GPU | Banc v0.34.3 : 40 fps à 100 zombies ; Alec : garder un rendu de qualité quand il y a peu de zombies à l'écran, la simplification ne se remarque qu'en foule | Actée, livrée (v0.35.0) |
@@ -125,6 +126,12 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — Cahier des charges du son
+
+- **Go d'Alec** pour le chantier son.
+- **Livré** : `docs/sound-design.md` (D-52, proposée). Il contient les principes (lisible avant réaliste, signature par spécial, variantes, mixage, repli procédural), le moteur à écrire, la liste des sons à fournir (armes, impacts, mêlée, zombies et spéciaux, humains, interface, ambiances, musique), les sources possibles et les étapes.
+- **En attente d'Alec** : validation de la liste, packs de sons.
 
 ### 2026-12-13 — Arrêt du chantier perf
 

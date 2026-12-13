@@ -118,7 +118,7 @@
 
 ### 3. Présentation (D-41)
 - [x] Refonte du HUD, v0.29.0 (D-43). Reste à régler au ressenti sur S23 : lisibilité au pouce, hiérarchie des infos (santé, munitions, objectif, jauge de bruit, boutons contextuels), placement portrait et paysage, cohérence visuelle avec la direction artistique
-- [ ] Refonte du sound design : sons échantillonnés (CC0) à la place du procédural, ambiances par niveau, zombies et spéciaux reconnaissables à l'oreille, spatialisation, mixage (tirs, impacts, musique de tension)
+- [ ] Refonte du sound design (cahier des charges `docs/sound-design.md`, D-52) : sons échantillonnés (CC0) à la place du procédural, ambiances par niveau, zombies et spéciaux reconnaissables à l'oreille, spatialisation, mixage (tirs, impacts, musique de tension)
 - [ ] Masquage des objets entre la caméra et le héros
 
 ### 4. Niveaux et direction artistique
