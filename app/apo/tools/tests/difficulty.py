@@ -24,12 +24,12 @@ async def main():
         await pg.click('#btnPauseMenu'); await pg.wait_for_timeout(1500)
         print('menu', await pg.evaluate("({etat: __apo.state, accueil: !document.getElementById('title').classList.contains('hide')})"))
         # difficulté changée depuis l'accueil : niveau reconstruit, relancé
-        await pg.click('#btnDiff'); await pg.wait_for_timeout(800)  # moyen -> difficile
+        await pg.click('[data-tab=tabOptions]'); await pg.click('#btnDiff'); await pg.wait_for_timeout(800)  # moyen -> difficile
         print('bouton', await pg.evaluate("document.getElementById('btnDiff').textContent"))
         await pg.click('#btnPlay'); await pg.wait_for_function("window.__apo && __apo.state === 'play' && document.getElementById('title').classList.contains('hide')", timeout=120000); await pg.wait_for_timeout(1500)
         print('difficile', await pg.evaluate(PROBE))
         await pg.goto('http://localhost:8765/index.html'); await pg.wait_for_function("!document.getElementById('btnPlay').disabled", timeout=120000)
-        await pg.click('#btnDiff'); await pg.wait_for_timeout(800)  # difficile -> facile (mémorisée)
+        await pg.click('[data-tab=tabOptions]'); await pg.click('#btnDiff'); await pg.wait_for_timeout(800)  # difficile -> facile (mémorisée)
         await pg.click('#btnPlay'); await pg.wait_for_function("window.__apo && __apo.state === 'play' && document.getElementById('title').classList.contains('hide')", timeout=120000); await pg.wait_for_timeout(1500)
         print('facile', await pg.evaluate(PROBE))
         await pg.evaluate("localStorage.setItem('apo.difficulty','moyen')")

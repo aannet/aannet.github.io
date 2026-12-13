@@ -8,14 +8,14 @@ export const SFX = {
 };
 const MAXVOICE = 6, AUDIBLE = 40;
 export class Audio {
-  constructor() { this.ctx = null; this.vol = 0.6; this.buf = {}; this.last = {}; this.recent = {}; this.voices = 0; this.ear = { x: 0, z: 0 }; this.amb = null; }
+  constructor() { this.ctx = null; this.vol = 0.6; this.volSfx = 1; this.volAmb = 1; this.buf = {}; this.last = {}; this.recent = {}; this.voices = 0; this.ear = { x: 0, z: 0 }; this.amb = null; }
   _ensure() {
     if (this.ctx) return this.ctx;
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.comp = this.ctx.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 4; this.comp.connect(this.ctx.destination);
       this.master = this.ctx.createGain(); this.master.gain.value = this.vol; this.master.connect(this.comp);
-      this.bus = {}; for (const [k, v] of [['sfx', 1], ['voice', 0.9], ['amb', 0.32], ['ui', 0.7]]) { const g = this.ctx.createGain(); g.gain.value = v; g.connect(this.master); this.bus[k] = g; }
+      this.bus = {}; for (const [k, v] of [['sfx', this.volSfx], ['voice', 0.9 * this.volSfx], ['amb', 0.32 * this.volAmb], ['ui', 0.7]]) { const g = this.ctx.createGain(); g.gain.value = v; g.connect(this.master); this.bus[k] = g; }
       const len = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -54,7 +54,11 @@ export class Audio {
     const s = this.play(key, { bus: 'amb', loop: true, jitter: 0, vol: 0 }); if (!s || s === true) return;
     this.amb = { s, g: this._lastGain }; this._lastGain.gain.setTargetAtTime(1, c.currentTime, 0.7);
   }
-  duck(on) { if (this.bus) this.bus.amb.gain.setTargetAtTime(on ? 0 : 0.32, this.ctx.currentTime, 0.15); } // pause : ambiance coupée
+  duck(on) { this._ducked = on; if (this.bus) this.bus.amb.gain.setTargetAtTime(on ? 0 : 0.32 * this.volAmb, this.ctx.currentTime, 0.15); } // pause : ambiance coupée
+  setVolumes(sfx, amb) { // réglages (Options) : effets = bus effets et voix, ambiance = bus ambiance
+    this.volSfx = sfx; this.volAmb = amb; if (!this.bus) return; const t = this.ctx.currentTime;
+    this.bus.sfx.gain.setTargetAtTime(sfx, t, 0.05); this.bus.voice.gain.setTargetAtTime(0.9 * sfx, t, 0.05); if (!this._ducked) this.bus.amb.gain.setTargetAtTime(0.32 * amb, t, 0.05);
+  }
   _noise(dur, freq, q, gain, type = 'lowpass', pan = 0) {
     const c = this.ctx; if (!c) return;
     const s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4;

@@ -58,6 +58,7 @@ const sidewalkAt = (x, z) => SIDEWALKS.some((r) => x >= r.x0 && x < r.x1 && z >=
 const LEVEL1 = {
   id: 'l1', endText: 'Tu as quitté la rue',
   name: 'La côte Marceau',
+  desc: 'Une rue en pente, des pillards sur le quai. Le portail au bout.',
   start: { x: 0.8, z: -4.5 },
   ambiance: {
     // jour gris contrasté : ambiance faible et légèrement froide, soleil voilé chaud et plus bas (ombres longues et denses)

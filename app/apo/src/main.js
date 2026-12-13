@@ -57,7 +57,12 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       bt.addEventListener('click', () => { if (i === cur) return; cur = i; renderLevels(); }); // simple choix : le niveau se construit au lancement
       box.appendChild(bt);
     });
+    const L = LEVELS[cur]; $('levelInfo').textContent = L ? L.desc || '' : '';
   };
+  // Menu d'accueil en onglets (v0.38.0) : Niveaux, Options, Crédits
+  for (const t of document.querySelectorAll('#menuTabs .tab')) t.addEventListener('click', () => {
+    for (const u of document.querySelectorAll('#menuTabs .tab')) { u.classList.toggle('sel', u === t); $(u.dataset.tab).hidden = u !== t; }
+  });
   applyQuality();
 
   const boot = async () => {
@@ -162,7 +167,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   // plein écran : redemandé à la reprise (un passage portrait/paysage ou un retour Android le fait souvent perdre) ; geste utilisateur requis
   const goFull = () => { if (!document.fullscreenElement) try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* refusé */ } };
   $('btnResume').addEventListener('click', () => { setPause(false); goFull(); });
-  $('btnFull').addEventListener('click', () => { goFull(); });
+  $('btnFull').addEventListener('click', () => { goFull(); }); $('btnFullT').addEventListener('click', () => { goFull(); });
   $('btnPauseRestart').addEventListener('click', () => { setPause(false); game.start(); });
   $('btnPauseMenu').addEventListener('click', () => { // retour à l'accueil : la partie s'arrête, rien n'est reconstruit
     setPause(false); game.state = 'idle'; audio.ambient(null);
@@ -201,9 +206,17 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   };
   $('btnQuality').addEventListener('click', toggleQuality); $('btnQuality2').addEventListener('click', toggleQuality);
   // réglages en jeu (roue crantée) : perfs à l'écran, masquées par défaut (D-43)
-  const perfLabel = () => { $('btnPerf').textContent = hud.perf ? 'Perfs : oui' : 'Perfs : non'; };
+  const perfLabel = () => { $('btnPerf').textContent = $('btnPerfT').textContent = hud.perf ? 'Perfs : oui' : 'Perfs : non'; };
   hud.setPerf(store.get('apo.perf', '0') === '1' || !!new URLSearchParams(location.search).get('bench')); perfLabel();
-  $('btnPerf').addEventListener('click', () => { hud.setPerf(!hud.perf); store.set('apo.perf', hud.perf ? '1' : '0'); perfLabel(); });
+  const togglePerf = () => { hud.setPerf(!hud.perf); store.set('apo.perf', hud.perf ? '1' : '0'); perfLabel(); };
+  $('btnPerf').addEventListener('click', togglePerf); $('btnPerfT').addEventListener('click', togglePerf);
+  // volumes (v0.38.0) : effets (bus effets et voix) et ambiance, 100 / 70 / 40 / 0 %
+  const VOLS = [1, 0.7, 0.4, 0];
+  const volLabel = () => { $('btnSfxVol').textContent = `Effets : ${Math.round(audio.volSfx * 100)} %`; $('btnAmbVol').textContent = `Ambiance : ${Math.round(audio.volAmb * 100)} %`; };
+  audio.setVolumes(+store.get('apo.vsfx', '1'), +store.get('apo.vamb', '1')); volLabel();
+  const nextVol = (v) => VOLS[(VOLS.findIndex((x) => Math.abs(x - v) < 0.01) + 1) % VOLS.length];
+  $('btnSfxVol').addEventListener('click', () => { audio.setVolumes(nextVol(audio.volSfx), audio.volAmb); store.set('apo.vsfx', String(audio.volSfx)); volLabel(); audio.unlock(); audio.play('reload'); });
+  $('btnAmbVol').addEventListener('click', () => { audio.setVolumes(audio.volSfx, nextVol(audio.volAmb)); store.set('apo.vamb', String(audio.volAmb)); volLabel(); });
   const press = (el, fn) => {
     el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
     el.addEventListener('mousedown', (e) => { e.stopPropagation(); fn(); });

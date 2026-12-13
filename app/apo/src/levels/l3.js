@@ -138,7 +138,7 @@ const LAMPS = [...[-1, 1].flatMap((s) => [0, 26, 52, 78].map((z) => ({ k: 'lamp'
   ...[-1, 1].flatMap((s) => [292, 318, 344, 370].map((z) => ({ k: 'lamp', x: s * 7.9, z: z + (s > 0 ? 13 : 0), dir: -s, walk: true })))];
 
 export default {
-  id: 'l3', name: 'La Traversée', endText: 'Tu as atteint la gare',
+  id: 'l3', name: 'La Traversée', desc: '450 m de ville reprise par la nature, une halle à tenir, la gare au bout.', endText: 'Tu as atteint la gare',
   start: { x: 0, z: -4, yaw: 0 },
   ambiance: {
     bg: 0xb6bcc0, fog: [0xb6bcc0, 30, 95], hemi: [0xd8dfe4, 0x50493e, 0.9],

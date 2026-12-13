@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.37.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.38.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Son (D-52) : écoute du premier pack sur S23, regroupement des sons en un seul fichier (licence), sons restants (tirs, explosions, spéciaux, musique) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Son (D-52) : écoute du premier pack sur S23, regroupement des sons en un seul fichier quand tous seront là (licence), sons restants (tirs, explosions, spéciaux, musique) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -126,6 +126,12 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.38.0 : accueil en onglets, crédits
+
+- **Décisions d'Alec** : regroupement des sons en un seul fichier repoussé (tous les sons ne sont pas encore là) ; crédit de l'auteur du pack : oui ; un menu Crédits / Niveaux / Options.
+- **Livré** : accueil en trois onglets. Niveaux : choix et une ligne de description par niveau ; le bouton Jouer reste visible sous les trois onglets. Options : difficulté, qualité, vibration, volumes effets et ambiance (nouveaux), perfs, plein écran, Bibliothèque, commandes. Crédits : Alec, code, Quaternius, GGBotNet, valsekamerplant, Poly Haven, yourpalrob (sons), Three.js, Rapier, esbuild, polices.
+- **Tests** : `difficulty` et `library` ouvrent l'onglet Options avant de cliquer.
 
 ### 2026-12-13 — v0.37.0 : moteur son et premier pack
 

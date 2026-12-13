@@ -18,7 +18,7 @@ for (const s of [-1, 1]) {
 const onWalk = (x, z) => SIDEWALKS.some((r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1);
 
 export default {
-  id: 'l2', name: 'Les Halles, de nuit', endText: 'Tu as traversé les Halles',
+  id: 'l2', name: 'Les Halles, de nuit', desc: 'Une traversée de nuit, entre les étals et un barrage de pillards.', endText: 'Tu as traversé les Halles',
   start: { x: 0, z: -6, yaw: 0 },
   ambiance: {
     bg: 0x0b1020, fog: [0x0b1020, 12, 46], hemi: [0x40507a, 0x121016, 0.6],

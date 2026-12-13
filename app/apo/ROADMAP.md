@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.38.0 : accueil en onglets Niveaux / Options / Crédits, volumes effets et ambiance, crédits complets
 - [x] v0.37.0 : moteur son (échantillons, bus, voix limitées, repli procédural) et premier pack (sélection d'Alec dans « Horror SFX Free »)
 - [x] v0.36.1 : mode foule, entrée rapide et sortie lente
 - [x] v0.36.0 : résolution ×1,2 en foule, squelettes des ennemis lointains au rythme de leur animation (D-50)

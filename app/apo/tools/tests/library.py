@@ -30,7 +30,7 @@ async def run(b, w, h, tag, full):
     pg, logs, reqs = await page(b, w, h)
     assert not any('library.js' in u for u in reqs), 'library.js chargé au démarrage'
     mem0 = await pg.evaluate("JSON.stringify(__apo.renderer.info.memory)")
-    await pg.click('#btnLib')
+    await pg.click('[data-tab=tabOptions]'); await pg.click('#btnLib')
     await pg.wait_for_selector('.lb-card', timeout=60000)
     stats = await pg.evaluate("""(()=>{const tabs={}; for(const t of ['tex','model']){document.querySelector(`[data-tab=${t}]`).click();
         const cards=[...document.querySelectorAll('.lb-card')]; tabs[t]={n:cards.length, used:cards.filter(c=>!c.classList.contains('off')).length,
@@ -72,7 +72,7 @@ async def run(b, w, h, tag, full):
     print(tag, 'retour', st); assert not st['lib'] and st['title']
     await pg.screenshot(path=f'{OUT}/{tag}-accueil.png')
     if full: # seconde ouverture : tout est rechargé proprement après libération
-        await pg.click('#btnLib'); await pg.wait_for_selector('.lb-card', timeout=60000)
+        await pg.click('[data-tab=tabOptions]'); await pg.click('#btnLib'); await pg.wait_for_selector('.lb-card', timeout=60000)
         await pg.click('[data-tab=model]'); await thumbs(pg, 6, 120000)
         await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
         assert await pg.evaluate("!document.getElementById('lib') && APO_LIBRARY.state === null")
@@ -87,7 +87,7 @@ async def run(b, w, h, tag, full):
 
 async def noglb(b):
     pg, logs, _ = await page(b, 915, 412, block_glb=True)
-    await pg.click('#btnLib'); await pg.wait_for_selector('.lb-card', timeout=60000)
+    await pg.click('[data-tab=tabOptions]'); await pg.click('#btnLib'); await pg.wait_for_selector('.lb-card', timeout=60000)
     await pg.click('[data-tab=model]'); await thumbs(pg, 4, 60000)
     await card(pg, 'shrub_02'); await pg.wait_for_selector('.lb-msg', timeout=30000); await pg.wait_for_timeout(500)
     m = await pg.text_content('.lb-msg'); print('sans .glb :', m); assert 'indisponible' in m
