@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Son (D-52) : écoute du premier pack sur S23, licence du pack à confirmer, sons restants (tirs, explosions, spéciaux, musique) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Son (D-52) : écoute du premier pack sur S23, regroupement des sons en un seul fichier (licence), sons restants (tirs, explosions, spéciaux, musique) ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -133,7 +133,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 - **Affectation** : Zombie, Zombie 6 et 8 → grognements de proximité (variantes) ; Monster growl 1 → attaque d'un zombie ; Monster growl 5 → signal du Bondisseur ; Monster roar 4 → rugissement du Colosse avant la charge ; Robotic groan 3 → appel de la horde (Coureurs) ; pas découpés en 4 + 4 variantes ; ambiance : 90 s calmes (à partir de 1 min 5 s) des 13 min de l'enregistrement, bouclées sans couture.
 - **Moteur** : voir README (son). 21 fichiers MP3, 1,6 Mo, dont 1,26 Mo d'ambiance. Les sons sans fichier gardent leur version procédurale (tirs, explosions, Hurleur, etc.).
 - **Tests** : nouveau `sound.py` (21 échantillons chargés, ambiance lancée, 6 voix au plus, pas en marchant, signal d'objectif, repli pour une clé absente).
-- **À confirmer** : licence du pack (aucun fichier de licence dans le zip).
+- **Licence** (confirmée le 2026-12-13, source donnée par Alec : yourpalrob.itch.io/must-have-horror-sound-effects) : usage autorisé dans tout projet, commercial compris, sans crédit obligatoire ; revente et redistribution des sons comme fichiers isolés interdites, même modifiés. Point d'attention : les 21 MP3 de `sfx/` sont des fichiers isolés dans un dépôt GitHub public. Proposition en attente d'Alec : les regrouper en un seul fichier chargé par le jeu, et créditer l'auteur (apprécié, non obligatoire).
 
 ### 2026-12-13 — Cahier des charges du son
 
