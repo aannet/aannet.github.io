@@ -238,7 +238,7 @@ export default {
   ],
   barrels: [[4.5, 52], [-11, 120], [11, 144], [-7, 210], [7, 236], [0, 272], [-4.5, 330], [-11, 400], [11, 426]],
   doors: { gate: { kit: 'slidingGate', x: 0, z: 279.5, y: GATE, hx: 3.1, hz: 0.3, h: 2.6, slide: [-6.2, 0] } },
-  bench: { x: 0, z: 410 }, // banc de horde : le parvis, prairies et façades (pire cas de rendu)
+  bench: { x: 0, z: 232 } /* v0.34.0 : dans la halle (toit, étals, ombres), demande d'Alec */, // banc de horde : le parvis, prairies et façades (pire cas de rendu)
   grass: { count: 190, seed: 31, dry: 0.35, open: 0.5 },
   // v0.33.0 (équilibrage, « 0 munition pour 120 zombies ») : fusil d'assaut avant le barrage, lance-roquettes à l'entrée de la halle,
   // 2 roquettes plus loin (avenue, parvis), 9 chargeurs de fusil, 2 boîtes de balles de plus ; et le filet de sécurité de Game._ammoAssist.

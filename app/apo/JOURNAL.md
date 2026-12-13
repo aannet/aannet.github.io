@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.33.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.34.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Mesures et retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Banc du niveau 3 dans la halle (v0.34.0), puis choix des travaux de perf ; ensuite le son. Retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -122,6 +122,13 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.34.0 : banc réparé, préchauffe GPU
+
+- **Banc d'Alec** (S23, v0.33.0, niveau 3, 806×269) : 59,7 / 59,9 / 59,8 fps à 30 / 60 / 100 ; p95 20,1 à 20,7 ms ; 5,6 à 7,7 % de frames au-delà de 20 ms ; logique 2,7 à 3,4 ms ; rendu CPU 8,2 à 10,5 ms ; 146 à 155 draw calls ; 419 à 499 k triangles. Pic d'apparition de 4,8 à 5,2 s à chaque passe. Alec note que la mesure a eu lieu au début du niveau, pas dans la halle.
+- **Cause** : le banc plaçait le corps physique du héros sans sa position logique ; le pas suivant le ramenait au départ. Tous les bancs, niveau 1 compris, mesuraient le début du niveau. Corrigé ; la position réelle est imprimée sur chaque ligne ; point du niveau 3 déplacé dans la halle (0, 232).
+- **Pic de 5 s** : il suit chaque reconstruction du niveau (le banc reconstruit à chaque passe). C'est le premier rendu : envoi des textures au GPU et compilation des shaders. Le joueur le subit aussi au lancement du niveau. Correction : `Game.prewarm`, sous l'écran de chargement (« préparation de l'affichage »), avant de rendre la main ; même chose au redémarrage. Durée affichée dans l'en-tête du banc.
+- **Lecture des chiffres** (début du niveau 3) : fps plafonné par l'écran, mais p95 au-dessus de 20 ms et ~6-8 % de frames lentes : des à-coups réguliers. Le rendu CPU monte avec la foule (8,2 → 10,5 ms). Décision d'Alec : arbitrer les travaux de perf sur le banc de la halle ; son après la perf ; mécanique du bruit plus tard.
 
 ### 2026-12-13 — Équilibrage du niveau 3 validé
 

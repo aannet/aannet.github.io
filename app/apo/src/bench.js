@@ -43,7 +43,8 @@ function header() {
   const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'GPU inconnu';
   const lv = +new URLSearchParams(location.search).get('level') || 1;
-  return `APO v${VERSION} · niveau ${lv} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)}`;
+  const pw = window.__apo?.lastPrewarm;
+  return `APO v${VERSION} · niveau ${lv} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)}${pw ? ` · préchauffe ${pw.ms} ms (${pw.textures} textures)` : ''}`;
 }
 
 const sleepFrames = (pred) => new Promise((res) => { const f = () => (pred() ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
@@ -57,8 +58,10 @@ async function run(game, n, restart, progress) {
   const SPOT = game.def.bench || SPOT0;
   const h = game.hero; h.damage = () => {};
   const y = game.terrain.heightAt(SPOT.x, SPOT.z) + h.y0;
-  h.body.setTranslation({ x: SPOT.x, y, z: SPOT.z }, true); h.body.setNextKinematicTranslation({ x: SPOT.x, y, z: SPOT.z });
-  await sleepFrames(() => true);
+  // v0.34.0 : position logique aussi (sans elle, le pas suivant ramenait le héros au départ : tous les bancs tournaient au début du niveau)
+  h.body.setTranslation({ x: SPOT.x, y, z: SPOT.z }, true); h.body.setNextKinematicTranslation({ x: SPOT.x, y, z: SPOT.z }); h.pos.set(SPOT.x, y - h.y0, SPOT.z);
+  await sleepFrames(() => true); await sleepFrames(() => true);
+  const where = `x ${h.pos.x.toFixed(0)} z ${h.pos.z.toFixed(0)}`;
   game.grid.compute(SPOT.x, SPOT.z);
   // positions atteignables sur une couronne de 12 à 26 m
   const grp = game.director.group('bench'), spots = [];
@@ -89,7 +92,7 @@ async function run(game, n, restart, progress) {
   BENCH.tick = null;
   const alive = game.enemies.filter((e) => e.encounter === grp && !e.dead).length;
   window.__apoNoAutoQ = false;
-  return { n: spots.length, alive, spawnMs, spike, ...summarize(S) };
+  return { n: spots.length, alive, spawnMs, spike, where, ...summarize(S) };
 }
 
 const avg = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
@@ -100,5 +103,5 @@ function summarize(S) {
 }
 function fmt(r) {
   const f = (v, d = 1) => v.toFixed(d);
-  return `N=${r.n} (${r.alive} debout) : ${f(r.fps)} fps · p95 ${f(r.p95)} ms · >20 ms ${f(r.slow * 100)} % · logique ${f(r.logic)} ms · rendu CPU ${f(r.render)} ms · phys ${f(r.phys)} ms · ${Math.round(r.calls)} draws · ${Math.round(r.tris / 1000)} k tri · apparition ${f(r.spawnMs, 0)} ms (pic ${f(r.spike, 0)} ms)`;
+  return `N=${r.n} (${r.alive} debout, ${r.where}) : ${f(r.fps)} fps · p95 ${f(r.p95)} ms · >20 ms ${f(r.slow * 100)} % · logique ${f(r.logic)} ms · rendu CPU ${f(r.render)} ms · phys ${f(r.phys)} ms · ${Math.round(r.calls)} draws · ${Math.round(r.tris / 1000)} k tri · apparition ${f(r.spawnMs, 0)} ms (pic ${f(r.spike, 0)} ms)`;
 }

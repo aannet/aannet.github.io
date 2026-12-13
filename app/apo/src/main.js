@@ -135,8 +135,11 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     if (starting) return; starting = true;
     document.activeElement?.blur?.(); audio.unlock();
     hud.hideEnd(); loadTxt.textContent = `Chargement : ${def.name}…`; $('btnPlay').disabled = true;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    requestAnimationFrame(() => requestAnimationFrame(async () => {
       try { game.start(def); } catch (e) { loadTxt.textContent = 'Erreur de chargement : ' + e.message; console.error(e); starting = false; $('btnPlay').disabled = false; return; }
+      game.state = 'idle'; loadTxt.textContent = `Chargement : ${def.name}… préparation de l'affichage`; // le jeu attend la fin de la préchauffe
+      try { game.lastPrewarm = await game.prewarm(); } catch (e) { console.warn('préchauffe', e); }
+      game.state = 'play';
       $('title').classList.add('hide'); document.body.classList.remove('menu');
       loadTxt.textContent = 'Prêt'; $('btnPlay').disabled = false; starting = false; last = performance.now();
       goFull();
@@ -145,6 +148,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
   const play = () => { // depuis l'accueil : niveau choisi ; depuis l'écran de fin : même niveau relancé
     if (!$('title').classList.contains('hide')) return startLevel();
     document.activeElement?.blur?.(); audio.unlock(); hud.hideEnd(); game.start();
+    game.state = 'idle'; game.prewarm().catch(() => {}).finally(() => { game.state = 'play'; last = performance.now(); }); // même préchauffe au redémarrage
   };
   $('btnPlay').addEventListener('click', play);
   input.onMenuConfirm = () => { // manette : A lance ou relance la partie depuis l'écran affiché

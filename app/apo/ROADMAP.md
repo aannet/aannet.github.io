@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.34.0 : banc réparé (héros vraiment placé), niveau 3 mesuré dans la halle, préchauffe GPU au chargement
 - [x] v0.33.0 : fusil d'assaut, lance-roquettes, munitions du niveau 3 rééquilibrées, filet de munitions
 - [x] v0.32.0 : plantes recentrées (décor flottant au-dessus de l'escalier), Bondisseur adouci, ombres lisibles sous la halle
 - [x] v0.31.0 : niveau 3, apparitions sorties des obstacles, halle peuplée, embuscades, retardataires rappelés, escalier sans décor flottant
@@ -86,7 +87,8 @@
 
 ### 1. Mesurer et arbitrer (Alec, sur S23)
 - [x] Banc niveau 1 sur la v0.27.1 : 59,9 fps à 60 zombies, 46,7 fps à 100 ; logique 3,0 ms (10,4 ms en v0.24.0), le rendu CPU (9,5 ms, 815 k triangles, 222 draw calls) est devenu le goulot
-- [ ] Banc niveau 3 sur la v0.28.0 : `?bench=1&level=3` (point de banc : parvis)
+- [x] Banc niveau 3 sur la v0.33.0 : en réalité mesuré au début du niveau (bug du banc) : 59,8 fps à 100, p95 20,7 ms, rendu CPU 10,5 ms, mais pic de 5 s au premier rendu
+- [ ] Banc niveau 3 sur la v0.34.0, dans la halle : `?bench=1&level=3`
 - [ ] Jouer les lots 1 à 3 et les trois difficultés : rythme des Coureurs, bonds, nuage, endurance du Colosse
 - [ ] Arbitrer la mécanique du bruit (`docs/mecanique-bruit.md`, D-38 proposée)
 - [ ] Stress test de 80 corps dynamiques, réglage fin de la caméra, équilibrage (dégâts, munitions)

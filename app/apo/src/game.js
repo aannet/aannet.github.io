@@ -154,6 +154,16 @@ export class Game {
     e.hp = Math.round(e.hp * this.D.hp); e.hp0 = e.hp; // PV selon la difficulté
     e.encounter = group; group.members.push(e); this.enemies.push(e); return e;
   }
+  // Préchauffe (v0.34.0) : compile les shaders et envoie toutes les textures du niveau au GPU pendant l'écran de chargement.
+  // Sans elle, le premier rendu du niveau 3 figeait le jeu ~5 s sur S23 (banc : « pic d'apparition » de 4,8 à 5,2 s).
+  async prewarm(maxMs = 9000) {
+    const R = this.renderer, t0 = performance.now(), texs = new Set();
+    this.scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture) texs.add(v); } });
+    for (const t of texs) { R.initTexture(t); if (performance.now() - t0 > maxMs) break; }
+    try { await Promise.race([R.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, Math.max(0, maxMs - (performance.now() - t0))))]); } catch { /* compileAsync absent : rendu normal */ }
+    this.renderer.render(this.scene, this.camera); // un rendu complet hors écran de jeu (ombres comprises)
+    return { textures: texs.size, ms: Math.round(performance.now() - t0) };
+  }
   // Ombres de contact (v0.32.0) : un disque sombre sous chaque personnage vivant près du champ. Sous un toit (halle), l'ombre
   // portée du personnage tombe dans l'ombre du toit et disparaît (même gris) ; le disque, lui, reste lisible partout. 1 draw call.
   _blobs() {
