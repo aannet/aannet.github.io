@@ -15,3 +15,11 @@ await esbuild.build({
   outfile: R + '/library.js', nodePaths: NP, legalComments: 'none', logLevel: 'warning',
   plugins: [inventoryPlugin(R)],
 });
+// anti-cache (v0.34.1) : index.html charge game.js?v=<VERSION> ; GitHub Pages garde les fichiers ~10 min, une version publiée
+// n'arrivait sur le téléphone qu'avec un rechargement forcé
+{
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const V = /VERSION = '([^']+)'/.exec(readFileSync(R + '/src/config.js', 'utf8'))[1], f = R + '/index.html';
+  const s = readFileSync(f, 'utf8'), t = s.replace(/src="game\.js(\?v=[^"]*)?"/, `src="game.js?v=${V}"`);
+  if (t !== s) writeFileSync(f, t);
+}

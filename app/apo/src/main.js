@@ -182,7 +182,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     if (window.APO_LIBRARY) return go();
     const s = document.createElement('script'), r = window.__THREE__;
     delete window.__THREE__; // le bundle embarque son propre Three.js : pas d'avertissement « Multiple instances »
-    s.src = 'library.js';
+    s.src = 'library.js?v=' + VERSION;
     s.onload = () => { window.__THREE__ = r; go(); };
     s.onerror = () => { window.__THREE__ = r; s.remove(); back('Bibliothèque indisponible ici (library.js non servi)'); };
     document.head.appendChild(s);

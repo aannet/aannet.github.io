@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.34.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.34.1, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -122,6 +122,12 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.34.1 : anti-cache, banc vérifiable
+
+- **Retour d'Alec** : le banc du niveau 3 ne se fait toujours pas dans la halle.
+- **Vérifications** : la v0.34.0 est bien en ligne (le fichier du niveau servi par Pages contient le point z 232) ; en local, le banc place le héros à z 232. Cause la plus probable : le téléphone exécutait encore l'ancien game.js, mis en cache (Pages sert ses fichiers avec ~10 min de cache, sans suffixe de version).
+- **Correction** : `tools/build.mjs` réécrit `game.js?v=<VERSION>` dans index.html, `library.js` est chargé avec le même suffixe ; le banc affiche « Banc v<version> : x … z … » à l'écran au moment de placer le héros.
 
 ### 2026-12-13 — v0.34.0 : banc réparé, préchauffe GPU
 

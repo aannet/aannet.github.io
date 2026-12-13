@@ -61,7 +61,7 @@ async function run(game, n, restart, progress) {
   // v0.34.0 : position logique aussi (sans elle, le pas suivant ramenait le héros au départ : tous les bancs tournaient au début du niveau)
   h.body.setTranslation({ x: SPOT.x, y, z: SPOT.z }, true); h.body.setNextKinematicTranslation({ x: SPOT.x, y, z: SPOT.z }); h.pos.set(SPOT.x, y - h.y0, SPOT.z);
   await sleepFrames(() => true); await sleepFrames(() => true);
-  const where = `x ${h.pos.x.toFixed(0)} z ${h.pos.z.toFixed(0)}`;
+  const where = `x ${h.pos.x.toFixed(0)} z ${h.pos.z.toFixed(0)}`; game.hud.toast(`Banc v${VERSION} : ${where}`); // vérifiable à l'écran
   game.grid.compute(SPOT.x, SPOT.z);
   // positions atteignables sur une couronne de 12 à 26 m
   const grp = game.director.group('bench'), spots = [];

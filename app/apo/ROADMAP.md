@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.34.1 : anti-cache de game.js et library.js, le banc affiche sa version et sa position à l'écran
 - [x] v0.34.0 : banc réparé (héros vraiment placé), niveau 3 mesuré dans la halle, préchauffe GPU au chargement
 - [x] v0.33.0 : fusil d'assaut, lance-roquettes, munitions du niveau 3 rééquilibrées, filet de munitions
 - [x] v0.32.0 : plantes recentrées (décor flottant au-dessus de l'escalier), Bondisseur adouci, ombres lisibles sous la halle
