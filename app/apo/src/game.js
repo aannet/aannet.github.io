@@ -30,6 +30,17 @@ function makeHalos(lights, night) {
 const _v = new THREE.Vector3(), _sph = new THREE.Sphere(new THREE.Vector3(), 1.8), _pm = new THREE.Matrix4();
 
 // Orchestration d'une partie : monde, rencontres, résolution des tirs et explosions.
+const _blobM = new THREE.Matrix4(), _blobP = new THREE.Vector3(), _blobS = new THREE.Vector3(), _blobQ = new THREE.Quaternion(), _blobAx = new THREE.Vector3(0, 1, 0);
+function makeBlobs() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.45, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
+  const geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const B = new THREE.InstancedMesh(geo, mat, 128); B.count = 0; B.frustumCulled = false; B.renderOrder = 1; B.userData.own = true; B.name = 'blobs';
+  return B;
+}
 export class Game {
   constructor(renderer, assets, audio, input, hud) {
     this.renderer = renderer; this.assets = assets; this.audio = audio; this.input = input; this.hud = hud;
@@ -39,6 +50,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 90);
     this._lights();
     this.actorsRoot = new THREE.Group(); this.scene.add(this.actorsRoot);
+    this.blobs = makeBlobs(); this.scene.add(this.blobs);
     this.fx = new FX(this.scene);
     this.camTarget = new THREE.Vector3(); this.camPos = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
@@ -140,6 +152,19 @@ export class Game {
     e.hp = Math.round(e.hp * this.D.hp); e.hp0 = e.hp; // PV selon la difficulté
     e.encounter = group; group.members.push(e); this.enemies.push(e); return e;
   }
+  // Ombres de contact (v0.32.0) : un disque sombre sous chaque personnage vivant près du champ. Sous un toit (halle), l'ombre
+  // portée du personnage tombe dans l'ombre du toit et disparaît (même gris) ; le disque, lui, reste lisible partout. 1 draw call.
+  _blobs() {
+    const B = this.blobs, m = _blobM; let n = 0;
+    const put = (a, r) => {
+      if (n >= B.instanceMatrix.count || !this.inView(a.pos, 3)) return;
+      _blobP.set(a.pos.x, a.pos.y + 0.05, a.pos.z); _blobS.set(r, 1, r * 0.85);
+      m.compose(_blobP, _blobQ.setFromAxisAngle(_blobAx, a.yaw || 0), _blobS); B.setMatrixAt(n++, m);
+    };
+    if (this.hero && !this.hero.dead) put(this.hero, 0.62);
+    for (const e of this.enemies) if (!e.dead && !e.gone) put(e, 0.6 * (e.r || 0.35) / 0.35);
+    B.count = n; B.instanceMatrix.needsUpdate = true;
+  }
   // Cellule praticable la plus proche (anneaux de 0,5 m jusqu'à rMax), hors couvert et hors collider statique.
   freeSpot(x, z, rMax = 6) {
     const g = this.grid; if (!g) return [x, z];
@@ -212,6 +237,7 @@ export class Game {
     // visuels à la fréquence d'affichage
     this.hero.updateVisual(dt);
     for (const e of this.enemies) if (!e.gone) e.updateVisual(dt);
+    this._blobs();
     this.ragdolls.pose();
     this.dismember.update(dt);
     this.horde.flyStep(dt);

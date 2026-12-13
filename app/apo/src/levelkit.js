@@ -3,7 +3,7 @@ import { decorMaterial } from './proctex.js';
 import { hash2 } from './noise.js';
 import { Builder, building, KIT } from './kit.js';
 import { NavGrid } from './navgrid.js';
-import { STRUCT } from './structures.js';
+import { STRUCT, buildShades } from './structures.js';
 import { coverFoot } from './covers.js';
 import { FIR, firMeshes } from './fir.js';
 import { propMeshes } from './props.js';
@@ -95,7 +95,9 @@ export function buildLevel(def, { scene, phys, dest, terrain, psx }) {
 export function placeDecor(def, ctx) {
   const { b, gAt } = ctx;
   def.build?.(ctx);
+  ctx.shades = def.ambiance?.roofShadow === 'map' ? null : [];
   for (const st of def.structures || []) STRUCT[st.k](b, st, ctx);
+  if (ctx.shades?.length && ctx.root && ctx.terrain) ctx.root.add(buildShades(ctx.shades, ctx.hAt, def.ambiance?.sun?.offset, def.ambiance?.roofShade ?? 0.5));
   for (const d of def.decor || []) ctx.decor(d);
   for (const w of def.wrecks || []) ctx.wreck(w);
   for (const [names, x0, z0, x1, z1, o] of def.runs || []) ctx.run(names, x0, z0, x1, z1, o);

@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.31.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.32.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -27,7 +27,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 - Dernier banc S23 (v0.27.1, niveau 1) : 59,9 fps à 60 zombies, 46,7 fps à 100. La logique est passée de 10,4 ms (v0.24.0) à 3,0 ms ; le rendu CPU (9,5 ms à 100 zombies, 815 k triangles) est maintenant le goulot.
 
 **Cap** : un jeu de survie systémique (Dying Light, Dead Rising, State of Decay ; D-33). The Last of Us reste la référence pour l'ambiance et le lore. Prochaines étapes, dans l'ordre :
-1. Mesures et retours d'Alec sur S23 : halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
+1. Mesures et retours d'Alec sur S23 : ombres de la halle et Bondisseur, halle du niveau 3, Colosse en moyen, HUD v2 au pouce (double tap, place du panneau en portrait), banc niveau 3, lots 1 à 3, difficultés. Côté perf, prochain levier : LOD et proxy d'ombre (C2).
 2. Arbitrage de la mécanique du bruit (D-38).
 3. Présentation : refonte du HUD et du sound design (D-41).
 4. Lots 4 à 6.
@@ -90,6 +90,7 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 | D-18 | 2026-12-10 | Migration multi-niveaux : directeur de script, chargeur générique, niveaux en données, campagne ; niveau 2 de nuit (v0.12.0, v0.13.0) | Ajouter un niveau = un fichier | Actée, terminée |
 | D-19 | 2026-12-10 | Cap produit : plus de zombies, level design et direction artistique plus réalistes | Demande d'Alec | Ouverte, à décliner |
 | D-20 | 2026-12-10 | Viser un « réalisme stylisé » (proportions et lumière crédibles, détail simplifié) plutôt que le photo-réalisme | Coût GPU, assets PSX réutilisables, budget gardé pour la horde | Proposée, maquette demandée |
+| D-47 | 2026-12-13 | Ombre d'un toit peinte au sol (projetée selon le soleil) plutôt que portée par la carte d'ombre ; disque d'ombre de contact sous les personnages | Retour d'Alec : dans la halle, les ombres des personnages se confondaient avec celle du toit | Actée, livrée (v0.32.0) |
 | D-46 | 2026-12-12 | Le moteur garantit des apparitions atteignables (déplacement hors obstacle) et ramène les derniers restants d'un objectif chiffré ; les vagues d'une phase « tenir » viennent en embuscade autour du héros, hors champ | Retours d'Alec sur le niveau 3 : zombie coincé dans un obstacle, halle déserte | Actée, livrée (v0.31.0) |
 | D-44 | 2026-12-12 | Colosse : 850 PV, plus vif, et une charge (signal 0,9 s, 7 m/s, à terre au contact, esquivable à la roulade, sonné × 1,5 contre un mur) ; recharge réglée par difficulté | Retour d'Alec : « un peu trop simple en moyen » | Actée, livrée (v0.30.0) |
 | D-45 | 2026-12-12 | Quand la suite attend qu'un groupe soit nettoyé, l'objectif le dit et compte les restants ; l'objectif reste affiché en entier | Retour d'Alec : rien n'indiquait au niveau 3 qu'il fallait tout tuer ; objectif réduit trop tôt | Actée, livrée (v0.30.0) |
@@ -120,6 +121,14 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.32.0 : décor de l'escalier, Bondisseur, ombres de la halle
+
+- **Retours d'Alec** : il reste du décor qui flotte très haut au-dessus du grand escalier, « comme au niveau de la halle » ; le Bondisseur saute trop loin trop vite ; dans la halle, les ombres des personnages se confondent avec l'ombre du toit.
+- **Décor flottant** : la v0.31.0 avait corrigé un écart de 0,4 m, pas la vraie cause. Un balayage des boîtes englobantes de tout ce qui est rendu au-dessus de l'escalier a trouvé un arbuste de la terrasse et une herbe de la halle affichés 2 à 4 m au-dessus des marches : leur point de pose était sur la terrasse ou la halle, mais le maillage de ces variantes Poly Haven était décalé de son nœud (jusqu'à 2 m, porté à 4-8 m par l'échelle). Correction dans le chargeur de props (recentrage de chaque variante), valable pour tous les niveaux. Plus rien au-dessus des marches, hors les sacs de sable empilés d'un couvert.
+- **Tests** : `l3-fixes` vérifie aussi qu'aucune plante n'est rendue au-dessus des marches (boîtes englobantes en espace monde) ; `common.boot` accepte une taille d'écran (`vp`).
+- **Bondisseur** : bond de 6,5 m au plus (9 avant) ; durée selon la longueur (0,8 s pour 6 m, contre 0,55 s pour 9 m : ~7,5 m/s au lieu de 16) ; signal 0,95 s (0,75) ; il vise où était le héros, sans anticiper son déplacement ; recharge 6 s (5), marche 1,8 (2).
+- **Ombres de la halle** (D-47) : le toit de la halle passait par la carte d'ombre ; sous lui, l'ombre d'un personnage tombait dans une zone déjà à l'ombre, même gris. L'ombre du toit est désormais peinte au sol, projetée selon la direction du soleil (même dessin, trous de lumière compris), à 50 % : la halle reste à l'ombre et les ombres portées des personnages s'y lisent. Le passage d'ombre perd ces 26 plaques (166 → 145 draw calls au même endroit). Ajout d'un disque d'ombre de contact sous chaque personnage vivant près du champ (un draw call).
 
 ### 2026-12-12 — v0.31.0 : niveau 3, apparitions, halle, escalier
 

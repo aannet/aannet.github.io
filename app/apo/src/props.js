@@ -22,7 +22,12 @@ export async function loadProps(ids, renderer) {
           geo.userData.shared = true; box.union(new THREE.Box3().setFromBufferAttribute(geo.attributes.position));
           parts.push({ geo, mat: lambert(c.material, an) });
         });
-        if (parts.length) vars[+m[1]] = { parts, size: box.getSize(new THREE.Vector3()) };
+        if (!parts.length) return;
+        // recentrage horizontal : certaines variantes Poly Haven ont leur maillage décalé de leur nœud (jusqu'à ~2 m, ×3 à 8 avec l'échelle) ;
+        // la plante s'affichait alors loin de son point de pose, par ex. une plante de la terrasse flottant au-dessus du grand escalier
+        const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+        if (Math.abs(cx) > 0.02 || Math.abs(cz) > 0.02) { for (const p of parts) p.geo.translate(-cx, 0, -cz); box.translate(new THREE.Vector3(-cx, 0, -cz)); }
+        vars[+m[1]] = { parts, size: box.getSize(new THREE.Vector3()) };
       });
       PROPS.set(id, vars.filter(Boolean));
     } catch (e) { console.warn('prop indisponible', id, e); PROPS.set(id, []); }

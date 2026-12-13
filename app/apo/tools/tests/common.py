@@ -6,9 +6,9 @@ ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshade
 
 FREEZE = """(()=>{__apo.hero.damage=()=>{}; __apo.enemies.forEach(e=>{const u=e.update.bind(e); e.update=function(dt){ if(this.dead) return u(dt); this.move(0,0)}}); __apo.director.groups.forEach(e=>e.started=true)})()"""
 
-async def boot(p, freeze=True, url='index.html'):
+async def boot(p, freeze=True, url='index.html', vp=None):
     b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS)
-    pg = await b.new_page(viewport={'width': 915, 'height': 412})
+    pg = await b.new_page(viewport=vp or {'width': 915, 'height': 412})
     logs = []
     pg.on('pageerror', lambda e: logs.append('PAGEERROR: ' + str(e)))
     pg.on('console', lambda m: logs.append(m.text) if m.type == 'error' else None)

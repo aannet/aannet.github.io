@@ -716,15 +716,16 @@ export class Leaper extends Walker {
     if (this.phase === 'wind') {
       this.pt -= dt; this.faceTo(yawOf(h.pos.x - this.pos.x, h.pos.z - this.pos.z), dt, 10); this.visY = -0.18 * Math.min(1, (C.windup - this.pt) * 4);
       if (this.pt <= 0) { // bond vers la position du héros, un peu devant lui
-        const tx = h.pos.x + (h.vel?.x || 0) * 0.25, tz = h.pos.z + (h.vel?.z || 0) * 0.25;
-        this.leap = { x0: this.pos.x, z0: this.pos.z, dx: tx - this.pos.x, dz: tz - this.pos.z, t: 0, hit: false };
+        let dx = h.pos.x - this.pos.x, dz = h.pos.z - this.pos.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(1, C.leapMax / d);
+        dx *= k; dz *= k; // vers la position du héros au départ, course plafonnée ; durée selon la longueur
+        this.leap = { x0: this.pos.x, z0: this.pos.z, dx, dz, t: 0, T: C.leapTime + C.leapPerM * d * k, hit: false };
         this.phase = 'leap'; g.audio.swoosh();
         this.anim.play('F', 'zAttack', { once: true, restart: true, fade: 0.05, speed: 1.4 });
       }
       return true;
     }
     if (this.phase === 'leap') {
-      const L = this.leap; L.t += dt / C.leapTime; const k = Math.min(1, L.t);
+      const L = this.leap; L.t += dt / L.T; const k = Math.min(1, L.t);
       const nx = L.x0 + L.dx * k, nz = L.z0 + L.dz * k; this.move(nx - this.pos.x, nz - this.pos.z);
       this.visY = Math.sin(k * Math.PI) * 1.1;
       if (!L.hit && Math.hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z) < 1.1) {

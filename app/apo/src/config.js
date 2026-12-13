@@ -1,5 +1,5 @@
 // Tuning central. Les valeurs de gameplay vivent ici, pas dans le code.
-export const VERSION = '0.31.0';
+export const VERSION = '0.32.0';
 
 const PHYS_HZ = 60;
 export const DT = 1 / PHYS_HZ;
@@ -55,7 +55,9 @@ export const ARMORED = { hp: 110, speed: 0.95, attackRange: 1.15, damage: 16, at
 // Gonflé : lent ; à sa mort, nuage toxique (rayon r, durée t) qui ronge héros (dps) et zombies (zdps). Ne pas le tuer au contact.
 export const BLOATER = { hp: 70, speed: 0.75, attackRange: 1.1, damage: 10, attackTime: 2.0, hitAt: 0.8, cloud: { r: 3.2, t: 8, dps: 8, zdps: 6 } };
 // Bondisseur : grogne et se ramasse (windup), bondit sur le héros (3,5 à 9 m) ; touché, le héros tombe (down s) ; la roulade esquive.
-export const LEAPER = { hp: 55, speed: 2.0, attackRange: 1.1, damage: 12, attackTime: 1.3, hitAt: 0.5, leapMin: 3.5, leapMax: 9, windup: 0.75, leapTime: 0.55, recover: 1.4, cd: 5, leapDmg: 16, down: 1.0 };
+// v0.32.0 (retour d'Alec : « saute trop loin trop vite ») : bond de 6,5 m au plus (9 avant), plus lent (~0,8 s pour 6 m au lieu de 0,55 s pour 9),
+// signal plus long, sans anticipation du déplacement du héros : un pas de côté pendant le vol suffit.
+export const LEAPER = { hp: 55, speed: 1.8, attackRange: 1.1, damage: 12, attackTime: 1.3, hitAt: 0.5, leapMin: 3.5, leapMax: 6.5, windup: 0.95, leapTime: 0.45, leapPerM: 0.06, recover: 1.5, cd: 6, leapDmg: 16, down: 1.0 };
 // Colosse : grand, lent, très résistant ; balles × 0,5, salve rapprochée × 1,3, explosion × 2,5, mêlée × 0,6 ; ni étourdi ni projeté ; son coup renverse.
 // v0.30.0 : plus coriace et plus vif (retour d'Alec, « trop simple en moyen »), et une charge : il se ramasse (0,9 s), fonce en ligne droite
 // à 7 m/s ; touché, le héros tombe ; la roulade passe ; contre un mur, il reste sonné 1,8 s (fenêtre de tir). Recharge × D.charge.

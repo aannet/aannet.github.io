@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Structures paramétrées pour le décor des niveaux décrit en données : { k: 'retainingWall', ... } dans def.structures.
 // Chaque entrée reçoit (b, s, ctx) : b est le Builder du niveau, s la description, ctx le contexte du chargeur.
 import * as THREE from 'three';
@@ -66,7 +67,28 @@ export const STRUCT = {
     }
   },
   // toit qui porte ombre sans masquer la vue (ctx.root : racine du niveau)
-  shadowRoof(b, { x, y, z, sx, sy = 0.15, sz, rotY = 0 }, ctx) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), SHADOW_ONLY); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; ctx.root.add(m); },
+  // v0.32.0 : par défaut, l'ombre du toit est peinte au sol (ctx.shades, voir buildShades) au lieu de passer par la carte d'ombre :
+  // sous un toit qui porte ombre, l'ombre d'un personnage tombait dans l'ombre du toit et disparaissait (même gris).
+  shadowRoof(b, { x, y, z, sx, sy = 0.15, sz, rotY = 0 }, ctx) { if (ctx.shades) { ctx.shades.push({ x, y, z, sx, sz, rotY }); return; } const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), SHADOW_ONLY); m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = true; ctx.root.add(m); },
   // fusée de détresse posée au sol (bâton + tête allumée)
   flare(b, { x, y, z }) { b.cyl(x, y + 0.12, z, 0.05, 0.25, 0xff3020); b.box(x, y + 0.3, z, 0.12, 0.12, 0.12, 0xff5030, { lit: true }); },
 };
+
+// Ombre de toit peinte : chaque plaque projetée au sol selon la direction du soleil (offset du niveau), maillage qui épouse le relief,
+// bords adoucis, un seul draw call. Assez sombre pour lire l'abri, assez clair pour que les ombres portées des personnages s'y voient.
+export function buildShades(shades, hAt, sun = [-5, 18, -4], opacity = 0.5) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  for (let i = 0; i < 6; i++) { x.fillStyle = `rgba(255,255,255,${(i + 1) / 6})`; x.fillRect(i * 1.5, i * 1.5, 64 - i * 3, 64 - i * 3); }
+  const tex = new THREE.CanvasTexture(c);
+  const geos = [];
+  for (const s of shades) {
+    const H = s.y - hAt(s.x, s.z), ox = (-sun[0] / sun[1]) * H, oz = (-sun[2] / sun[1]) * H; // pied de l'ombre de la plaque
+    const g = new THREE.PlaneGeometry(s.sx, s.sz, 8, 8).rotateX(-Math.PI / 2).rotateY(s.rotY || 0).translate(s.x + ox, 0, s.z + oz);
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hAt(p.getX(i), p.getZ(i)) + 0.04);
+    geos.push(g);
+  }
+  const geo = mergeGeometries(geos); geos.forEach((g) => g.dispose());
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  m.renderOrder = 0; m.name = 'roofShade'; m.userData.own = true;
+  return m;
+}
