@@ -54,6 +54,7 @@ class Actor {
   syncPos() { if (!this.body) return; const t = this.body.translation(_MT); this.pos.set(t.x, t.y - this.y0, t.z); }
   faceTo(yaw, dt, speed = 12) { this.yaw = lerpAngle(this.yaw, yaw, Math.min(1, dt * speed)); this.char.root.rotation.y = this.yaw; }
   hitFlash() { this.flash = 1; }
+  _findSkins() { const out = []; this.char.root.traverse((o) => { if (o.isSkinnedMesh) out.push(o); }); return out; }
   _findCasters() { const out = []; this.char.root.traverse((o) => { if (o.isSkinnedMesh && o.castShadow) out.push(o); }); return out; }
   updateVisual(dt) {
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 6); for (const m of this.char.mats) m.userData.u.uFlash.value = this.flash * 0.7; }
@@ -66,7 +67,11 @@ class Actor {
       let step = 0;
       if (!this.game.inView(this.pos)) step = 0.125;
       else { const h = this.game.hero.pos, d = Math.hypot(this.pos.x - h.x, this.pos.z - h.z); for (const [r, s] of ANIM_LOD) if (d > r) step = s; }
-      if (step) { this._animAcc = (this._animAcc || 0) + dt; if (this._animAcc < step) return; dt = this._animAcc; this._animAcc = 0; }
+      // D-50 : quand l'animation saute cette frame, le squelette n'est pas recalculé ni renvoyé au GPU (Skeleton.update, voir assets.js)
+      const hold = !!step && (this._animAcc = (this._animAcc || 0) + dt) < step;
+      for (const m of (this._skins ||= this._findSkins())) m.skeleton._hold = hold;
+      if (hold) return;
+      if (step) { dt = this._animAcc; this._animAcc = 0; }
     }
     this.anim.update(dt);
     this.game.dismember.enforce(this); // os coupés : l'animation ne doit pas les faire réapparaître

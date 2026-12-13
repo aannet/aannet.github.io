@@ -84,6 +84,7 @@ export class Game {
   // def : définition de niveau (levels/*.js) ; sans argument, rejoue le niveau courant
   start(def = this.def) {
     this.cleanup(); this.def = def; this.hud.onStart?.(); this.starts = (this.starts || 0) + 1;
+    this.crowd = false; this._crowdT = 0; if (this.renderer) this._applyPR(); // nouvelle partie : résolution pleine
     this.phys = new Physics();
     this.cc = this.phys.world.createCharacterController(0.02);
     this.cc.setApplyImpulsesToDynamicBodies(true);
@@ -282,13 +283,20 @@ export class Game {
     this._camera(dt);
     this.hud.update(this); if (P) P.mark('caméra+hud');
   }
+  // Résolution (D-50) : basePR (réglage Qualité, posé par main.js) ; en foule, plafonnée à SHADOWS.crowdPR. La foule masque la différence.
+  _applyPR() {
+    const base = this.basePR || this.renderer.getPixelRatio(), pr = this.crowd ? Math.min(base, SHADOWS.crowdPR) : base;
+    if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) { this.renderer.setPixelRatio(pr); this.fx.setPixelRatio(pr); }
+  }
   // Budget d'ombres (D-49) : recalculé toutes les 0,3 s. Calme : chaque ennemi près du champ porte son ombre. Foule : seuls les
   // SHADOWS.keep plus proches du héros la portent ; les autres gardent le disque de contact (Game._blobs). Hystérésis crowd / calm.
   _shadowBudget(dt) {
     if ((this._sbT = (this._sbT || 0) - dt) > 0) return; this._sbT = SHADOWS.every;
     const h = this.hero, vis = [];
     for (const e of this.enemies) if (!e.gone && !e.dead && this.inView(e.pos, 3)) vis.push(e); // même marge que les ombres portées (v0.35.1)
-    this.crowd = this.crowd ? vis.length > SHADOWS.calm : vis.length > SHADOWS.crowd;
+    this._crowdT = (this._crowdT || 0) + SHADOWS.every;
+    const want = this.crowd ? vis.length > SHADOWS.calm : vis.length > SHADOWS.crowd;
+    if (want !== !!this.crowd && this._crowdT >= SHADOWS.hold) { this.crowd = want; this._crowdT = 0; this._applyPR(); } // pas de bascule plus d'une fois par 3 s
     if (!this.crowd) { for (const e of this.enemies) e.shadowOk = true; return; }
     for (const e of vis) e._d2 = (e.pos.x - h.pos.x) ** 2 + (e.pos.z - h.pos.z) ** 2;
     vis.sort((a, b) => a._d2 - b._d2);

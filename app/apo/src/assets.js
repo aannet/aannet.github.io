@@ -175,6 +175,9 @@ function setOutfit(mats, o) {
 
 // Réserve de zombies (revue optimisations v0.24.0, C3) : un personnage mort rend son maillage, ses matériaux et son mixer,
 // le suivant les reprend. Plus de clonage de squelette ni de création de matériau en pleine vague.
+// D-50 : un squelette marqué _hold (animation sautée cette frame, ennemi lointain) garde ses matrices d'os de la frame précédente.
+// Les squelettes figés des cadavres remplacent update par une propriété propre et ne passent pas par ici.
+{ const up = THREE.Skeleton.prototype.update; THREE.Skeleton.prototype.update = function () { if (!this._hold) up.call(this); }; }
 export class CharPool {
   constructor(assets, max = 40) { this.assets = assets; this.max = max; this.free = { m: [], f: [] }; }
   take(female, look) {
@@ -186,7 +189,7 @@ export class CharPool {
     const list = this.free[female ? 'f' : 'm'];
     if (list.length >= this.max) return false;
     ch.root.parent?.remove(ch.root); ch.root.position.set(0, 0, 0); ch.root.rotation.set(0, 0, 0); ch.root.scale.setScalar(1); ch.root.visible = true;
-    const stumps = []; ch.root.traverse((o) => { if (o.userData.stump) stumps.push(o); if (o.isBone) o.scale.setScalar(1); if (o.isSkinnedMesh) { o.frustumCulled = true; o.castShadow = !!o.material.isMeshLambertMaterial; if (o.userData.sph0) o.boundingSphere.copy(o.userData.sph0); if (o.skeleton._frozen) { delete o.skeleton.update; o.skeleton._frozen = false; } } }); // squelette figé du cadavre : rendu à l'animation
+    const stumps = []; ch.root.traverse((o) => { if (o.userData.stump) stumps.push(o); if (o.isBone) o.scale.setScalar(1); if (o.isSkinnedMesh) { o.frustumCulled = true; o.castShadow = !!o.material.isMeshLambertMaterial; if (o.userData.sph0) o.boundingSphere.copy(o.userData.sph0); if (o.skeleton._frozen) { delete o.skeleton.update; o.skeleton._frozen = false; } o.skeleton._hold = false; } }); // squelette figé du cadavre : rendu à l'animation
     for (const s of stumps) s.parent.remove(s);
     ch.frozenRagdoll = false; ch.mixer.stopAllAction();
     list.push(ch); return true;

@@ -66,7 +66,7 @@ async function run(game, n, restart, progress) {
   restart();
   await sleepFrames(() => (game.starts || 0) > s0 && game.state === 'play');
   game.director.update = () => {}; // script du niveau suspendu : seuls les marcheurs du banc comptent
-  const pr = new URLSearchParams(location.search).get('pr'); if (pr) game.renderer.setPixelRatio(+pr); // &pr=1 : résolution réduite, pour isoler la charge GPU
+  const pr = new URLSearchParams(location.search).get('pr'); if (pr) { game.renderer.setPixelRatio(+pr); game.basePR = +pr; } // &pr=1 : résolution réduite, pour isoler la charge GPU
   game.horde.on = false; // pas d'appel de horde pendant la mesure
   const q = new URLSearchParams(location.search), SPOT = q.get('z') ? { x: +(q.get('x') || 0), z: +q.get('z') } : game.def.bench || SPOT0; // &x=…&z=… : point au choix
   const h = game.hero; h.damage = () => {};

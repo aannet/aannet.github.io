@@ -31,6 +31,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
     // haute : résolution ×1,5 ; auto : résolution ×1, ombres gardées (palier automatique) ; économie : ×1 sans ombres portées
     const shadows = quality !== 'low';
     renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
+    if (game) { game.basePR = renderer.getPixelRatio(); game.crowd = false; }
     renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if (game) { game.fx.setPixelRatio(renderer.getPixelRatio()); game.sun.castShadow = shadows; game.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
@@ -68,7 +69,7 @@ import { setVibration, vibrationOn, vibrate } from './haptics.js';
       const assets = await loadAssets((p) => { bar.style.width = Math.round(p * 100) + '%'; });
       game = new Game(renderer, assets, audio, input, hud);
       game.difficulty = store.get('apo.difficulty', 'moyen'); diffLabel();
-      game.fx.setPixelRatio(renderer.getPixelRatio());
+      game.fx.setPixelRatio(renderer.getPixelRatio()); game.basePR = renderer.getPixelRatio();
       applyQuality();
       // Ligne de visée
       const aimGeo = new THREE.PlaneGeometry(0.035, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
