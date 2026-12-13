@@ -90,7 +90,7 @@
 - [x] Sauvegarde de progression : niveaux débloqués en gagnant (v0.12.0)
 - [x] Boss : le Colosse, avec sa barre de vie (v0.26.0) ; un vrai combat de boss scripté reste à faire
 
-## À faire, par priorité (mis à jour le 2026-12-12)
+## À faire, par priorité (mis à jour le 2026-12-13 ; prochain chantier proposé : le son, bloc 3)
 
 ### 1. Mesurer et arbitrer (Alec, sur S23)
 - [x] Banc niveau 1 sur la v0.27.1 : 59,9 fps à 60 zombies, 46,7 fps à 100 ; logique 3,0 ms (10,4 ms en v0.24.0), le rendu CPU (9,5 ms, 815 k triangles, 222 draw calls) est devenu le goulot
