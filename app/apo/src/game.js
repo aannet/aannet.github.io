@@ -244,6 +244,9 @@ export class Game {
     this._spawnQueue(); if (P) P.mark('entrées');
     if (this.state !== 'play' && this.state !== 'dead') this.input.consume(); // un appui sur un écran ne se reporte pas sur la partie suivante
     if (this.state === 'play' || this.state === 'dead') {
+      // v0.35.1 : une frame d'affichage à ±2 ms de 1/60 s compte pour 1/60 s pile. Sans ça, la gigue du vsync faisait alterner 0 et 2 pas
+      // physiques : banc v0.35.0, les frames lentes portaient un pas d'ennemis et de physique en plus (+2,7 et +1,5 ms).
+      if (Math.abs(dt - DT) < 0.002) dt = DT;
       this.acc += Math.min(dt, 0.1);
       let n = 0;
       while (this.acc >= DT && n < MAX_SUBSTEPS) {
@@ -284,7 +287,7 @@ export class Game {
   _shadowBudget(dt) {
     if ((this._sbT = (this._sbT || 0) - dt) > 0) return; this._sbT = SHADOWS.every;
     const h = this.hero, vis = [];
-    for (const e of this.enemies) if (!e.gone && !e.dead && this.inView(e.pos)) vis.push(e);
+    for (const e of this.enemies) if (!e.gone && !e.dead && this.inView(e.pos, 3)) vis.push(e); // même marge que les ombres portées (v0.35.1)
     this.crowd = this.crowd ? vis.length > SHADOWS.calm : vis.length > SHADOWS.crowd;
     if (!this.crowd) { for (const e of this.enemies) e.shadowOk = true; return; }
     for (const e of vis) e._d2 = (e.pos.x - h.pos.x) ** 2 + (e.pos.z - h.pos.z) ** 2;

@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.35.0, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.35.1, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -123,6 +123,20 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — Banc v0.35.0 dans la halle, v0.35.1
+
+- **Banc d'Alec** (S23, v0.35.0, niveau 3, 891×411, z 270) :
+
+  | N | fps | p95 | > 20 ms | logique | rendu CPU | draws | tri | ombres | à-coups : CPU lent / normal, en hausse |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 30 | 59,3 | 19,9 ms | 4,6 % | 2,0 ms | 7,5 ms | 134 | 440 k | 6 | 19,0 / 9,1 ms ; rendu +4,5, ennemis +2,7, physique +1,5 |
+  | 60 | 59,5 | 20,5 ms | 6,3 % | 2,6 ms | 9,4 ms | 154 | 566 k | 8 | 15,9 / 11,7 ms ; rendu +2,8 |
+  | 100 | 56,2 | 25,8 ms | 17,6 % | 3,3 ms | 11,5 ms | 163 | 606 k | 19 | 21,4 / 13,5 ms ; rendu +4,7, ennemis +1,3, physique +1,1 |
+
+- **Gain à 100 zombies** (contre v0.34.3) : 40,0 → 56,2 fps ; p95 62,1 → 25,8 ms ; frames lentes 45 % → 18 % ; logique 6,2 → 3,3 ms ; rendu CPU 15,9 → 11,5 ms ; 889 → 606 k triangles ; 206 → 163 draws.
+- **À-coups** : dans les frames lentes, le CPU du jeu double. Deux causes : un pas d'ennemis et de physique en plus (la gigue du vsync faisait alterner 0 et 2 pas physiques) et un rendu plus long de 3 à 5 ms. Ce rendu plus long peut venir du pilote qui attend la carte graphique (résolution ×1,5 en qualité haute).
+- **v0.35.1** : une frame à ±2 ms de 1/60 s compte pour un pas exact (plus d'alternance 0/2) ; le budget d'ombres compte les ennemis avec la même marge que les ombres portées (19 ombres en moyenne à 100 zombies : le mode foule ne s'enclenchait pas toujours) ; banc avec `&pr=1` pour mesurer à résolution ×1 et isoler la charge GPU.
 
 ### 2026-12-13 — v0.35.0 : budget d'ombres, animation au loin, relevé des à-coups
 

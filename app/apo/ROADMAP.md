@@ -69,6 +69,7 @@
 - [x] v0.26.0 : lot 3 « Les spéciaux » (Gonflé, Bondisseur, Colosse)
 - [x] v0.27.0 : pause (bouton, Échap, Start, arrière-plan) et difficulté facile / moyen / difficile
 - [x] v0.27.1 : version affichée sur l'accueil, `docs/systeme-tir-joueur.md`
+- [x] v0.35.1 : pas physique lissé (frames à ±2 ms de 1/60 s), budget d'ombres compté avec la marge des ombres, banc `&pr=`
 - [x] v0.35.0 : budget d'ombres en foule, animation à mi-régime au loin, relevé des à-coups dans le banc (D-49)
 - [x] v0.34.3 : banc, chaque passe attend la nouvelle partie (`game.starts`)
 - [x] v0.34.2 : banc avec point au choix (`&z=`) et compte des shaders compilés pendant le pic ; préchauffe des ombres des zombies

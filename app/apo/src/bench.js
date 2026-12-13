@@ -52,7 +52,7 @@ function header() {
   const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'GPU inconnu';
   const lv = +new URLSearchParams(location.search).get('level') || 1;
   const pw = window.__apo?.lastPrewarm; // lu au moment du rapport (après la préchauffe de la dernière passe)
-  return `APO v${VERSION} · niveau ${lv} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)}${pw ? ` · préchauffe ${pw.ms} ms (${pw.textures} textures, ${pw.programs} shaders)` : ''}`;
+  return `APO v${VERSION} · niveau ${lv} · ${gpu} · ${innerWidth}×${innerHeight} dpr ${devicePixelRatio.toFixed(2)} · rendu ×${(window.__apo?.renderer.getPixelRatio() || 0).toFixed(2)}${pw ? ` · préchauffe ${pw.ms} ms (${pw.textures} textures, ${pw.programs} shaders)` : ''}`;
 }
 
 const sleepFrames = (pred) => new Promise((res) => { const f = () => (pred() ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
@@ -66,6 +66,7 @@ async function run(game, n, restart, progress) {
   restart();
   await sleepFrames(() => (game.starts || 0) > s0 && game.state === 'play');
   game.director.update = () => {}; // script du niveau suspendu : seuls les marcheurs du banc comptent
+  const pr = new URLSearchParams(location.search).get('pr'); if (pr) game.renderer.setPixelRatio(+pr); // &pr=1 : résolution réduite, pour isoler la charge GPU
   game.horde.on = false; // pas d'appel de horde pendant la mesure
   const q = new URLSearchParams(location.search), SPOT = q.get('z') ? { x: +(q.get('x') || 0), z: +q.get('z') } : game.def.bench || SPOT0; // &x=…&z=… : point au choix
   const h = game.hero; h.damage = () => {};
