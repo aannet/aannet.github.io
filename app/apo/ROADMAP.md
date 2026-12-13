@@ -100,7 +100,7 @@
 - [ ] Arbitrer la mécanique du bruit (`docs/mecanique-bruit.md`, D-38 proposée)
 - [ ] Stress test de 80 corps dynamiques, réglage fin de la caméra, équilibrage (dégâts, munitions)
 
-### 1 bis. Performance (le rendu est le goulot depuis la v0.27.1)
+### 1 bis. Performance — chantier arrêté le 2026-12-13 (D-51), restes ci-dessous en réserve
 - [x] v0.35.0 : ombres réelles pour les 10 plus proches en foule seulement (plus de 16 à l'écran)
 - [x] v0.35.0 : animation à mi-régime au-delà de 20 m
 - [ ] Chasse aux à-coups : relevé en place dans le banc (v0.35.0), correction selon le poste trouvé
