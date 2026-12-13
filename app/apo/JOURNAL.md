@@ -8,7 +8,7 @@ Règle de tenue : une entrée par session de travail ou par version publiée, au
 
 ## État et cap (mis à jour le 2026-12-12)
 
-**Version en ligne** : 0.34.2, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
+**Version en ligne** : 0.34.3, aannet.github.io/app/apo/ et artefact claude.ai `86b6314d-ba9b-40d3-8e7c-740d31fc532a`.
 
 **Où en est le produit** :
 - Campagne de trois niveaux jouables de bout en bout : « La côte Marceau », « Les Halles, de nuit », « La Traversée » (450 m). Progression sauvegardée.
@@ -122,6 +122,13 @@ Détail par priorité : section « À faire » de `ROADMAP.md`.
 ---
 
 ## Entrées
+
+### 2026-12-13 — v0.34.3 : le banc mesurait en partie l'ancien niveau
+
+- **Banc d'Alec** (S23, v0.34.2, niveau 3, 806×269, z 270, préchauffe 3,6 s, 54 textures, 8 shaders) : N=30 58,2 fps, p95 20,2 ms, 5,1 % > 20 ms, rendu CPU 8,0 ms, 144 draws, 504 k tri, pic 35 ms ; N=60 et N=100 : pics de 3,6 à 4 s, sans shader compilé. Alec voit des « repositionnements en début de niveau réguliers ».
+- **Cause** : depuis la v0.28.0 (D-42), le lancement d'un niveau est asynchrone (deux frames, puis préchauffe). Le banc attendait l'état « play », qui était encore celui de la passe précédente : il plaçait le héros et les zombies dans l'ancien niveau, puis la reconstruction les effaçait en pleine mesure. Le héros revenait au départ, et le « pic d'apparition » de ~4 s des passes 2 et 3 était la reconstruction du niveau. Les passes 1 (lancées depuis l'accueil) étaient justes.
+- **Correction** : compteur `game.starts` incrémenté à chaque lancement ; chaque passe attend une nouvelle partie ; garde-fou si le niveau est relancé pendant la mesure. Vérifié en local sur deux passes enchaînées (héros à z 232, une seule reconstruction par passe).
+- **Mesures valides à ce jour, niveau 3 dans la halle** : v0.34.1, N=30, z 232 : 59,8 fps, p95 20,7 ms, 9 % > 20 ms, rendu CPU 7,5 ms, 400 k tri, pic 3,97 s ; v0.34.2, N=30, z 270 : 58,2 fps, p95 20,2 ms, 5,1 % > 20 ms, rendu CPU 8,0 ms, 504 k tri, pic 35 ms. Le pic de première apparition passe de ~4 s à 35 ms avec la préchauffe des ombres des zombies (v0.34.2) : hypothèse confirmée.
 
 ### 2026-12-13 — v0.34.2 : banc diagnostique
 

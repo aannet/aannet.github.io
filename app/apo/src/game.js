@@ -83,7 +83,7 @@ export class Game {
 
   // def : définition de niveau (levels/*.js) ; sans argument, rejoue le niveau courant
   start(def = this.def) {
-    this.cleanup(); this.def = def; this.hud.onStart?.();
+    this.cleanup(); this.def = def; this.hud.onStart?.(); this.starts = (this.starts || 0) + 1;
     this.phys = new Physics();
     this.cc = this.phys.world.createCharacterController(0.02);
     this.cc.setApplyImpulsesToDynamicBodies(true);
