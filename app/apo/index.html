@@ -116,6 +116,19 @@ body.menu #ui{visibility:hidden}
 .jet .rbtn{color:var(--jet);box-shadow:0 0 12px rgba(106,208,255,.35)}.hitg .rbtn{color:var(--hit);box-shadow:0 0 12px rgba(255,154,60,.35)}
 .rbtn .ico{fill:var(--ink)}.rbtn.off{opacity:.38;box-shadow:none}
 .cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:1px 8px;color:var(--ink);white-space:nowrap}
+/* prière (v0.49.0, D-63) : le bouton est la jauge ; anneau à segments, maintien 1 s qui blanchit l'anneau, flamme noire pulsée jauge pleine */
+.prayg{display:none}.prayg.show{display:flex}
+.prayg .rbtn{width:64px;height:64px;position:relative;color:#b9a6d8;border-color:rgba(185,166,216,.55);box-shadow:none;background:rgba(8,6,10,.82)}
+.pring{position:absolute;inset:-2px;width:64px;height:64px;transform:rotate(-90deg);overflow:visible}
+.pring path{fill:none;stroke:rgba(236,229,216,.22);stroke-width:4}.pring path.on{stroke:#e8dcff}.pring.red path.on{stroke:#e2604a}
+#prayHold{fill:none;stroke:#fff;stroke-width:5;stroke-dasharray:100;stroke-dashoffset:100}
+.pflame{width:28px;height:28px;fill:#2a2230;stroke:#b9a6d8;stroke-width:1.2}
+.prayg.full .pflame{fill:#050307;stroke:#f0e6ff;animation:pfl .9s ease-in-out infinite}.prayg.full .rbtn{box-shadow:0 0 14px rgba(170,140,230,.55)}
+@keyframes pfl{50%{transform:scale(1.15)}}
+.pgrain{position:absolute;bottom:7px;display:flex;gap:5px}.pgrain i{width:5px;height:5px;border-radius:50%;background:#e8dcff}.pgrain i.u{background:rgba(236,229,216,.18)}
+.prayg.spent .rbtn{opacity:.35}.prayg.fail .rbtn{animation:pfail 1.2s}
+@keyframes pfail{15%{box-shadow:0 0 22px #fff;border-color:#fff}100%{box-shadow:none}}
+#ui.praying #act,#ui.praying #objective,#ui.praying #hudtr,#ui.praying #countPill,#ui.praying #wcard,#ui.praying #noise,#ui.praying .hint,#ui.praying #ghostL,#ui.praying #ghostR{opacity:0;transition:opacity .25s}
 /* repères et aides */
 .stick{position:absolute;width:116px;height:116px;border-radius:50%;border:2px solid rgba(236,229,216,.35);background:rgba(10,10,12,.18);opacity:0;transition:opacity .12s}
 .stick.on{opacity:1}
@@ -184,6 +197,7 @@ body.menu #ui{visibility:hidden}
     <div class="rounds">
       <div class="rgrp jet"><span class="lab cond">Jet</span><button class="rbtn" id="btnLure" aria-label="Lancer"><svg class="ico"><use id="lureIco" href="#i-petard"/></svg></button><span class="cap card cond" id="lureTxt">Pétard</span></div>
       <div class="rgrp hitg"><span class="lab cond">Frappe</span><button class="rbtn" id="btnMelee" aria-label="Frapper"><svg class="ico"><use id="meleeIco" href="#i-crosse"/></svg></button><span class="cap card cond" id="meleeTxt">Crosse</span></div>
+      <div class="rgrp prayg" id="prayGrp"><button class="rbtn" id="btnPray" aria-label="Prier (maintenir)"><svg class="pring" viewBox="0 0 64 64" aria-hidden="true"><g id="praySeg"></g><circle id="prayHold" cx="32" cy="32" r="29" pathLength="100"/></svg><svg class="pflame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.5 1.9 2.9-.6-2.8-.3-5.6.6-8.1z"/></svg><span class="pgrain" id="prayGrain"><i></i><i></i></span></button><span class="cap card cond" id="prayTxt">Prière</span></div>
     </div>
   </div>
 </div>
@@ -272,6 +286,6 @@ body.menu #ui{visibility:hidden}
   <button class="cta" id="btnNext" style="display:none">Niveau suivant</button>
   <button class="ghost" id="btnRestart">Recommencer</button>
 </div>
-<script src="game.js?v=0.48.1"></script>
+<script src="game.js?v=0.49.0"></script>
 </body>
 </html>
