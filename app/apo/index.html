@@ -84,6 +84,7 @@ body.menu #ui{visibility:hidden}
 @keyframes ban{0%{opacity:0;transform:scale(1.15)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 #toast{position:absolute;bottom:34%;left:50%;transform:translateX(-50%);padding:6px 14px;background:var(--panel);border-left:3px solid var(--rust);font-size:15px;opacity:0;transition:opacity .2s;white-space:nowrap}
 #toast.show{opacity:1}
+#wflash{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,#fff 30%,rgba(215,225,255,.85) 100%);transition:opacity .28s ease-out}
 #vignette{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(150,8,8,.9) 100%)}
 #hitmark{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-13px;opacity:0}
 #hitmark::before,#hitmark::after{content:'';position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg)}
@@ -168,6 +169,7 @@ body.menu #ui{visibility:hidden}
 }
 </style>
 <div id="ui">
+  <div id="wflash"></div>
   <div id="vignette"></div>
   <div id="hudtl">
     <div id="hpcard" class="card cond"><svg class="ico heart"><use href="#i-heart"/></svg><span id="hptxt">100</span><small>HP</small><div class="hp"><div id="hpfill"></div></div><svg id="shield" class="ico"><use href="#i-shield"/></svg></div>
@@ -286,6 +288,6 @@ body.menu #ui{visibility:hidden}
   <button class="cta" id="btnNext" style="display:none">Niveau suivant</button>
   <button class="ghost" id="btnRestart">Recommencer</button>
 </div>
-<script src="game.js?v=0.49.2"></script>
+<script src="game.js?v=0.49.3"></script>
 </body>
 </html>
