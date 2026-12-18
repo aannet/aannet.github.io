@@ -130,6 +130,24 @@ body.menu #ui{visibility:hidden}
 .prayg.spent .rbtn{opacity:.35}.prayg.fail .rbtn{animation:pfail 1.2s}
 @keyframes pfail{15%{box-shadow:0 0 22px #fff;border-color:#fff}100%{box-shadow:none}}
 #ui.praying #act,#ui.praying #objective,#ui.praying #hudtr,#ui.praying #countPill,#ui.praying #wcard,#ui.praying #noise,#ui.praying .hint,#ui.praying #ghostL,#ui.praying #ghostR{opacity:0;transition:opacity .25s}
+/* v0.50.0 : exorcisme (bouton contextuel à gauche de Frappe, au-dessus en portrait), fièvre (bords, flammes), coût de la prière sur la vie */
+.hitg{position:relative}
+#exoGrp{position:absolute;right:calc(100% + 12px);top:30px;display:none;flex-direction:column;align-items:center;gap:3px}
+#exoGrp.show{display:flex}#exoGrp .cap{display:none}
+#btnExo{position:relative;color:#b49cff;border-color:rgba(180,156,255,.8);box-shadow:0 0 14px rgba(150,110,255,.45);background:rgba(8,5,14,.86);animation:xin .18s ease-out}
+.xico{width:30px;height:30px;fill:none;stroke:#e8dcff;stroke-width:1.8;stroke-linecap:round}
+.xring{position:absolute;inset:-2px;width:calc(100% + 4px);height:calc(100% + 4px);transform:rotate(-90deg);overflow:visible}
+#exoProg{fill:none;stroke:#e8dcff;stroke-width:5;stroke-dasharray:100;stroke-dashoffset:100}
+#exoGrp.busy #btnExo{background:rgba(40,20,70,.9)}#exoGrp.fail #btnExo{animation:xfail .5s;border-color:#e2604a}#exoGrp.ok #btnExo{box-shadow:0 0 26px #b49cff}
+@keyframes xin{from{transform:scale(.6);opacity:0}}
+@keyframes xfail{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+#fever{position:absolute;inset:0;pointer-events:none;opacity:0;--fc:rgba(230,190,40,.55);background:linear-gradient(to right,var(--fc),transparent 12%),linear-gradient(to left,var(--fc),transparent 12%),linear-gradient(to bottom,var(--fc),transparent 12%),linear-gradient(to top,var(--fc),transparent 12%)}
+#fever.r{--fc:rgba(200,40,24,.6)}
+#fevFl{display:none;gap:2px;padding-left:4px}#fevFl.show{display:flex}
+#fevFl svg{width:15px;height:15px;fill:rgba(236,229,216,.16)}#fevFl svg.y{fill:#e8b830}#fevFl svg.r{fill:#e2442a}
+#hpcost{position:absolute;top:0;bottom:0;left:0;width:0;display:none;background:repeating-linear-gradient(-45deg,rgba(10,6,14,.85) 0 3px,rgba(185,166,216,.55) 3px 5px)}
+#hpcost.show{display:block}
+#hpfloor{position:absolute;top:-1px;bottom:-1px;left:10%;width:2px;background:#e8dcff;display:none}#hpfloor.show{display:block}
 /* repères et aides */
 .stick{position:absolute;width:116px;height:116px;border-radius:50%;border:2px solid rgba(236,229,216,.35);background:rgba(10,10,12,.18);opacity:0;transition:opacity .12s}
 .stick.on{opacity:1}
@@ -154,6 +172,7 @@ body.menu #ui{visibility:hidden}
   #act .arc{display:none}
   .tir{margin-top:0}.wsel{padding:3px;gap:4px}.wbtn{width:55px;height:52px;font-size:11px}.wbtn svg{width:44px;height:22px}
   .rounds{flex-direction:row;align-items:flex-start;gap:6px}
+  #exoGrp{right:calc(100% + 76px);top:17px}#exoGrp .cap{display:block}
   .rbtn{width:58px;height:58px;font-size:28px}
   .cap{font-size:11px;padding:1px 5px;letter-spacing:.02em}.rgrp .lab{font-size:14px}
   #hintDbl{left:calc(22px + env(safe-area-inset-left));bottom:calc(144px + env(safe-area-inset-bottom))}
@@ -170,9 +189,11 @@ body.menu #ui{visibility:hidden}
 </style>
 <div id="ui">
   <div id="wflash"></div>
+  <div id="fever"></div>
   <div id="vignette"></div>
   <div id="hudtl">
-    <div id="hpcard" class="card cond"><svg class="ico heart"><use href="#i-heart"/></svg><span id="hptxt">100</span><small>HP</small><div class="hp"><div id="hpfill"></div></div><svg id="shield" class="ico"><use href="#i-shield"/></svg></div>
+    <div id="hpcard" class="card cond"><svg class="ico heart"><use href="#i-heart"/></svg><span id="hptxt">100</span><small>HP</small><div class="hp"><div id="hpfill"></div><div id="hpcost"></div><div id="hpfloor"></div></div><svg id="shield" class="ico"><use href="#i-shield"/></svg></div>
+    <div id="fevFl" aria-label="Fièvre"><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg></div>
     <div id="countPill" class="cond"><svg class="ico"><use href="#i-bio"/></svg><span id="count"></span></div>
     <div id="wcard" class="card cond"><div class="wtop"><span id="ammo">12</span><span class="slash">/</span><span id="reserve">36</span><span id="wname">Pistolet</span></div><svg id="wico"><use href="#i-pistol"/></svg><div id="bullets"></div><small>Arme active</small></div>
     <div id="noise" class="cond"><b>Bruit</b><i><u id="noisefill"></u></i></div>
@@ -198,7 +219,7 @@ body.menu #ui{visibility:hidden}
     <button class="pbtn card" id="btnSlide" aria-label="Roulade"><svg class="ico"><use href="#i-roll"/></svg></button>
     <div class="rounds">
       <div class="rgrp jet"><span class="lab cond">Jet</span><button class="rbtn" id="btnLure" aria-label="Lancer"><svg class="ico"><use id="lureIco" href="#i-petard"/></svg></button><span class="cap card cond" id="lureTxt">Pétard</span></div>
-      <div class="rgrp hitg"><span class="lab cond">Frappe</span><button class="rbtn" id="btnMelee" aria-label="Frapper"><svg class="ico"><use id="meleeIco" href="#i-crosse"/></svg></button><span class="cap card cond" id="meleeTxt">Crosse</span></div>
+      <div class="rgrp hitg"><span class="lab cond">Frappe</span><button class="rbtn" id="btnMelee" aria-label="Frapper"><svg class="ico"><use id="meleeIco" href="#i-crosse"/></svg></button><span class="cap card cond" id="meleeTxt">Crosse</span><div id="exoGrp"><button class="rbtn" id="btnExo" aria-label="Exorciser"><svg class="xring" viewBox="0 0 64 64" aria-hidden="true"><circle id="exoProg" cx="32" cy="32" r="29" pathLength="100"/></svg><svg class="xico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c-4.7 0-8.5 3.8-8.5 8.5S7.3 20.5 12 20.5c3.6 0 6.5-2.9 6.5-6.5S15.6 7.5 12 7.5 6.5 9.9 6.5 12.8c0 2.4 2 4.4 4.4 4.4s4.1-1.7 4.1-3.9-1.5-3.5-3.3-3.5"/></svg></button><span class="cap card cond">Exorciser</span></div></div>
       <div class="rgrp prayg" id="prayGrp"><button class="rbtn" id="btnPray" aria-label="Prier (maintenir)"><svg class="pring" viewBox="0 0 64 64" aria-hidden="true"><g id="praySeg"></g><circle id="prayHold" cx="32" cy="32" r="29" pathLength="100"/></svg><svg class="pflame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.5 1.9 2.9-.6-2.8-.3-5.6.6-8.1z"/></svg><span class="pgrain" id="prayGrain"><i></i><i></i></span></button><span class="cap card cond" id="prayTxt">Prière</span></div>
     </div>
   </div>
@@ -288,6 +309,6 @@ body.menu #ui{visibility:hidden}
   <button class="cta" id="btnNext" style="display:none">Niveau suivant</button>
   <button class="ghost" id="btnRestart">Recommencer</button>
 </div>
-<script src="game.js?v=0.49.3"></script>
+<script src="game.js?v=0.50.0"></script>
 </body>
 </html>
