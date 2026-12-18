@@ -52,8 +52,6 @@ body.menu #ui{visibility:hidden}
 #hpfill{height:100%;width:100%;background:linear-gradient(90deg,#a82a1a,#e0592a);transform-origin:0 50%;transition:transform .15s}
 #hpfill.low{background:#d22a1a;animation:pulse .6s infinite alternate}
 @keyframes pulse{to{filter:brightness(1.6)}}
-#shield{font-size:19px;color:rgba(236,229,216,.4);border-left:1px solid var(--line);padding-left:6px;width:26px}
-#shield .sf{opacity:0}#shield.on{color:var(--ok)}#shield.on .sf{opacity:.9}#shield.half{color:#e8c060}#shield.half .sf{opacity:.45}
 #countPill{display:flex;align-items:center;gap:5px;padding:2px 9px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#ff8a70;background:rgba(120,18,12,.55);border:1px solid rgba(224,89,42,.55);border-radius:3px;visibility:hidden}
 #countPill.show{visibility:visible}
 #wcard{position:relative;width:150px;padding:6px 10px 5px}
@@ -146,11 +144,12 @@ body.menu #ui{visibility:hidden}
 @keyframes xfail{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 #fever{position:absolute;inset:0;pointer-events:none;opacity:0;--fc:rgba(230,190,40,.55);background:linear-gradient(to right,var(--fc),transparent 12%),linear-gradient(to left,var(--fc),transparent 12%),linear-gradient(to bottom,var(--fc),transparent 12%),linear-gradient(to top,var(--fc),transparent 12%)}
 #fever.r{--fc:rgba(200,40,24,.6)}
-#fevFl{display:none;gap:2px;padding-left:4px}#fevFl.show{display:flex}
-#fevFl svg{width:15px;height:15px;fill:rgba(236,229,216,.16)}#fevFl svg.y{fill:#e8b830}#fevFl svg.r{fill:#e2442a}
-#hpcost{position:absolute;top:0;bottom:0;left:0;width:0;display:none;background:repeating-linear-gradient(-45deg,rgba(10,6,14,.85) 0 3px,rgba(185,166,216,.55) 3px 5px)}
-#hpcost.show{display:block}
-#hpfloor{position:absolute;top:-1px;bottom:-1px;left:10%;width:2px;background:#e8dcff;display:none}#hpfloor.show{display:block}
+/* v0.50.3 (Alec : les flammes se lisaient comme un gain) : thermomètre de fièvre, un indicateur de danger qui monte et rougit */
+#fevFl{display:none;align-items:center;gap:5px;padding:2px 7px 2px 5px;background:rgba(40,6,4,.55);border:1px solid rgba(226,68,42,.45);border-radius:3px}#fevFl.show{display:flex}
+#fevFl svg{width:64px;height:15px}#fevFl .tube{fill:rgba(0,0,0,.55);stroke:rgba(236,229,216,.45);stroke-width:1}#fevFl .bulb{fill:#e8b830;stroke:rgba(236,229,216,.5);stroke-width:1}
+#fevFl rect:not(.tube){fill:transparent}#fevFl rect.y{fill:#e8b830}#fevFl rect.r{fill:#e2442a}#fevFl.hot .bulb{fill:#e2442a}
+#fevFl b{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#f0b8a8}#fevFl.hot{animation:fevp .8s ease-in-out infinite alternate}
+@keyframes fevp{to{border-color:rgba(255,90,60,.95);box-shadow:0 0 10px rgba(226,68,42,.55)}}
 /* repères et aides */
 .stick{position:absolute;width:116px;height:116px;border-radius:50%;border:2px solid rgba(236,229,216,.35);background:rgba(10,10,12,.18);opacity:0;transition:opacity .12s}
 .stick.on{opacity:1}
@@ -196,8 +195,8 @@ body.menu #ui{visibility:hidden}
   <div id="prayWord" class="cond">PRAY WITH ME</div>
   <div id="vignette"></div>
   <div id="hudtl">
-    <div id="hpcard" class="card cond"><svg class="ico heart"><use href="#i-heart"/></svg><span id="hptxt">100</span><small>HP</small><div class="hp"><div id="hpfill"></div><div id="hpcost"></div><div id="hpfloor"></div></div><svg id="shield" class="ico"><use href="#i-shield"/></svg></div>
-    <div id="fevFl" aria-label="Fièvre"><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.4 1.9 2.8C11 7.6 11.2 4.6 12 2z"/></svg></div>
+    <div id="hpcard" class="card cond"><svg class="ico heart"><use href="#i-heart"/></svg><span id="hptxt">100</span><small>HP</small><div class="hp"><div id="hpfill"></div></div></div>
+    <div id="fevFl" aria-label="Fièvre"><svg viewBox="0 0 60 14"><rect class="tube" x="10.5" y="3.5" width="48" height="7" rx="3.5"/><circle class="bulb" cx="7" cy="7" r="5.5"/><rect x="13" y="5" width="8" height="4" rx="1"/><rect x="22" y="5" width="8" height="4" rx="1"/><rect x="31" y="5" width="8" height="4" rx="1"/><rect x="40" y="5" width="8" height="4" rx="1"/><rect x="49" y="5" width="8" height="4" rx="1"/></svg><b class="cond">Fièvre</b></div>
     <div id="countPill" class="cond"><svg class="ico"><use href="#i-bio"/></svg><span id="count"></span></div>
     <div id="wcard" class="card cond"><div class="wtop"><span id="ammo">12</span><span class="slash">/</span><span id="reserve">36</span><span id="wname">Pistolet</span></div><svg id="wico"><use href="#i-pistol"/></svg><div id="bullets"></div><small>Arme active</small></div>
     <div id="noise" class="cond"><b>Bruit</b><i><u id="noisefill"></u></i></div>
@@ -224,7 +223,7 @@ body.menu #ui{visibility:hidden}
     <div class="rounds">
       <div class="rgrp jet"><span class="lab cond">Jet</span><button class="rbtn" id="btnLure" aria-label="Lancer"><svg class="ico"><use id="lureIco" href="#i-petard"/></svg></button><span class="cap card cond" id="lureTxt">Pétard</span></div>
       <div class="rgrp hitg"><span class="lab cond">Frappe</span><button class="rbtn" id="btnMelee" aria-label="Frapper"><svg class="ico"><use id="meleeIco" href="#i-crosse"/></svg></button><span class="cap card cond" id="meleeTxt">Crosse</span></div>
-      <div class="rgrp prayg" id="prayGrp"><button class="rbtn" id="btnPray" aria-label="Prier (maintenir)"><svg class="pring" viewBox="0 0 64 64" aria-hidden="true"><g id="praySeg"></g><circle id="prayHold" cx="32" cy="32" r="29" pathLength="100"/></svg><svg class="pflame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.5 1.9 2.9-.6-2.8-.3-5.6.6-8.1z"/></svg><span class="pgrain" id="prayGrain"><i></i><i></i></span></button><span class="cap card cond" id="prayTxt">Prière</span></div>
+      <div class="rgrp prayg" id="prayGrp"><button class="rbtn" id="btnPray" aria-label="Prier (maintenir)"><svg class="pring" viewBox="0 0 64 64" aria-hidden="true"><g id="praySeg"></g><circle id="prayHold" cx="32" cy="32" r="29" pathLength="100"/></svg><svg class="pflame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 4.6 5.4 4.6 10a4.6 4.6 0 0 1-9.2 0c0-2.3 1.1-3.6 2.1-4.8.3 1.6 1 2.5 1.9 2.9-.6-2.8-.3-5.6.6-8.1z"/></svg></button><span class="cap card cond" id="prayTxt">Prière</span></div>
     </div>
   </div>
 </div>
@@ -313,6 +312,6 @@ body.menu #ui{visibility:hidden}
   <button class="cta" id="btnNext" style="display:none">Niveau suivant</button>
   <button class="ghost" id="btnRestart">Recommencer</button>
 </div>
-<script src="game.js?v=0.50.2"></script>
+<script src="game.js?v=0.50.3"></script>
 </body>
 </html>
