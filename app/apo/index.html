@@ -231,8 +231,6 @@ body.menu #ui{visibility:hidden}
 <style>
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(180deg,rgba(18,17,19,.35),rgba(18,17,19,.88) 70%);transition:opacity .35s}
 .screen.hide{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s,visibility 0s .35s} /* caché : ses boutons (pointer-events:auto) ne captent plus les touchers du jeu */
-#title h1{margin:0;font:800 clamp(96px,26vw,210px)/.82 'Saira Extra Condensed',Impact,sans-serif;color:var(--ink);letter-spacing:.06em;text-shadow:0 6px 0 #000;position:relative}
-#title h1::after{content:'';position:absolute;left:2%;right:2%;bottom:-6%;height:7%;background:var(--rust);transform:rotate(-1.5deg);z-index:-1}
 .tag{margin:0;font-size:17px;color:var(--dim);max-width:30em}
 .cta{pointer-events:auto;min-width:220px;min-height:52px;padding:10px 26px;border:0;background:var(--rust);color:#140c08;font:800 26px 'Saira Extra Condensed',sans-serif;letter-spacing:.06em;cursor:pointer;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
 .cta:disabled,.ghost:disabled{opacity:.4}
@@ -249,38 +247,92 @@ body.menu #ui{visibility:hidden}
 #endTitle{margin:0;font:800 clamp(48px,11vw,96px)/.9 'Saira Extra Condensed',sans-serif}
 #endStats{font-size:17px;color:var(--dim)}
 @media (orientation:landscape){.portrait-only{display:none}}
-@media (max-height:420px){#title h1{font-size:clamp(72px,18vh,140px)}.tag{font-size:15px}.keys{display:none}}
-/* accueil : fond propre (aucun niveau construit derrière, D-42) et défilement si l'écran est trop court */
-#title{background:radial-gradient(ellipse at 50% 28%,rgba(64,54,44,.95),rgba(16,15,16,.98) 70%);overflow-y:auto;justify-content:safe center}
-/* paysage bas (téléphone avec barre du navigateur) : tout tient sans défiler, réglages en une ligne */
+@media (max-height:420px){.keys{display:none}}
+/* v0.53.0 : accueil peint (mur d'Alec, logo dans l'image), lumière de cave vacillante (src/titlefx.js), trois boutons peints ;
+   réglages, niveaux et crédits dans un panneau ; écran de chargement à image et barre (compositeur : transform seulement) */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#title{background:#2c2b25;padding:0;justify-content:flex-end;overflow:hidden}
+#titleBg{position:absolute;inset:0;background:#2c2b25 url(assets/ui/accueil.webp) 50% 28%/cover no-repeat}
+#titleFx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#titleFx>div{position:absolute;will-change:transform,opacity}
+#titleFx .fx-dark{left:-100vw;top:-100vh;width:300vw;height:300vh;background:radial-gradient(ellipse 22% 25% at 50% 50%,rgba(0,0,0,0) 0%,rgba(0,0,0,.18) 40%,rgba(6,4,2,.6) 72%,rgba(4,3,2,.9) 100%)}
+#titleFx .fx-glow{left:-100vw;top:-100vh;width:300vw;height:300vh;mix-blend-mode:soft-light;background:radial-gradient(ellipse 14% 17% at 50% 50%,rgba(255,196,120,.95) 0%,rgba(255,150,70,.45) 45%,rgba(255,140,60,0) 100%)}
+#titleFx .fx-shadow{left:-40vw;top:-40vh;width:180vw;height:180vh;background:linear-gradient(104deg,transparent 30%,rgba(0,0,0,.42) 36%,transparent 43%,transparent 61%,rgba(0,0,0,.34) 67%,transparent 74%)}
+#titleFx .fx-black{inset:0;background:#050302;opacity:0}
+#titleVer{z-index:2}
+#titleMenu{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:0 16px calc(5vh + env(safe-area-inset-bottom))}
+#bootLoad{display:flex;flex-direction:column;align-items:center;gap:6px}
+#title.ready #bootLoad{display:none}
+.mrow{display:flex;gap:clamp(18px,6vw,80px);align-items:flex-start;justify-content:center}
+.mcell{display:flex;flex-direction:column;align-items:center;gap:0}
+.mcell small{min-height:1.3em;font-size:12px;letter-spacing:.06em;color:rgba(236,229,216,.7);text-shadow:0 1px 3px #000;white-space:nowrap}
+.mbtn{pointer-events:auto;position:relative;background:none;border:0;padding:6px 6px 4px;cursor:pointer;color:#f2ede4;font:400 clamp(28px,4.6vw,46px)/1 'Rubik Dirt','Saira Extra Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.6)}
+.mbtn::after{content:'';position:absolute;left:4%;right:4%;bottom:0;height:5px;background:#c8231d;border-radius:3px;transform:scaleX(0) rotate(-1.5deg);transform-origin:left;transition:transform .18s ease-out;opacity:.9}
+.mbtn:hover::after,.mbtn:focus-visible::after,.mbtn:active::after{transform:scaleX(1) rotate(-1.5deg)}
+.mbtn.main::after{transform:scaleX(1) rotate(-1.5deg)}
+.mbtn:disabled{opacity:.35;cursor:default}.mbtn:disabled::after{display:none}
+.mbtn:focus-visible{outline:none}
+#optSheet{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(6,5,4,.7);padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+#optSheet[hidden]{display:none}
+.sheet{display:flex;flex-direction:column;align-items:center;gap:6px;max-height:100%;width:min(94vw,640px);background:rgba(18,16,14,.92);border:1px solid rgba(236,229,216,.18);border-radius:6px;padding:8px 14px 14px}
+.sheetBody{overflow-y:auto;width:100%;display:flex;justify-content:center}
+#menuTabs{align-items:center;margin:0 0 4px}#btnOptClose{margin-left:10px;min-height:36px;padding:4px 14px}
+#loading{z-index:40;background:#050403;justify-content:flex-end;align-items:stretch;padding:0;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+#loading.show{opacity:1;pointer-events:auto;visibility:visible;transition:opacity .3s}
+#ldImg{position:absolute;inset:0;background:#050403 50% 50%/cover no-repeat}
+#loading::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.82) 100%);pointer-events:none}
+.ldBox{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:0 calc(28px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(28px + env(safe-area-inset-left))}
+#ldName{font:400 clamp(28px,5vw,48px)/1 'Rubik Dirt','Saira Extra Condensed',sans-serif;color:#f2ede4;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 2px 0 rgba(0,0,0,.6)}
+#ldDesc{font-size:14px;color:rgba(236,229,216,.78);max-width:40em;text-shadow:0 1px 3px #000}
+.ldbar{width:min(70vw,520px);height:6px;margin-top:8px;background:rgba(236,229,216,.16);border-radius:3px;overflow:hidden}
+#ldFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8f1712,#d4352a);transform:scaleX(0);transform-origin:left;will-change:transform}
+#ldTxt{font-size:12px;letter-spacing:.06em;color:rgba(236,229,216,.6);min-height:1.4em}
+@media (orientation:portrait){
+  #titleBg{background-size:160vw auto;background-position:57% calc(8vh + env(safe-area-inset-top))}
+  #titleBg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#2c2b25 0,#2c2b25 calc(8vh + env(safe-area-inset-top)),rgba(44,43,37,0) calc(8vh + 14vw + env(safe-area-inset-top)),rgba(44,43,37,0) calc(8vh + 70vw + env(safe-area-inset-top)),#2c2b25 calc(8vh + 89vw + env(safe-area-inset-top)))}
+  #titleMenu{padding-bottom:calc(9vh + env(safe-area-inset-bottom))}
+  .mrow{flex-direction:column;align-items:center;gap:14px}
+  .mbtn{font-size:clamp(30px,9vw,44px)}
+  .ldBox{padding-bottom:calc(9vh + env(safe-area-inset-bottom))}
+}
 @media (orientation:landscape) and (max-height:500px){
-  #title{gap:7px;padding:10px 16px}
-  #title h1{font-size:clamp(46px,15vh,84px)}#title h1::after{bottom:-4%}
-  .tag,.keys{display:none}
+  #titleMenu{padding-bottom:calc(3vh + env(safe-area-inset-bottom))}
+  .mbtn{font-size:clamp(24px,8vh,38px)}
   .load{height:3px}#loadtxt{font-size:12px;min-height:1.2em}
   #levels{margin:0}#levels button{padding:5px 10px;min-height:34px;font-size:12px}
-  .cta{min-height:42px;font-size:22px;padding:6px 22px}
   #title .ghost{min-height:36px;padding:5px 11px;font-size:13px}
+  .keys{display:none}
 }
 </style>
 <div id="title" class="screen">
+  <div id="titleBg"></div>
+  <div id="titleFx" aria-hidden="true"><div class="fx-shadow"></div><div class="fx-dark"></div><div class="fx-glow"></div><div class="fx-black"></div></div>
   <div id="titleVer"></div>
-  <h1>APO</h1>
-  <p class="tag">Une rue. Des morts qui marchent. Des vivants qui tirent. Reste à couvert, garde tes balles.</p>
-  <div class="load"><div id="loadbar"></div></div>
-  <div id="loadtxt">Initialisation du moteur physique…</div>
-  <nav id="menuTabs" role="tablist"><button class="tab sel" data-tab="tabLevels" role="tab">Niveaux</button><button class="tab" data-tab="tabOptions" role="tab">Options</button><button class="tab" data-tab="tabCredits" role="tab">Crédits</button></nav>
-  <section id="tabLevels" class="tabp">
-    <div id="levels"></div>
-    <div id="levelInfo"></div>
+  <h1 class="sr">APO, All Pray Once</h1>
+  <div id="titleMenu">
+    <div id="bootLoad"><div class="load"><div id="loadbar"></div></div><div id="loadtxt">Initialisation du moteur physique…</div></div>
+    <div class="mrow">
+      <div class="mcell"><button class="mbtn main" id="btnPlay" disabled>Commencer</button><small id="playInfo"></small></div>
+      <div class="mcell"><button class="mbtn" id="btnCont" disabled>Continuer</button><small id="contInfo"></small></div>
+      <div class="mcell"><button class="mbtn" id="btnOptions">Options</button><small></small></div>
+    </div>
     <p class="keys portrait-only">Meilleur en mode paysage.</p>
-  </section>
-  <section id="tabOptions" class="tabp" hidden>
+  </div>
+  <div id="optSheet" hidden>
+    <div class="sheet">
+      <nav id="menuTabs" role="tablist"><button class="tab sel" data-tab="tabOptions" role="tab">Réglages</button><button class="tab" data-tab="tabLevels" role="tab">Niveaux</button><button class="tab" data-tab="tabCredits" role="tab">Crédits</button><button class="ghost" id="btnOptClose">Retour</button></nav>
+      <div class="sheetBody">
+  <section id="tabOptions" class="tabp">
     <div class="optgrid"><button class="ghost" id="btnDiff">Difficulté : moyen</button><button class="ghost" id="btnQuality">Qualité : haute</button><button class="ghost" id="btnVibe">Vibration : oui</button><button class="ghost" id="btnSfxVol">Effets : 100 %</button><button class="ghost" id="btnAmbVol">Ambiance : 100 %</button><button class="ghost" id="btnMusVol">Musique : 100 %</button><button class="ghost" id="btnPerfT">Perfs : non</button><button class="ghost" id="btnFullT">Plein écran</button><button class="ghost" id="btnLib" disabled>Bibliothèque</button></div>
     <p class="keys">Au clavier : ZQSD ou WASD pour bouger, souris pour viser, clic pour tirer, Ctrl ou C pour sprinter, Espace ou E pour la roulade, R pour recharger, Tab pour changer d'arme, 1 à 4 pour choisir une arme. Le couvert est automatique : arrête-toi derrière un muret pour t'accroupir, vise pour te relever ou te pencher. Une manette Bluetooth marche aussi.</p>
   </section>
+  <section id="tabLevels" class="tabp" hidden>
+    <div id="levels"></div>
+    <div id="levelInfo"></div>
+  </section>
   <section id="tabCredits" class="tabp credits" hidden>
     <p><b>Conception et tests</b> Alec</p>
+    <p><b>Illustrations de l'accueil et des chargements</b> Alec</p>
     <p><b>Code</b> Claude (Anthropic), avec Alec</p>
     <p><b>Personnages et animations</b> Quaternius, Universal Base Characters et Universal Animation Library (CC0)</p>
     <p><b>Voitures</b> « PSX Style Cars » de GGBotNet (CC0)</p>
@@ -296,9 +348,20 @@ body.menu #ui{visibility:hidden}
     <p><b>Musique</b> « Electricity », album « Fears » de Devtrap (devtrap.itch.io/fears)</p>
     <p><b>Flammes, volutes et traînées du pouvoir</b> « VFX Bundle » de Brackeys (CC0) : séquences de Thomas Iché, textures de Picster et Kenney</p>
     <p><b>Moteur</b> Three.js (MIT), Rapier (Apache 2.0), esbuild (MIT)</p>
-    <p><b>Polices</b> Saira Extra Condensed et Barlow (SIL Open Font License)</p>
+    <p><b>Polices</b> Saira Extra Condensed, Barlow, Rubik Dirt et les polices des phrases peintes (SIL Open Font License)</p>
   </section>
-  <button class="cta" id="btnPlay" disabled>Jouer</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="loading" class="screen" aria-live="polite">
+  <div id="ldImg"></div>
+  <div class="ldBox">
+    <div id="ldName"></div>
+    <div id="ldDesc"></div>
+    <div class="ldbar"><i id="ldFill"></i></div>
+    <div id="ldTxt"></div>
+  </div>
 </div>
 <div id="pause" class="screen">
   <h2 id="pauseTitle">Pause</h2>
@@ -313,6 +376,10 @@ body.menu #ui{visibility:hidden}
   <button class="cta" id="btnNext" style="display:none">Niveau suivant</button>
   <button class="ghost" id="btnRestart">Recommencer</button>
 </div>
+<<<<<<< HEAD
 <script src="game.js?v=0.54.0"></script>
+=======
+<script src="game.js?v=0.53.0"></script>
+>>>>>>> claude/project-thread-aqzt7f
 </body>
 </html>
