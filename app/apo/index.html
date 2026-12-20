@@ -203,7 +203,7 @@ body.menu #ui{visibility:hidden}
   </div>
   <div id="boss"><b>Colosse</b><i><u id="bossfill"></u></i></div><div id="bossArrow"></div>
   <div id="objective" class="card empty"><svg class="ico"><use href="#i-compass"/></svg><b class="cond">OBJECTIF :</b><span id="objtxt"></span></div>
-  <div id="hudtr"><div class="trbtns"><button class="tbtn card" id="btnGear" aria-label="Réglages"><svg class="ico"><use href="#i-gear"/></svg></button><button class="tbtn card" id="btnPause" aria-label="Pause"><svg class="ico"><use href="#i-pause"/></svg></button></div><div id="perf" class="cond"><span id="ver"></span><span id="debug"></span></div></div>
+  <div id="hudtr"><div class="trbtns"><button class="tbtn card" id="btnPause" aria-label="Pause"><svg class="ico"><use href="#i-pause"/></svg></button></div><div id="perf" class="cond"><span id="ver"></span><span id="debug"></span></div></div>
   <div id="banner" class="cond"></div>
   <div id="toast"></div>
   <div id="hitmark"></div>
@@ -247,6 +247,16 @@ body.menu #ui{visibility:hidden}
 #endStats{font-size:17px;color:var(--dim)}
 @media (orientation:landscape){.portrait-only{display:none}}
 @media (max-height:420px){.keys{display:none}}
+/* v0.58.0 : pause peinte, un seul bouton pause/réglages dans le HUD, réglages = le panneau Options de l'accueil */
+#pause{background:radial-gradient(ellipse at 50% 42%,rgba(12,10,8,.5),rgba(4,3,2,.93) 72%);gap:10px}
+#pause #pauseTitle{font:400 clamp(44px,9vw,92px)/.95 'Rubik Dirt','Saira Extra Condensed',sans-serif;position:relative}
+#pauseTitle::after{content:'';position:absolute;left:4%;right:4%;bottom:-8px;height:6px;background:#c8231d;border-radius:3px;transform:rotate(-1.2deg)}
+#pauseInfo{font:600 14px 'Saira Extra Condensed',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(236,229,216,.7)}
+.pauseBtns{margin-top:16px;gap:clamp(12px,3vw,40px);flex-wrap:wrap}#pause .pauseBtns .mbtn{font-size:clamp(20px,2.8vw,34px)}
+#pauseMotto{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));font:400 13px 'Rubik Dirt',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(236,229,216,.3)}
+body:has(#pause.show) #ui{opacity:0;transition:opacity .2s}
+@media (orientation:portrait){.pauseBtns{flex-direction:column;align-items:center;gap:12px}#pause .pauseBtns .mbtn{font-size:clamp(28px,8vw,40px)}}
+@media (orientation:landscape) and (max-height:500px){#pauseMotto{display:none}.pauseBtns{margin-top:8px}}
 /* v0.56.0 : intro (texte de la coutume), écran Charger (sélection des niveaux), écran de fin peint */
 .paint{margin:0;font:400 clamp(40px,8vw,84px)/.95 'Rubik Dirt','Saira Extra Condensed',sans-serif;color:#f2ede4;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 3px 0 rgba(0,0,0,.6),0 0 22px rgba(0,0,0,.7)}
 .mbtn.small{font-size:clamp(20px,3vw,28px)}
@@ -274,7 +284,7 @@ body.menu #ui{visibility:hidden}
 #end.dead{background:radial-gradient(ellipse at 50% 42%,rgba(40,4,2,.5),rgba(10,1,0,.95) 72%)}
 #endKicker{font:600 14px 'Saira Extra Condensed',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(236,229,216,.7)}
 #endTitle{font:400 clamp(38px,7.4vw,84px)/.95 'Rubik Dirt','Saira Extra Condensed',sans-serif;max-width:92vw;position:relative}
-#title:has(#levelSel:not([hidden])) #titleMenu,#title:has(#optSheet:not([hidden])) #titleMenu{visibility:hidden}
+#title:has(#levelSel:not([hidden])) #titleMenu,body:has(#optSheet:not([hidden])) #titleMenu{visibility:hidden}
 body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
 #endTitle::after{content:'';position:absolute;left:6%;right:6%;bottom:-8px;height:6px;background:#c8231d;border-radius:3px;transform:rotate(-1.2deg)}
 #end.dead #endTitle{color:#e8d9d0}
@@ -307,7 +317,7 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
 .mbtn.main::after{transform:scaleX(1) rotate(-1.5deg)}
 .mbtn:disabled{opacity:.35;cursor:default}.mbtn:disabled::after{display:none}
 .mbtn:focus-visible{outline:none}
-#optSheet{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(6,5,4,.7);padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+#optSheet{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;background:rgba(6,5,4,.7);padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
 #optSheet[hidden]{display:none}
 .sheet{display:flex;flex-direction:column;align-items:center;gap:6px;max-height:100%;width:min(94vw,640px);background:rgba(18,16,14,.92);border:1px solid rgba(236,229,216,.18);border-radius:6px;padding:8px 14px 14px}
 .sheetBody{overflow-y:auto;width:100%;display:flex;justify-content:center}
@@ -357,7 +367,33 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
     <div id="levels"></div>
     <button class="mbtn small" id="btnSelBack">Retour</button>
   </div>
-  <div id="optSheet" hidden>
+</div>
+<div id="intro" class="screen" aria-live="polite">
+  <div id="introCard"></div>
+  <button class="mbtn small" id="btnIntroSkip">Passer</button>
+  <div id="introHint">Touche pour avancer</div>
+</div>
+<div id="loading" class="screen" aria-live="polite">
+  <div id="ldImg"></div>
+  <div class="ldBox">
+    <div id="ldName"></div>
+    <div id="ldDesc"></div>
+    <div class="ldbar"><i id="ldFill"></i></div>
+    <div id="ldTxt"></div>
+  </div>
+</div>
+<div id="pause" class="screen">
+  <div id="pauseInfo"></div>
+  <h2 id="pauseTitle" class="paint">Pause</h2>
+  <div class="mrow pauseBtns">
+    <button class="mbtn main" id="btnResume">Reprendre</button>
+    <button class="mbtn" id="btnPauseRestart">Recommencer</button>
+    <button class="mbtn" id="btnPauseOpts">Réglages</button>
+    <button class="mbtn" id="btnPauseMenu">Menu</button>
+  </div>
+  <div id="pauseMotto">All Pray Once. Then Move.</div>
+</div>
+<div id="optSheet" hidden>
     <div class="sheet">
       <nav id="menuTabs" role="tablist"><button class="tab sel" data-tab="tabOptions" role="tab">Réglages</button><button class="tab" data-tab="tabCredits" role="tab">Crédits</button><button class="ghost" id="btnOptClose">Retour</button></nav>
       <div class="sheetBody">
@@ -388,28 +424,6 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
       </div>
     </div>
   </div>
-</div>
-<div id="intro" class="screen" aria-live="polite">
-  <div id="introCard"></div>
-  <button class="mbtn small" id="btnIntroSkip">Passer</button>
-  <div id="introHint">Touche pour avancer</div>
-</div>
-<div id="loading" class="screen" aria-live="polite">
-  <div id="ldImg"></div>
-  <div class="ldBox">
-    <div id="ldName"></div>
-    <div id="ldDesc"></div>
-    <div class="ldbar"><i id="ldFill"></i></div>
-    <div id="ldTxt"></div>
-  </div>
-</div>
-<div id="pause" class="screen">
-  <h2 id="pauseTitle">Pause</h2>
-  <div id="pauseInfo"></div>
-  <button class="cta" id="btnResume">Reprendre</button>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="btnPauseRestart">Recommencer le niveau</button><button class="ghost" id="btnPauseMenu">Menu</button></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="btnQuality2">Qualité</button><button class="ghost" id="btnVibe2">Vibration</button><button class="ghost" id="btnPerf">Perfs : non</button><button class="ghost" id="btnFull">Plein écran</button></div>
-</div>
 <div id="end" class="screen">
   <div id="endKicker"></div>
   <h2 id="endTitle" class="paint"></h2>
@@ -421,6 +435,6 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.58.0"></script>
+<script src="game.js?v=0.59.0"></script>
 </body>
 </html>
