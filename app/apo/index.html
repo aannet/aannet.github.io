@@ -93,7 +93,6 @@ body.menu #ui{visibility:hidden}
 /* panneau d'action */
 #act{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));display:none;grid-template-columns:auto auto;column-gap:22px;align-items:start}
 #act.show{display:grid}
-#act .arc{position:absolute;right:-60px;top:-30px;width:260px;height:300px;pointer-events:none;overflow:visible}
 .lab{font-size:15px;letter-spacing:.08em;text-transform:uppercase;line-height:1}
 .tir{display:grid;grid-template-columns:auto auto;align-items:end;gap:6px 8px;margin-top:8px}
 .tir .lab{color:var(--ink)}.tir .lab2{justify-self:end;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
@@ -126,7 +125,7 @@ body.menu #ui{visibility:hidden}
 .pgrain{position:absolute;bottom:7px;display:flex;gap:5px}.pgrain i{width:5px;height:5px;border-radius:50%;background:#e8dcff}.pgrain i.u{background:rgba(236,229,216,.18)}
 .prayg.spent .rbtn{opacity:.35}.prayg.fail .rbtn{animation:pfail 1.2s}
 @keyframes pfail{15%{box-shadow:0 0 22px #fff;border-color:#fff}100%{box-shadow:none}}
-#ui.praying #act,#ui.praying #objective,#ui.praying #hudtr,#ui.praying #countPill,#ui.praying #wcard,#ui.praying #noise,#ui.praying .hint,#ui.praying #ghostL,#ui.praying #ghostR{opacity:0;transition:opacity .25s}
+#ui.praying #act,#ui.praying #objective,#ui.praying #hudtr,#ui.praying #countPill,#ui.praying #wcard,#ui.praying #noise,#ui.praying .hint,#ui.praying #ghostL{opacity:0;transition:opacity .25s}
 /* v0.50.0 : exorcisme (bouton contextuel à gauche de Frappe, au-dessus en portrait), fièvre (bords, flammes), coût de la prière sur la vie */
 #prayCircle{position:absolute;left:0;top:0;width:min(62vmin,300px);height:min(62vmin,300px);margin:calc(min(62vmin,300px) / -2) 0 0 calc(min(62vmin,300px) / -2);opacity:0;pointer-events:none;will-change:transform,opacity}
 #prayCircle svg{width:100%;height:100%;overflow:visible}
@@ -154,8 +153,7 @@ body.menu #ui{visibility:hidden}
 .stick.on{opacity:1}
 .knob{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:rgba(236,229,216,.55)}
 #ghostL{position:absolute;left:calc(26px + env(safe-area-inset-left));bottom:calc(34px + env(safe-area-inset-bottom));width:104px;height:104px;opacity:.5;transition:opacity .15s}
-#ghostR{position:absolute;right:calc(44px + env(safe-area-inset-right));bottom:calc(58px + env(safe-area-inset-bottom));width:58px;height:58px;color:rgba(236,229,216,.5);transition:opacity .15s}
-#ghostL.off,#ghostR.off{opacity:0}
+#ghostL.off{opacity:0}
 .hint{position:absolute;font-size:12px;line-height:1.35;color:rgba(236,229,216,.62);opacity:0;transition:opacity .6s;text-shadow:0 1px 2px #000}
 #ui.hints .hint{opacity:1}
 #hintL{left:calc(22px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -170,13 +168,12 @@ body.menu #ui{visibility:hidden}
   #act{top:auto;bottom:calc(19% + env(safe-area-inset-bottom));right:calc(6px + env(safe-area-inset-right));grid-template-columns:auto auto;gap:8px 6px;justify-items:end;align-items:end}
   .tir{grid-column:2;grid-row:1}.tir .lab2{display:none}.pbtn{font-size:13px;padding:0 9px}
   .rounds{grid-column:1/3;grid-row:2}#btnSlide{grid-column:1;grid-row:1;align-self:end}
-  #act .arc{display:none}
   .tir{margin-top:0}.wsel{padding:3px;gap:4px}.wbtn{width:55px;height:52px;font-size:11px}.wbtn svg{width:44px;height:22px}
   .rounds{flex-direction:row;align-items:flex-start;gap:6px}
   .rbtn{width:58px;height:58px;font-size:28px}
   .cap{font-size:11px;padding:1px 5px;letter-spacing:.02em}.rgrp .lab{font-size:14px}
   #hintDbl{left:calc(22px + env(safe-area-inset-left));bottom:calc(144px + env(safe-area-inset-bottom))}
-  #hintL{max-width:40vw}#hintR{max-width:50vw}#ghostR{bottom:calc(74px + env(safe-area-inset-bottom))}
+  #hintL{max-width:40vw}#hintR{max-width:50vw}
 }
 @media (orientation:landscape) and (max-height:400px){
   #hpcard{padding:3px 7px}#hptxt{font-size:17px}
@@ -208,12 +205,10 @@ body.menu #ui{visibility:hidden}
   <div id="toast"></div>
   <div id="hitmark"></div>
   <svg id="ghostL" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="rgba(10,10,12,.25)" stroke="rgba(236,229,216,.45)" stroke-width="2"/><circle cx="50" cy="50" r="19" fill="rgba(236,229,216,.35)"/><path d="M45 14l5-5 5 5M45 86l5 5 5-5M14 45l-5 5 5 5M86 45l5 5-5 5" fill="none" stroke="rgba(236,229,216,.6)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <svg id="ghostR" class="ico"><use href="#i-aim"/></svg>
   <div class="hint" id="hintL">Pouce gauche : se déplacer</div>
   <div class="hint cond" id="hintDbl"><svg class="ico"><use href="#i-tap"/></svg>Double-tap : roulade</div>
   <div class="hint" id="hintR"><b class="cond">Zone de visée et tir</b>Pouce droit : viser, pousse plus loin pour tirer</div>
   <div id="act">
-    <svg class="arc" viewBox="0 0 260 300" aria-hidden="true"><path d="M150 4A200 200 0 0 0 150 296" fill="none" stroke="rgba(236,229,216,.28)" stroke-width="1.5"/></svg>
     <div class="tir"><span class="lab cond">Tir</span><span class="lab2 cond">Sélection arme</span>
       <div class="wsel card"><button class="wbtn" id="btnWpistol" aria-label="Pistolet"><i id="wqpistol"></i><svg><use href="#i-pistol"/></svg>Pistolet</button><button class="wbtn" id="btnWshotgun" aria-label="Canon scié"><i id="wqshotgun"></i><svg><use href="#i-shotgun"/></svg>Canon scié</button><button class="wbtn" id="btnWrifle" aria-label="Fusil d'assaut"><i id="wqrifle"></i><svg><use href="#i-rifle"/></svg>Fusil</button><button class="wbtn" id="btnWrpg" aria-label="Lance-roquettes"><i id="wqrpg"></i><svg><use href="#i-rpg"/></svg>Roquettes</button></div>
       <div class="trow"><button class="pbtn card" id="btnReload"><svg class="ico"><use href="#i-reload"/></svg>Recharger</button></div>
@@ -435,6 +430,6 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.59.0"></script>
+<script src="game.js?v=0.59.1"></script>
 </body>
 </html>
