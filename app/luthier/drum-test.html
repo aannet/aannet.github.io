@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2a0d08">
+<title>Luthier, test batterie</title>
+<style>
+:root{color-scheme:dark;--ivory:#f4e9d2;--edge:#2a0d08}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--edge);color:var(--ivory);font:17px/1.45 system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+video,#shade,canvas{position:fixed;inset:0;width:100%;height:100%}
+video{object-fit:cover;transform:scaleX(-1)}
+#shade{background:rgba(24,9,5,.5)}
+.panel{position:fixed;inset:0;overflow:auto;padding:max(24px,env(safe-area-inset-top,0px)) max(6vw,20px) max(28px,env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse 90% 60% at 50% 0,#b85a1f 0,#6d2212 55%,var(--edge) 100%)}
+.panel>*{max-width:620px;margin-left:auto;margin-right:auto}
+h1{font-size:clamp(30px,8vw,44px);line-height:1.08;margin:0 auto 14px}
+.panel p{margin:0 auto 10px}
+.small{font-size:15px;opacity:.88}
+button{font:600 16px/1 system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:24px;border:0;color:var(--ivory);background:rgba(20,6,3,.6);cursor:pointer;white-space:nowrap}
+button.main{background:var(--ivory);color:var(--edge)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+td{padding:9px 0;border-top:1px solid rgba(244,233,210,.25);vertical-align:top}
+td:last-child{text-align:right;font-weight:700;white-space:nowrap;padding-left:12px}
+#say{position:fixed;left:16px;right:16px;top:max(16px,env(safe-area-inset-top,0px));text-align:center;font-size:clamp(22px,4vmax,38px);line-height:1.15;font-weight:700;text-shadow:0 2px 12px #000;pointer-events:none;text-wrap:balance}
+#bar{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:center}
+#bar button{flex:none}
+@media(max-width:480px){#bar{flex-wrap:wrap}#stat{order:-1;width:100%}}
+#stat{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video><div id="shade"></div><canvas id="cv"></canvas>
+<div id="say" aria-live="polite"></div>
+<div id="bar" hidden><button id="run" class="main" type="button">Lancer le test</button><button id="full" type="button">Plein écran</button><span id="stat"></span></div>
+<main id="intro" class="panel">
+  <h1>Batterie dans le vide</h1>
+  <p>Pose le téléphone couché, à un mètre ou un peu plus, dans une pièce bien éclairée. On doit voir tes deux mains, coudes pliés.</p>
+  <p>Frappe comme sur un tambour : la main descend vite puis s'arrête net. Charley à gauche, caisse claire au centre, tom à droite. Les deux mains ensemble ajoutent la grosse caisse.</p>
+  <p class="small" id="msg">Utilise le haut-parleur du téléphone : le Bluetooth ajoute trop de retard et fausserait la mesure. L'image reste sur l'appareil.</p>
+  <div class="row"><button id="go" class="main" type="button">Démarrer la caméra</button></div>
+</main>
+<section id="res" class="panel" hidden>
+  <h1 id="verdict"></h1><p id="why"></p>
+  <table id="tab"></table>
+  <p class="small" id="tune" style="margin-top:14px"></p>
+  <div class="row"><button id="copy" class="main" type="button">Copier les résultats</button><button id="dl" type="button">Télécharger la trace</button><button id="again" type="button">Rejouer</button></div>
+</section>
+<script>
+const ASSETS = window.LUTHIER_ASSETS || {
+  bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs',
+  wasm:   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm',
+  model:  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+};
+const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+const sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
+
+/* ───── Détection du coup : pure, donc rejouable sur une trace ─────
+   Unités : tailles de main par seconde, indépendantes de la distance à la caméra. */
+class Detector {
+  constructor(p) { this.p = p; this.h = new Map(); }
+  feed(id, t, x, y, size) {
+    let s = this.h.get(id);
+    if (!s || t - s.t > 250) { this.h.set(id, { t, y, x, S: size, arm: false, ready: true, last: -1e9, peak: 0, trav: 0 }); return null; }
+    const dt = (t - s.t) / 1000; if (dt <= 0) return null;
+    s.S = lerp(s.S, size, size > s.S ? .3 : .05);
+    const dy = (y - s.y) / s.S, v = dy / dt, { vmin, brake } = this.p; let hit = null;
+    if (!s.ready && v < vmin * .3) s.ready = true;
+    if (!s.arm && s.ready && v > vmin) { s.arm = true; s.peak = 0; s.trav = 0; }
+    if (s.arm) {
+      s.trav += Math.max(0, dy); s.peak = Math.max(s.peak, v);
+      if (v < s.peak * brake) { if (s.trav > .35 && t - s.last > 110) hit = this.fire(s, t - dt * 500, x); s.arm = false; }
+    }
+    s.t = t; s.y = y; s.x = x; return hit;
+  }
+  // Main perdue en pleine descente : presque toujours du flou de mouvement, donc un vrai coup
+  gone(id, t) { const s = this.h.get(id); if (!s || !s.arm || t - s.t < 45) return null; s.arm = false; return s.peak > this.p.vmin * 1.4 && s.trav > .5 && s.t - s.last > 110 ? this.fire(s, s.t + 15, s.x, true) : null; }
+  fire(s, t, x, blur = false) { s.last = t; s.ready = false; return { t, x, vel: clamp((s.peak - this.p.vmin) / 16, .15, 1), blur }; }
+}
+let params = { vmin: 6, brake: .75 };
+try { params = { ...params, ...JSON.parse(localStorage.getItem('luthier-drum') || '{}') }; } catch {}
+
+/* ───── Son ───── */
+const Snd = {
+  ctx: null, b: {},
+  start() {
+    if (this.ctx) return this.ctx.resume();
+    const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), sr = c.sampleRate;
+    const mk = (sec, f) => { const b = c.createBuffer(1, sec * sr, sr), d = b.getChannelData(0); let ph = 0, z = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = Math.random() * 2 - 1, r = f(t, n); ph += 2 * Math.PI * (r.f || 0) / sr; const hp = n - z; z = n; d[i] = Math.tanh((r.a || 0) * Math.sin(ph) + (r.n || 0) * n + (r.h || 0) * hp) * Math.min(1, (sec - t) * 100); } return b; };
+    this.b.kick  = mk(.45, t => ({ f: 48 + 130 * Math.exp(-t * 38), a: 1.8 * Math.exp(-t * 9), n: .3 * Math.exp(-t * 300) }));
+    this.b.snare = mk(.28, t => ({ f: 185 + 60 * Math.exp(-t * 60), a: .8 * Math.exp(-t * 24), n: .8 * Math.exp(-t * 17), h: .25 * Math.exp(-t * 22) }));
+    this.b.hat   = mk(.12, t => ({ h: .5 * Math.exp(-t * 48) }));
+    this.b.tom   = mk(.4, t => ({ f: 95 + 60 * Math.exp(-t * 22), a: 1.4 * Math.exp(-t * 9), n: .15 * Math.exp(-t * 90) }));
+    this.b.click = mk(.04, t => ({ f: 1500, a: .6 * Math.exp(-t * 130) }));
+    this.b.clack = mk(.05, t => ({ f: 2300, a: .8 * Math.exp(-t * 110) }));
+    this.out = c.createGain(); this.out.gain.value = .85; this.out.connect(c.destination);
+    return c.resume();
+  },
+  play(n, vel = 1, at = 0) { if (!this.ctx) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.b[n]; g.gain.value = vel; s.connect(g).connect(this.out); s.start(at); },
+  get lat() { return ((this.ctx.outputLatency || 0) || this.ctx.baseLatency || .02) * 1000; },
+  // Instant (performance.now) où un son programmé à « at » sort du haut-parleur
+  heard(at) { const o = this.ctx.getOutputTimestamp?.(); return o && o.performanceTime > 0 ? o.performanceTime + (at - o.contextTime) * 1000 : performance.now() + (at - this.ctx.currentTime) * 1000 + this.lat; }
+};
+
+/* ───── Main → coup → tambour ───── */
+let W = 1, H = 1, det = new Detector(params), tracks = [], tid = 1, frames = null, hits = [], flash = {}, delays = [], lastHit = null;
+const ZONES = [['hat', 'Charley'], ['snare', 'Caisse claire'], ['tom', 'Tom']];
+function onFrame(hands, t, now) {     // t : instant de la prise de vue ; now : fin de la détection
+  const obs = hands.map(h => ({ x: (h[5].x + h[9].x + h[13].x + h[17].x) / 4, y: (h[5].y + h[9].y + h[13].y + h[17].y) / 4, s: Math.max(dist(h[0], h[5]), dist(h[0], h[17]), dist(h[5], h[17]) * 1.4), h }));
+  const pairs = []; for (const k of tracks) for (const o of obs) pairs.push([dist(k, o), k, o]); pairs.sort((a, b) => a[0] - b[0]);
+  const used = new Set(); for (const [d, k, o] of pairs) if (!used.has(k) && !used.has(o) && d < Math.max(W, H) * .4) { used.add(k); used.add(o); Object.assign(k, o, { t }); o.id = k.id; }
+  tracks = tracks.filter(k => t - k.t < 250);
+  for (const o of obs) if (!o.id && tracks.length < 2) { const k = { ...o, id: tid++, t }; tracks.push(k); o.id = k.id; }
+  const f = { t, now, h: obs.filter(o => o.id).map(o => [o.id, +o.x.toFixed(1), +o.y.toFixed(1), +o.s.toFixed(1)]) };
+  if (frames) frames.push(f);
+  for (const h of step(det, f)) strike(h, now);
+}
+function step(d, f) { // une image dans un détecteur : même chemin en direct et en relecture
+  const out = []; for (const [id, x, y, s] of f.h) { const h = d.feed(id, f.t, x, y, s); if (h) out.push(h); }
+  for (const id of d.h.keys()) if (!f.h.some(h => h[0] === id)) { const h = d.gone(id, f.t); if (h) out.push(h); }
+  return out;
+}
+function strike(h, now) {
+  const [snd] = ZONES[clamp(Math.floor(h.x / W * 3), 0, 2)];
+  Snd.play(snd, lerp(.35, 1, h.vel)); flash[snd] = { t: performance.now(), v: h.vel };
+  if (lastHit && Math.abs(h.t - lastHit.t) < 75 && !lastHit.kick) { Snd.play('kick', 1); flash.kick = { t: performance.now(), v: 1 }; h.kick = true; }
+  h.delay = now + (Snd.ctx ? Snd.lat : 0) - h.t; delays.push(h.delay); if (delays.length > 60) delays.shift();
+  lastHit = h; hits.push(h); Test.note(h);
+}
+
+/* ───── Test guidé ───── */
+const BPM = 90, BEAT = 60 / BPM;
+const PHASES = [
+  { say: 'Une main, un coup par clic', beats: 16, per: 1 },
+  { say: 'Deux mains en alternance, deux coups par clic', beats: 16, per: 2 },
+  { say: 'Les deux mains ensemble, sur chaque clic', beats: 8, per: 1, both: true }
+];
+const Test = {
+  on: false, dots: [], targets: [],
+  async start() {
+    await Snd.start(); this.on = true; this.dots = []; this.targets = []; frames = []; hits = []; delays = []; $('bar').hidden = true;
+    for (let i = 5; i > 0; i--) { say(`Place-toi : ${i}`); await wait(1000); if (!this.on) return; }
+    let at = Snd.ctx.currentTime + .4;
+    this.t0 = performance.now();
+    for (const [pi, p] of PHASES.entries()) {
+      const start = at + 4 * BEAT; say(p.say);
+      for (let b = 0; b < 4 + p.beats; b++) Snd.play(b < 4 ? 'clack' : 'click', b < 4 ? .7 : .6, at + b * BEAT);
+      const t0 = Snd.heard(start); for (let i = 0; i < p.beats * p.per; i++) this.targets.push({ p: pi, t: t0 + i * BEAT * 1000 / p.per });
+      for (let b = 4; b > 0; b--) { await until(start - b * BEAT); say(`${p.say}\n${b}`); }
+      await until(start); say(p.say); at = start + p.beats * BEAT + .35; await until(at - .05);
+    }
+    this.on = false; say(''); results();
+  },
+  note(h) { const g = this.targets.length ? near(h.t, this.targets) : null; if (g) this.dots.push({ d: h.t - g.t, at: performance.now() }); }
+};
+const wait = ms => new Promise(r => setTimeout(r, ms)), until = at => wait(Math.max(0, (at - Snd.ctx.currentTime) * 1000));
+const near = (t, T) => T.reduce((b, x) => Math.abs(x.t - t) < Math.abs(b.t - t) ? x : b);
+// Apparie les coups aux temps attendus, après avoir retiré le décalage constant du joueur
+function score(hs, targets, pi) {
+  const T = targets.filter(x => x.p === pi), gap = BEAT * 1000 / PHASES[pi].per, H = hs.filter(h => h.t > T[0].t - gap * .5 && h.t < T[T.length - 1].t + gap * .5);
+  let best = null;
+  for (let bias = -120; bias <= 160; bias += 20) {
+    const got = new Map(); let extra = 0;
+    for (const h of [...H].sort((a, b) => a.t - b.t)) { const g = near(h.t - bias, T), d = h.t - g.t; if (Math.abs(d - bias) > gap * .42) { extra++; continue; } if (got.has(g)) { if (!PHASES[pi].both) extra++; else if (h.kick) got.get(g).kick = true; } else got.set(g, { d, kick: h.kick }); }
+    const D = [...got.values()].map(o => o.d), v = got.size - extra - sd(D) / 100;
+    if (!best || v > best.v) best = { v, ok: PHASES[pi].both ? [...got.values()].filter(o => o.kick).length : got.size, n: T.length, extra, off: mean(D), sd: sd(D) };
+  }
+  return best;
+}
+function replay(p) { const d = new Detector(p), out = []; for (const f of frames) out.push(...step(d, f)); return out; }
+function autotune() {
+  let best = null; const val = p => { const h = replay(p); return score(h, Test.targets, 0).v + score(h, Test.targets, 1).v; };
+  const cur = val(params);
+  for (let vmin = 2.5; vmin <= 12; vmin += .5) for (const brake of [.45, .55, .65, .75, .85]) { const v = val({ vmin, brake }) - Math.abs(brake - .75) * .5; if (!best || v > best.v) best = { v, vmin, brake }; }
+  return best.v > cur + 1 ? { vmin: best.vmin, brake: best.brake } : null;
+}
+let report = null;
+function results() {
+  const before = { ...params }, live = PHASES.map((_, i) => score(hits, Test.targets, i)), better = autotune();
+  const after = better ? [0, 1].map(i => score(replay(better), Test.targets, i)) : null;
+  if (better) { params = better; det = new Detector(params); try { localStorage.setItem('luthier-drum', JSON.stringify(params)); } catch {} }
+  const seen = frames.filter(f => f.h.length).length / Math.max(frames.length, 1), two = frames.filter(f => f.t > Test.targets.find(x => x.p === 1).t && f.h.length === 2).length / Math.max(1, frames.filter(f => f.t > Test.targets.find(x => x.p === 1).t).length);
+  const delay = mean(delays), A = after || live, rate = (A[0].ok + A[1].ok) / (A[0].n + A[1].n), extra = A[0].extra + A[1].extra;
+  const [v, w] = !hits.length && rate === 0 ? ['Aucun coup détecté', 'Vérifie la lumière et que tes mains restent dans le cadre, puis rejoue.']
+    : rate > .85 && extra <= 5 ? (delay < 80 ? ['Jouable en direct', 'Les coups passent et le son suit de près.'] : ['Bon pour la boucle', 'Les coups passent, mais le son arrive en retard : à enregistrer puis recaler.'])
+    : rate > .65 ? ['Presque', 'Trop de coups ratés ou en trop. Rejoue avec les nouveaux réglages.'] : ['Pas encore fiable', 'La caméra perd trop de coups. Essaie avec plus de lumière.'];
+  $('verdict').textContent = v; $('why').textContent = w;
+  const ph = (r, i) => `${r.ok}/${r.n}` + (r.extra ? `, ${r.extra} en trop` : '');
+  const rows = [['Une main, noires', ph(live[0])], ['Alternance, croches', ph(live[1])], ['Deux mains, grosse caisse', ph(live[2])], ['Retard geste → son', `${Math.round(delay)} ms`],
+    ['Écart au clic (une main)', `${live[0].off > 0 ? '+' : ''}${Math.round(live[0].off)} ± ${Math.round(live[0].sd)} ms`], ['Images par seconde', String(Math.round(Vision.fps))], ['Détection', `${Math.round(Vision.ms)} ms`], ['Deux mains visibles', `${Math.round(two * 100)} %`], ['Coups devinés dans le flou', String(hits.filter(h => h.blur).length)]];
+  $('tab').replaceChildren(...rows.map(r => { const tr = document.createElement('tr'); for (const c of r) { const td = document.createElement('td'); td.textContent = c; tr.append(td); } return tr; }));
+  $('tune').textContent = better ? `Réglages corrigés d'après tes gestes (vitesse ${before.vmin} → ${better.vmin}, freinage ${before.brake} → ${better.brake}). Sur la même prise, ils donnent ${ph(after[0])} puis ${ph(after[1])}. Rejoue pour confirmer.` : 'Réglages actuels conservés : aucun autre ne fait nettement mieux sur cette prise.';
+  report = { v: 1, ua: navigator.userAgent, W, H, bpm: BPM, before, params, live, after, delay, lat: Snd.lat, capture: Vision.hasCapture, fps: Vision.fps, ms: Vision.ms, seen, two };
+  $('res').hidden = false; $('res').scrollTop = 0;
+}
+const text = () => [$('verdict').textContent, ...[...$('tab').rows].map(r => `${r.cells[0].textContent} : ${r.cells[1].textContent}`), $('tune').textContent, `Heure de capture fournie : ${Vision.hasCapture ? 'oui' : 'non (retard estimé)'}`].join('\n');
+
+/* ───── Vision ───── */
+const Vision = {
+  lm: null, video: $('cam'), fps: 0, ms: 0, last: 0, hasCapture: false,
+  async load(cb) {
+    const { FilesetResolver, HandLandmarker } = await import(ASSETS.bundle);
+    const r = await fetch(ASSETS.model); if (!r.ok) throw new Error('modèle ' + r.status);
+    cb(); const buf = new Uint8Array(await r.arrayBuffer()), files = await FilesetResolver.forVisionTasks(ASSETS.wasm);
+    const make = delegate => HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: buf.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .45, minHandPresenceConfidence: .4, minTrackingConfidence: .35 });
+    try { this.lm = await make('GPU'); } catch (e) { console.warn(e); this.lm = await make('CPU'); }
+  },
+  async open() { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } }); this.video.srcObject = s; await this.video.play(); },
+  run() {
+    const v = this.video, rv = 'requestVideoFrameCallback' in v; let lt = -1;
+    const next = () => rv ? v.requestVideoFrameCallback(loop) : requestAnimationFrame(loop);
+    const loop = (_, m) => {
+      const a = performance.now();
+      if (v.readyState >= 2 && (rv || v.currentTime !== lt)) { lt = v.currentTime; try {
+        const r = this.lm.detectForVideo(v, a), now = performance.now(), age = m && m.captureTime ? a - m.captureTime : -1; this.hasCapture = age > 0 && age < 250;
+        const vw = v.videoWidth, vh = v.videoHeight, k = Math.max(W / vw, H / vh);
+        onFrame(r.landmarks.map(h => h.map(p => ({ x: W / 2 - (p.x - .5) * vw * k, y: H / 2 + (p.y - .5) * vh * k }))), this.hasCapture ? m.captureTime : a - 35, now);
+        this.ms = this.ms ? lerp(this.ms, now - a, .1) : now - a; if (this.last) { const f = 1000 / Math.max(a - this.last, 1); this.fps = this.fps ? lerp(this.fps, f, .06) : f; } this.last = a;
+      } catch (e) { console.error(e); } }
+      next();
+    }; next();
+    setInterval(() => { $('stat').textContent = `${Math.round(this.fps)} i/s · retard ${delays.length ? Math.round(mean(delays.slice(-12))) : '–'} ms`; }, 400);
+  }
+};
+
+/* ───── Image ───── */
+const cv = $('cv'), g = cv.getContext('2d');
+function resize() { W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, 2); cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }
+const say = s => { $('say').textContent = s; $('say').style.whiteSpace = 'pre-line'; };
+const COL = { hat: '#f2c14e', snare: '#f4e9d2', tom: '#e2703a', kick: '#d63a2f' };
+function draw() {
+  const now = performance.now(), w = W / 3; g.clearRect(0, 0, W, H);
+  const kf = flash.kick ? Math.max(0, 1 - (now - flash.kick.t) / 260) : 0; if (kf) { g.globalAlpha = kf * .35; g.fillStyle = COL.kick; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  ZONES.forEach(([k, name], i) => {
+    const f = flash[k] ? Math.max(0, 1 - (now - flash[k].t) / 240) : 0, cx = w * (i + .5), cy = H * .64, rx = w * .4 * (1 + f * .07), ry = Math.min(H * .13, w * .2) * (1 + f * .07);
+    g.beginPath(); g.ellipse(cx, cy + ry * .5, rx, ry, 0, 0, 7); g.fillStyle = 'rgba(20,6,3,.6)'; g.fill();
+    g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.globalAlpha = .3 + .7 * f; g.fillStyle = COL[k]; g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = COL[k]; g.stroke();
+    g.font = `600 ${clamp(W * .022, 13, 22)}px system-ui,sans-serif`; g.textAlign = 'center'; g.fillStyle = '#f4e9d2'; g.fillText(name, cx, cy - ry - 14);
+  });
+  for (const k of tracks) { g.beginPath(); g.arc(k.x, k.y, 13, 0, 7); g.lineWidth = 4; g.strokeStyle = '#fff6df'; g.stroke(); }
+  if (Test.on && Test.targets.length) { // réglette : chaque point est un coup, le trait est le clic
+    const y = H - 34, s = Math.min(W * .4, 300) / 200, cx = W / 2; g.fillStyle = 'rgba(20,6,3,.65)'; g.fillRect(cx - 200 * s, y - 14, 400 * s, 28); g.fillStyle = '#f4e9d2'; g.fillRect(cx - 1.5, y - 18, 3, 36);
+    for (const d of Test.dots.slice(-14)) { g.globalAlpha = clamp(1 - (now - d.at) / 6000, .15, 1); g.beginPath(); g.arc(cx + clamp(d.d, -200, 200) * s, y, 7, 0, 7); g.fillStyle = Math.abs(d.d) < 60 ? '#f2c14e' : '#ff5a3c'; g.fill(); } g.globalAlpha = 1;
+    g.font = '14px system-ui,sans-serif'; g.fillStyle = '#f4e9d2'; g.textAlign = 'right'; g.fillText('en avance', cx - 200 * s - 8, y + 5); g.textAlign = 'left'; g.fillText('en retard', cx + 200 * s + 8, y + 5);
+  }
+  requestAnimationFrame(draw);
+}
+function stage() { $('intro').hidden = $('res').hidden = true; $('bar').hidden = false; say('Frappe dans le vide'); }
+
+/* ───── Commandes ───── */
+const WHY = { NotAllowedError: 'La caméra est refusée. Autorise-la pour ce site dans Chrome, puis réessaie.', NotFoundError: 'Aucune caméra trouvée sur cet appareil.', NotReadableError: 'La caméra est déjà utilisée par une autre app.' };
+$('go').onclick = async () => {
+  const b = $('go'); b.disabled = true; b.textContent = 'Ouverture de la caméra…'; Snd.start().catch(() => {});
+  try { await Vision.open(); b.textContent = 'Chargement…'; if (!Vision.lm) await Vision.load(() => { b.textContent = 'Préparation…'; }); stage(); Vision.run(); navigator.wakeLock?.request('screen').catch(() => {}); }
+  catch (e) { console.error(e); Vision.video.srcObject?.getTracks().forEach(t => t.stop()); $('msg').textContent = WHY[e.name] || `Chargement impossible (${e.message || e.name}). Vérifie la connexion et réessaie.`; b.disabled = false; b.textContent = 'Réessayer'; }
+};
+$('run').onclick = () => Test.start();
+$('again').onclick = () => { stage(); };
+$('full').hidden = !document.fullscreenEnabled;
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
+document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Quitter' : 'Plein écran'; });
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(text()); $('copy').textContent = 'Copié'; } catch { $('copy').textContent = 'Copie refusée'; } setTimeout(() => { $('copy').textContent = 'Copier les résultats'; }, 1800); };
+$('dl').onclick = () => { const r = x => Math.round(x * 10) / 10, data = { ...report, targets: Test.targets.map(x => [x.p, r(x.t)]), hits: hits.map(h => [r(h.t), r(h.x), +h.vel.toFixed(2), +!!h.kick, +h.blur]), frames: frames.map(f => [r(f.t), r(f.now), f.h]) }; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = 'luthier-batterie-trace.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+addEventListener('resize', resize); resize(); requestAnimationFrame(draw);
+</script>
+</body>
+</html>
