@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Apesanteur</title>
+<meta name="claude:search" content="Expérience caméra pour téléphone : une bulle d'eau flotte au centre de l'image filmée et déforme le décor par réfraction. Le doigt filmé attire l'eau comme un aimant, en détache une goutte, ou plonge dedans et se fait gainer par le fluide. Water sphere, zero gravity, hand tracking, WebGL.">
+<meta name="theme-color" content="#ff5a26">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;900&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#ff5a26;color:#1c0a10;font:600 17px/1.4 "Archivo",system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+button{font:700 17px/1 "Archivo",system-ui,sans-serif;border:0;border-radius:28px;min-height:56px;padding:0 26px;background:#1c0a10;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#intro{position:fixed;left:20px;right:20px;bottom:max(24px,calc(env(safe-area-inset-bottom,0px) + 14px));display:flex;flex-direction:column;gap:14px;align-items:flex-start;max-width:430px;pointer-events:none}
+#intro button{pointer-events:auto}
+#msg{text-wrap:pretty}
+#fs{position:fixed;top:max(14px,calc(env(safe-area-inset-top,0px) + 8px));right:14px;min-height:48px;width:48px;padding:0;display:grid;place-items:center;background:rgba(20,8,12,.42)}
+#hint{position:fixed;left:20px;right:20px;bottom:max(30px,calc(env(safe-area-inset-bottom,0px) + 20px));text-align:center;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.75);pointer-events:none;transition:opacity .5s;text-wrap:balance}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Apesanteur</h1>
+<canvas id="cv"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+<div id="intro">
+  <p id="msg">Une bulle d'eau flotte dans ce que tu filmes. Approche l'index, attire-la, recule doucement. Ou plonge la main dedans.</p>
+  <button id="go" type="button">Démarrer la caméra</button>
+</div>
+<div id="hint" hidden></div>
+<button id="fs" type="button" aria-label="Plein écran" hidden><svg width="20" height="20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button>
+
+<script>
+/* Pour héberger MediaPipe soi-même : définir window.APESANTEUR_ASSETS avant ce script. */
+const ASSETS = window.APESANTEUR_ASSETS || {
+  bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs',
+  wasm:   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm',
+  model:  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+};
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+
+/* ───────── Réglages : tout ce qui change le ressenti est ici ─────────
+   Longueurs en rayons de la bulle (R), vitesses en R/s. */
+const TUNE = {
+  size: .225,        // rayon de la bulle / petit côté de l'écran
+  reach: 1.0,        // distance où l'aimant commence à agir
+  contact: .16,      // distance où l'eau touche le doigt
+  snap: 1.2,         // longueur du filament à la rupture
+  fast: 5,           // au-delà, le doigt part trop vite : rien ne se détache
+  pump: .11,        // débit d'eau vers le doigt (R²/s)
+  dropMax: .2,      // surface max de la goutte (R²)
+  climb: .85,        // vitesse de remontée sur la main (longueurs d'index/s)
+  coat: 1.5,        // épaisseur de la gaine / demi-largeur du doigt
+  lens: .62          // force de la loupe
+};
+
+/* ───────── Domaine : la main ───────── */
+// Arêtes parcourues par l'eau depuis le bout de l'index (8). [départ, arrivée, épaisseur]
+const BONES = [[8,7,.95],[7,6,1],[6,5,1.1],[5,9,1.25],[5,0,1.3],[5,2,1.1],[9,13,1.25],[9,0,1.4],[13,17,1.2],[13,0,1.3],[17,0,1.2],
+  [9,10,1.1],[10,11,1],[11,12,.95],[13,14,1.05],[14,15,.95],[15,16,.9],[17,18,.95],[18,19,.85],[19,20,.8],[2,3,1.05],[3,4,1],[2,1,1.2]];
+const Hand = {
+  on: false, tip: { x: 0, y: 0 }, v: { x: 0, y: 0 }, pts: null, touch: false, seen: -1e9, t: 0,
+  // Lissage adaptatif : stable à l'arrêt, sans retard en mouvement
+  feed(pts, now) {
+    const dt = clamp((now - this.t) / 1000, .008, .2), fresh = !this.on || now - this.t > 300;
+    this.t = now;
+    if (fresh || !pts || !this.pts) { this.pts = pts && pts.map(p => ({ ...p })); }
+    else pts.forEach((p, i) => { const q = this.pts[i], sp = dist(p, q) / dt, a = ease(14 + sp * .12, dt); q.x += (p.x - q.x) * a; q.y += (p.y - q.y) * a; });
+    const T = this.pts ? this.pts[8] : this.raw;
+    if (fresh) this.v = { x: 0, y: 0 };
+    else { const a = ease(12, dt); this.v.x += ((T.x - this.tip.x) / dt - this.v.x) * a; this.v.y += ((T.y - this.tip.y) / dt - this.v.y) * a; }
+    this.tip = { x: T.x, y: T.y }; this.seen = now;
+    this.on = T.x > 0 && T.y > 0 && T.x < W && T.y < H;
+  },
+  // Main perdue : au bord de l'écran c'est une sortie, au milieu on patiente (flou de mouvement)
+  check(now) {
+    if (!this.on || this.touch) return;
+    const m = Math.min(W, H) * .13, T = this.tip, edge = T.x < m || T.y < m || T.x > W - m || T.y > H - m;
+    if (now - this.seen > (edge ? 120 : 480)) this.on = false;
+  },
+  width() { const p = this.pts; return p ? Math.max(6, (dist(p[5], p[9]) + dist(p[9], p[13])) * .24, dist(p[5], p[0]) * .1) : 12; },
+  indexLen() { const p = this.pts; return p ? dist(p[8], p[7]) + dist(p[7], p[6]) + dist(p[6], p[5]) : 1; }
+};
+
+/* ───────── Domaine : l'eau ───────── */
+let W = innerWidth, H = innerHeight, R0 = 90;
+const MODES = [2, 3, 4, 5, 6];
+const Water = {
+  c: { x: 0, y: 0 }, v: { x: 0, y: 0 }, R: 90, t: 0,
+  m: MODES.map(() => ({ x: 0, y: 0, vx: 0, vy: 0 })),
+  state: 'libre',               // libre → lien → goutte
+  e: { x: 0, y: 0 }, ev: { x: 0, y: 0 }, pull: 0, area: 0, grow: 0, neck: 0, len: 0,
+  wet: 0, climb: 0, drops: [], tails: [], prims: [],
+  init() { this.c = { x: W / 2, y: H * .47 }; this.R = R0; this.e = { ...this.c }; },
+  // Une onde de surface : chaque mode de vibration reçoit sa part du choc
+  hit(ang, amp) { MODES.forEach((n, i) => { const w = this.freq(n), k = amp * w / n; this.m[i].vx += k * Math.cos(n * ang); this.m[i].vy += k * Math.sin(n * ang); }); },
+  freq: n => 5.6 * Math.sqrt(n * (n - 1) * (n + 2) / 8), // loi de Rayleigh pour une goutte
+  ang(p) { return Math.atan2(p.y - this.c.y, p.x - this.c.x); },
+  free(x, y, area, vx = 0, vy = 0) { if (area > .0008) this.drops.push({ x, y, vx, vy, area, touched: false, age: 0, turn: Math.random() < .5 ? -1 : 1 }); },
+  recoil(from, p, v, r) { this.tails.push({ from, x: p.x, y: p.y, vx: v.x, vy: v.y, r, age: 0 }); },
+
+  split() {                                            // le filament cède
+    const F = Hand.tip, a = this.ang(this.e), out = (Hand.v.x * Math.cos(a) + Hand.v.y * Math.sin(a)) / R0;
+    const s = { x: this.c.x + Math.cos(a) * this.R, y: this.c.y + Math.sin(a) * this.R };
+    const mid = { x: lerp(s.x, this.e.x, .5), y: lerp(s.y, this.e.y, .5) };
+    if (out > TUNE.fast || this.area < .035) {         // trop vite : tout revient
+      this.recoil('bulle', this.e, { x: 0, y: 0 }, Math.sqrt(this.area) * R0 * .8);
+      this.area = 0; this.state = 'attente';
+    } else {
+      this.recoil('bulle', { x: lerp(s.x, mid.x, .85), y: lerp(s.y, mid.y, .85) }, { x: 0, y: 0 }, R0 * .05);
+      this.recoil('goutte', { x: lerp(this.e.x, mid.x, .8), y: lerp(this.e.y, mid.y, .8) }, { x: 0, y: 0 }, R0 * .05);
+      this.free(mid.x, mid.y, .0032);                  // la gouttelette satellite
+      this.state = 'goutte';
+    }
+    this.hit(a, .07); buzz(12);
+  },
+  release() {                                          // le doigt est sorti de l'écran
+    if (this.state === 'lien') { this.recoil('bulle', this.e, { x: 0, y: 0 }, R0 * .1); this.hit(this.ang(this.e), .05); }
+    if (this.area > 0) this.free(this.e.x, this.e.y, this.area, clamp(this.ev.x, -300, 300) * .3, clamp(this.ev.y, -300, 300) * .3);
+    if (this.wet > 0 && Hand.pts) {                    // la gaine se défait en perles
+      const g = this.reach(), n = this.prims.length;
+      for (let i = 1; i < BONES.length; i += 2) { const [a, b] = BONES[i]; if (g[a] < this.wet && this.drops.length < 9) { const p = Hand.pts[a], q = Hand.pts[b]; this.free((p.x + q.x) / 2, (p.y + q.y) / 2, .016 + Math.random() * .012); } }
+    }
+    this.area = this.wet = this.climb = this.pull = this.grow = 0; this.state = 'libre';
+  },
+  // Distance parcourue par l'eau depuis le bout du doigt jusqu'à chaque articulation
+  reach() { const g = { 8: 0 }, p = Hand.pts; for (const [a, b] of BONES) { const d = g[a] + dist(p[a], p[b]); if (g[b] === undefined) g[b] = d; } return g; },
+
+  step(dt) {
+    this.t += dt; const t = this.t, C = this.c, F = Hand.tip, on = Hand.on;
+    const D = dist(F, C) || 1, dir = { x: (F.x - C.x) / D, y: (F.y - C.y) / D }, gap = (D - this.R) / R0;
+    let stretch = 0;
+
+    if (!on && this.state !== 'libre') this.release();
+    if (on && this.state === 'attente' && gap > TUNE.reach * .6) this.state = 'libre';
+    if (on && this.state === 'attente' && gap < TUNE.contact) this.state = 'libre';
+
+    if (this.state === 'libre' || this.state === 'attente') {
+      const want = on && this.state === 'libre' ? Math.pow(smooth(TUNE.reach, TUNE.contact, gap), 1.3) : 0;
+      this.pull += (want - this.pull) * ease(want > this.pull ? 7 : 10, dt);
+      stretch = this.pull;
+      const L = this.R + Math.max(0, gap) * R0 * this.pull * .95 - R0 * .1 * (1 - this.pull);
+      const E = on ? { x: C.x + dir.x * L, y: C.y + dir.y * L } : { x: C.x + (this.e.x - C.x) * .9, y: C.y + (this.e.y - C.y) * .9 };
+      this.spring(this.e, this.ev, E, 260, 17, dt);
+      if (on && this.state === 'libre' && gap < TUNE.contact + .06 && this.pull > .55) {
+        this.state = 'lien'; this.area = .012; this.grow = 1; this.hit(this.ang(F), .035); buzz(8);
+      }
+    } else if (this.state === 'lien') {
+      this.pull = 1; this.grow += (1 - this.grow) * ease(9, dt);
+      this.spring(this.e, this.ev, F, 700, 40, dt);
+      const L = Math.max(0, (dist(this.e, C) - this.R) / R0); this.len = L; stretch = 1 - .5 * L / TUNE.snap;
+      if (gap < 0) stretch = 0;
+      this.area = Math.min(TUNE.dropMax, this.area + TUNE.pump * dt * (this.wet > 0 ? 1.6 : 1));
+      this.neck = .24 * Math.pow(clamp(1 - L / TUNE.snap), .75) + .022;
+      if (Math.max(L, gap) > TUNE.snap) this.split();
+    } else if (this.state === 'goutte') {
+      this.spring(this.e, this.ev, F, 230, 17, dt); this.grow = 0; this.pull = 0;
+      if (gap - Math.sqrt(this.area) < TUNE.contact * .5) { this.state = 'lien'; this.hit(this.ang(F), .06); buzz(8); }
+    }
+
+    // Gaine : elle monte tant que le doigt baigne, redescend vers le bout quand il ressort
+    if (Hand.pts && on && this.state !== 'libre' && this.state !== 'attente') {
+      const il = Hand.indexLen(), inside = gap < -.12 && this.state === 'lien';
+      if (inside) {
+        let deep = 0, g = 0; const P = [8, 7, 6, 5, 0].map(i => Hand.pts[i]);
+        for (let i = 0; i < 4; i++) for (let k = 1; k <= 4; k++) { const q = { x: lerp(P[i].x, P[i + 1].x, k / 4), y: lerp(P[i].y, P[i + 1].y, k / 4) }; g += dist(P[i], P[i + 1]) / 4; if (dist(q, C) < this.R) deep = g; }
+        this.climb = Math.min(this.climb + TUNE.climb * il * dt, il * 3.4);
+        this.wet += (deep + this.climb - this.wet) * ease(5, dt);
+      } else {
+        this.climb = Math.max(0, this.climb - il * 1.7 * dt);
+        this.wet += (Math.min(this.climb, il * 3) + il * .22 * clamp(this.area / TUNE.dropMax) - this.wet) * ease(4, dt);
+      }
+    } else this.wet = 0;
+
+    // Bulle : dérive lente, attirée par le doigt
+    const home = { x: W / 2 + Math.sin(t * .47) * R0 * .28 + Math.sin(t * .83 + 2) * R0 * .1, y: H * .47 + Math.sin(t * .61 + 1) * R0 * .42 };
+    const tug = this.state === 'lien' ? (gap > 0 ? 3.2 : 0) : this.pull * 2.2;
+    this.v.x += ((home.x - C.x) * 5 - this.v.x * 1.9 + dir.x * tug * R0) * dt;
+    this.v.y += ((home.y - C.y) * 5 - this.v.y * 1.9 + dir.y * tug * R0) * dt;
+    if (on && gap < 0) { this.v.x += Hand.v.x * .5 * dt; this.v.y += Hand.v.y * .5 * dt; }
+    C.x += this.v.x * dt; C.y += this.v.y * dt;
+
+    // Vibrations de surface
+    const A = this.ang(this.e);
+    MODES.forEach((n, i) => {
+      const m = this.m[i], w = this.freq(n), z = 1 + .55 * n, k = (n === 2 ? .075 : n === 3 ? .03 : 0) * stretch, idle = .016 / (n - 1);
+      const tx = k * Math.cos(n * A) + idle * Math.sin(t * (.9 + .37 * n) + n), ty = k * Math.sin(n * A) + idle * Math.cos(t * (.7 + .41 * n));
+      m.vx += (w * w * (tx - m.x) - 2 * z * m.vx) * dt; m.vy += (w * w * (ty - m.y) - 2 * z * m.vy) * dt;
+      const lim = .16 / (n - 1); m.x = clamp(m.x + m.vx * dt, -lim, lim); m.y = clamp(m.y + m.vy * dt, -lim, lim);
+    });
+    if (on && gap < 0) this.hit(this.ang(F), Math.min(.4, Math.hypot(Hand.v.x, Hand.v.y) / R0 * .04) * dt * 3);
+
+    // Morceaux libres : ils reviennent et fusionnent
+    this.drops = this.drops.filter(d => {
+      d.age += dt; const r = Math.sqrt(d.area) * R0, l = dist(d, C) || 1, ux = (C.x - d.x) / l, uy = (C.y - d.y) / l, g = R0 * 8 * smooth(0, .7, d.age) * Math.min(1, l / (this.R * .7)), f = d.touched ? 5 : 1.1;
+      d.vx += (ux * g - uy * d.turn * g * .22 - d.vx * f) * dt; d.vy += (uy * g + ux * d.turn * g * .22 - d.vy * f) * dt;
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      if (!d.touched && l < this.R + r * .9) { d.touched = true; this.hit(this.ang(d), clamp(Math.sqrt(d.area) * .34, .01, .13)); this.v.x += d.vx * d.area * 1.4; this.v.y += d.vy * d.area * 1.4; if (r > R0 * .15) buzz(10); }
+      if (d.touched && l < this.R * .85) d.area *= Math.exp(-3.5 * dt);
+      return !(d.touched && (l + r < this.R * .93 || d.area < .002));
+    });
+    this.tails = this.tails.filter(q => {
+      q.age += dt; const o = q.from === 'bulle' ? C : this.e;
+      this.spring(q, q, o, 90, 7, dt, true);
+      return q.age < 1.2 && dist(q, o) > (q.from === 'bulle' ? this.R * .75 : R0 * .1) && !(q.from === 'goutte' && this.state !== 'goutte');
+    });
+
+    // Conservation : ce qui part de la bulle la fait maigrir
+    let used = this.area + this.drops.reduce((s, d) => s + d.area, 0);
+    if (this.wet && Hand.pts) used += clamp(this.wet * Hand.width() * .55 / (R0 * R0), 0, .3);
+    this.R += (R0 * Math.sqrt(1 - Math.min(.5, used)) - this.R) * ease(5, dt);
+    this.build();
+  },
+  spring(p, v, to, k, c, dt, self) {
+    const vx = self ? 'vx' : 'x', vy = self ? 'vy' : 'y';
+    v[vx] += ((to.x - p.x) * k - v[vx] * c) * dt; v[vy] += ((to.y - p.y) * k - v[vy] * c) * dt;
+    p.x += v[vx] * dt; p.y += v[vy] * dt;
+  },
+
+  // Traduit l'état en formes : segments à rayon variable, fondus entre eux par le shader
+  build() {
+    const P = this.prims = [], C = this.c, e = this.e, a = this.ang(e), ca = Math.cos(a), sa = Math.sin(a), d = dist(e, C);
+    // un segment trop court pour son écart de rayons ferait une marche : on borne l'écart
+    const add = (ax, ay, bx, by, r1, r2, k, lens) => { const m = Math.hypot(bx - ax, by - ay) * .6; [r1, r2] = [Math.min(r1, r2 + m), Math.min(r2, r1 + m)]; if (P.length < 56) P.push([ax, ay, bx, by, r1, r2, k, lens]); };
+    const rt = Math.sqrt(this.area) * R0;
+    if ((this.state === 'libre' || this.state === 'attente') && this.pull > .02 && d > this.R * .8) {
+      const b = this.R * .72, m = lerp(b, d, .55);
+      add(C.x + ca * b, C.y + sa * b, C.x + ca * m, C.y + sa * m, R0 * .3, R0 * .17, R0 * .4, .8);
+      add(C.x + ca * m, C.y + sa * m, e.x, e.y, R0 * .17, R0 * .085, R0 * .12, .7);
+    }
+    if (this.state === 'lien' && d > this.R * .8) {
+      const n = 7, s = this.R * .78, rn = this.neck * R0 * this.grow, L = d - s, sway = Math.sin(this.t * 7) * R0 * .02 * this.len;
+      const rad = u => rn + (R0 * .3 * this.grow) * Math.pow(1 - u, 4) + Math.max(0, rt * .85 - rn) * Math.pow(u, 7);
+      const at = u => { const w = Math.sin(u * Math.PI) * sway; return [C.x + ca * (s + L * u) - sa * w, C.y + sa * (s + L * u) + ca * w]; };
+      for (let i = 0; i < n; i++) { const p = at(i / n), q = at((i + 1) / n); add(p[0], p[1], q[0], q[1], rad(i / n), rad((i + 1) / n), i ? R0 * .03 : R0 * .3, .75); }
+    }
+    if (this.area > 0 && this.state !== 'libre') {
+      const vx = clamp(this.ev.x * .022, -rt * .5, rt * .5), vy = clamp(this.ev.y * .022, -rt * .5, rt * .5), w = 1 + .06 * Math.sin(this.t * 9);
+      add(e.x - vx, e.y - vy, e.x + vx * .4, e.y + vy * .4, rt * .9 * w, rt / w, R0 * .16, .8);
+    }
+    for (const q of this.tails) {
+      const o = q.from === 'bulle' ? { x: C.x + Math.cos(this.ang(q)) * this.R * .8, y: C.y + Math.sin(this.ang(q)) * this.R * .8 } : e;
+      add(o.x, o.y, q.x, q.y, q.from === 'bulle' ? R0 * .16 : rt * .6, q.r, R0 * .2, .7);
+    }
+    for (const q of this.drops) { const r = Math.sqrt(q.area) * R0, w = Math.sin(q.age * 11) * .16 * Math.exp(-q.age * 1.5); add(q.x - r * w, q.y, q.x + r * w, q.y, r, r, Math.min(R0 * .28, r * 1.1), .85); }
+    if (Hand.pts && this.wet > Hand.width() * 2) {
+      const g = this.reach(), fw = Hand.width() * TUNE.coat;
+      for (const [i, j, w] of BONES) {
+        const l = dist(Hand.pts[i], Hand.pts[j]) || 1, f = clamp((this.wet - g[i]) / l); if (f <= .02) continue;
+        const p = Hand.pts[i], q = Hand.pts[j], r = u => { const s = g[i] + u * l, front = smooth(0, fw * 2.2, this.wet - s); return fw * w * (.5 + .5 * front) * (1 + .13 * Math.sin(s / fw * 1.5 + this.t * 5) + .22 * front * (1 - smooth(fw * 1.5, fw * 4.5, this.wet - s))); };
+        // deux tronçons par os, pour que l'onde se voie courir
+        for (const [u0, u1] of [[0, f / 2], [f / 2, f]]) add(lerp(p.x, q.x, u0), lerp(p.y, q.y, u0), lerp(p.x, q.x, u1), lerp(p.y, q.y, u1), r(u0), r(u1), fw * .55, .34);
+      }
+    }
+  }
+};
+let buzzOK = false; const buzz = ms => { try { buzzOK && navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+/* ───────── Rendu : le décor filmé, vu à travers l'eau ───────── */
+const FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D tex; uniform vec2 res; uniform float dpr, t, R0, lensK; uniform vec4 fit, ball, box;
+uniform vec2 M[5]; uniform vec4 A[56], B[56]; uniform int N; uniform vec2 finger[5]; uniform float fw;
+out vec4 o;
+vec2 uv(vec2 p){ return (p - fit.xy) / fit.zw; }
+vec3 bg(vec2 p){ return texture(tex, uv(p)).rgb; }
+vec3 soft(vec2 p, float l){ return textureLod(tex, uv(p), l).rgb; }
+// Champ d'eau : s = distance signée, g = gradient, r = rayon local, e = force de loupe
+struct F { float s; vec2 g; float r; float e; };
+F join(F a, F b, float k){
+  float h = clamp(.5 + .5 * (b.s - a.s) / k, 0., 1.);
+  return F(mix(b.s, a.s, h) - k * h * (1. - h), mix(b.g, a.g, h), mix(b.r, a.r, h), mix(b.e, a.e, h));
+}
+F water(vec2 p){
+  vec2 q = p - ball.xy; float l = length(q) + 1e-4; vec2 u = q / l, c = u; float d = 0., dd = 0.;
+  for (int i = 0; i < 5; i++){ c = vec2(c.x*u.x - c.y*u.y, c.x*u.y + c.y*u.x); float n = float(i + 2); d += dot(M[i], c); dd += n * dot(M[i], vec2(-c.y, c.x)); }
+  float f = smoothstep(.05, .75, l / ball.z);
+  F w = F(l - ball.z * (1. + d * f), u - vec2(-u.y, u.x) * dd * f * ball.z / max(l, ball.z * .3), ball.z, 1.);
+  F x = F(1e4, vec2(0.), 1., .8); // le reste de l'eau se soude entre soi, puis à la bulle
+  for (int i = 0; i < N; i++){
+    vec2 a = A[i].xy, ba = A[i].zw - a, pa = p - a; float h = clamp(dot(pa, ba) / (dot(ba, ba) + 1e-3), 0., 1.);
+    vec2 v = pa - ba * h; float m = length(v) + 1e-4, r = mix(B[i].x, B[i].y, h);
+    if (m - r > x.s + B[i].z) continue;
+    x = join(x, F(m - r, v / m, r, B[i].w), B[i].z);
+  }
+  return join(w, x, min(R0 * .36, x.r * 1.3));
+}
+float seg(vec2 p, vec2 a, vec2 b){ vec2 ba = b - a, pa = p - a; return length(pa - ba * clamp(dot(pa, ba) / (dot(ba, ba) + 1e-3), 0., 1.)); }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / dpr;
+  vec3 back = bg(p);
+  if (p.x < box.x || p.y < box.y || p.x > box.z || p.y > box.w){ o = vec4(back, 1.); return; }
+  F w = water(p);
+  // ombre douce autour, pour décoller l'eau du décor
+  back *= 1. - .2 * exp(-max(w.s, 0.) / (R0 * .09)) * smoothstep(R0 * .4, 0., w.s);
+  float cover = smoothstep(.7, -.7, w.s * dpr);
+  if (cover <= 0.){ o = vec4(back, 1.); return; }
+  float k = clamp((w.s + w.r) / w.r, 0., 1.);
+  vec2 n = w.g / max(1., length(w.g)) * k;
+  // rides fines
+  vec2 z = p / R0 * 5.;
+  n += .022 * vec2(sin(z.y * 1.7 + t * 1.6) + sin(z.x * 1.1 - z.y + t * 1.1), cos(z.x * 1.5 - t * 1.4) + sin(z.x + z.y * 1.3 - t * .9)) * (1. - k * k);
+  // sur la main, le film d'eau ruisselle : vagues qui remontent le long de la peau
+  float film = 1. - smoothstep(.36, .62, w.e); vec2 y = p / max(fw, 6.);
+  n += film * (1. - k * .7) * .17 * vec2(sin(y.y * 1.9 + sin(y.x * 1.3 + t) * 1.4 + t * 3.1), cos(y.x * 1.6 + sin(y.y * 1.1 - t * 1.3) * 1.5 + t * 2.2));
+  float e2 = min(dot(n, n), .995), nz = sqrt(1. - e2);
+  // une bille d'eau retourne l'image ; près du doigt on calme la loupe pour qu'il reste à sa place
+  float near = 1e5;
+  if (fw > 0.) for (int i = 0; i < 4; i++) near = min(near, seg(p, finger[i], finger[i + 1]));
+  float calm = fw > 0. ? 1. - .84 * smoothstep(fw * 3.4, fw * 1.1, near) : 1.;
+  vec2 off = -n * w.r * (1. + lensK + .9 * e2 * e2) * w.e * calm;
+  float ca = .016 + .04 * e2;
+  vec3 c = vec3(bg(p + off * (1. - ca)).r, bg(p + off).g, bg(p + off * (1. + ca)).b);
+  c = mix(c, c * vec3(.90, .985, 1.02), .7) * (1.03 - .36 * smoothstep(.62, 1., e2));
+  // reflet du décor flouté sur la tranche
+  float fr = .02 + .98 * pow(1. - nz, 4.2);
+  vec3 rf = soft(p + n * R0 * 3.2, 5.) * 1.12 + .07;
+  c = mix(c, rf, min(fr, .62));
+  // irisation légère
+  c += (.5 + .5 * cos(6.283 * (vec3(0., .33, .67) + e2 * 1.6 + n.x * .5 + t * .03))) * .16 * smoothstep(.55, .93, e2) * (1. - smoothstep(.96, 1., e2));
+  // lumières : une fenêtre en haut à gauche, son rebond en bas à droite
+  float big = smoothstep(R0 * .1, R0 * .5, w.r);
+  float an = atan(n.y, n.x) + 2.25, rd = length(n);
+  float win = smoothstep(.05, 0., abs(rd - .7) - .085) * smoothstep(.05, 0., abs(an) - .3) * smoothstep(.012, .035, abs(an + .06));
+  c = mix(c, vec3(1.), win * .8 * big);
+  c += pow(max(0., dot(normalize(vec3(n, nz)), normalize(vec3(-.45, -.6, .66)))), 70.) * (1. - big) * .95;
+  c += film * (pow(max(0., dot(normalize(vec3(n, nz)), normalize(vec3(-.3, -.42, .86)))), 160.) * .75 + smoothstep(.55, .95, k) * .16);
+  c += smoothstep(.13, 0., abs(length(n) - .84)) * smoothstep(.55, 1., dot(n, vec2(.62, .78)) / .84) * vec3(1., .97, .92) * .42;
+  o = vec4(mix(back, c, cover), 1.);
+}`;
+const View = {
+  gl: null, u: {}, dpr: 1, q: 1, srcW: 1, srcH: 1,
+  init() {
+    const gl = this.gl = $('cv').getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+    if (!gl) return false;
+    const pr = gl.createProgram(), sh = (ty, s) => { const x = gl.createShader(ty); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(pr, x); };
+    sh(gl.VERTEX_SHADER, `#version 300 es
+void main(){ gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`);
+    sh(gl.FRAGMENT_SHADER, FRAG); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    for (const n of ['res', 'dpr', 't', 'R0', 'lensK', 'fit', 'ball', 'box', 'M', 'A', 'B', 'N', 'finger', 'fw']) this.u[n] = gl.getUniformLocation(pr, n);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT], [gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return true;
+  },
+  size() { this.dpr = Math.min(devicePixelRatio || 1, 2) * this.q; $('cv').width = W * this.dpr | 0; $('cv').height = H * this.dpr | 0; },
+  source(el, w, h) { const gl = this.gl; this.srcW = w; this.srcH = h; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); gl.generateMipmap(gl.TEXTURE_2D); },
+  // Cadrage « cover » : partagé par l'image et par les points de la main
+  fit() { const s = Math.max(W / this.srcW, H / this.srcH), w = this.srcW * s, h = this.srcH * s; return [(W - w) / 2, (H - h) / 2, w, h]; },
+  draw() {
+    const gl = this.gl, u = this.u, w = Water, P = w.prims, a = new Float32Array(224), b = new Float32Array(224), pad = R0 * .45, r = w.R * 1.25;
+    let x0 = w.c.x - r, y0 = w.c.y - r, x1 = w.c.x + r, y1 = w.c.y + r;
+    P.forEach((q, i) => { a.set(q.slice(0, 4), i * 4); b.set([q[4], q[5], Math.max(q[6], 1), q[7]], i * 4); const m = Math.max(q[4], q[5]); x0 = Math.min(x0, q[0] - m, q[2] - m); y0 = Math.min(y0, q[1] - m, q[3] - m); x1 = Math.max(x1, q[0] + m, q[2] + m); y1 = Math.max(y1, q[1] + m, q[3] + m); });
+    gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+    gl.uniform2f(u.res, gl.canvas.width, gl.canvas.height); gl.uniform1f(u.dpr, this.dpr); gl.uniform1f(u.t, w.t); gl.uniform1f(u.R0, R0); gl.uniform1f(u.lensK, TUNE.lens);
+    gl.uniform4fv(u.fit, this.fit()); gl.uniform4f(u.ball, w.c.x, w.c.y, w.R, 0); gl.uniform4f(u.box, x0 - pad, y0 - pad, x1 + pad, y1 + pad);
+    gl.uniform2fv(u.M, w.m.flatMap(m => [m.x, m.y])); gl.uniform4fv(u.A, a); gl.uniform4fv(u.B, b); gl.uniform1i(u.N, P.length);
+    const f = Hand.on && Hand.pts; gl.uniform1f(u.fw, f ? Hand.width() : 0); if (f) gl.uniform2fv(u.finger, [8, 7, 6, 5, 0].flatMap(i => [Hand.pts[i].x, Hand.pts[i].y]));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+};
+
+/* ───────── Scène : accueil, caméra, boucle ───────── */
+const cam = $('cam'); let live = false, tracker = null, lastVideo = -1, frames = 0, slow = 0, prev = 0;
+function poster() {                       // le titre sert de décor à la bulle d'accueil
+  const c = document.createElement('canvas'), s = 2, g = c.getContext('2d'), wide = W > H; c.width = W * s; c.height = H * s; g.scale(s, s);
+  g.fillStyle = '#ff5a26'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffc7dc'; g.fillRect(0, H * .47, W, H);
+  const L = wide ? ['APESAN', 'TEUR'] : ['APE', 'SAN', 'TEUR'], lh = (wide ? H * .5 : H * .235); g.fillStyle = '#1c0a10'; g.textBaseline = 'alphabetic';
+  L.forEach((x, i) => { g.save(); g.font = `900 100px Archivo,"Arial Black",system-ui,sans-serif`; const m = g.measureText(x), cap = m.actualBoundingBoxAscent; g.translate(16, (wide ? H * .06 : H * .075) + lh * (i + .9)); g.scale((W - 32) / m.width, lh * .84 / cap); g.fillText(x, 0, 0); g.restore(); });
+  View.source(c, W, H);
+}
+function resize() { W = innerWidth; H = innerHeight; R0 = Math.min(W, H, 620) * TUNE.size; View.size(); if (!live) poster(); }
+function hint(t, ms = 5000) { const h = $('hint'); h.textContent = t; h.hidden = false; h.style.opacity = 1; clearTimeout(hint.t); if (ms) hint.t = setTimeout(() => h.style.opacity = 0, ms); }
+
+async function loadTracker() {
+  const { FilesetResolver, HandLandmarker } = await import(ASSETS.bundle), fs = await FilesetResolver.forVisionTasks(ASSETS.wasm);
+  const o = d => ({ baseOptions: { modelAssetPath: ASSETS.model, delegate: d }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 });
+  try { return await HandLandmarker.createFromOptions(fs, o('GPU')); } catch (e) { return await HandLandmarker.createFromOptions(fs, o('CPU')); }
+}
+async function openCamera() {
+  const v = { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+  if (!navigator.mediaDevices) throw Object.assign(new Error('https'), { name: 'NotAllowedError' });
+  const st = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+  st.getVideoTracks()[0].onended = () => { live = false; Hand.on = false; Hand.pts = null; $('intro').hidden = false; $('hint').hidden = true; $('go').disabled = false; $('go').textContent = 'Relancer la caméra'; poster(); };
+  cam.srcObject = st; await cam.play();
+}
+$('go').onclick = async () => {
+  const b = $('go'); b.disabled = true; b.textContent = 'Ouverture…'; buzzOK = true;
+  try { await openCamera(); }
+  catch (e) {
+    b.disabled = false; b.textContent = 'Réessayer';
+    $('msg').textContent = e.name === 'NotFoundError' ? "Aucune caméra trouvée. Tu peux jouer avec la bulle en touchant l'écran." : "La caméra est bloquée ici. Ouvre la page dans Chrome, en https, et autorise la caméra. En attendant, tu peux toucher la bulle.";
+    return;
+  }
+  live = true; Hand.on = false; Hand.touch = false; $('intro').hidden = true; hint('Chargement du suivi de la main…', 0);
+  try { navigator.wakeLock && await navigator.wakeLock.request('screen'); } catch (e) {}
+  try { tracker = tracker || await loadTracker(); hint("Montre ta main, puis approche l'index de la bulle", 7000); }
+  catch (e) { console.warn(e); hint("Suivi de la main indisponible. Vérifie le réseau et recharge, ou touche l'écran.", 0); }
+};
+function look(now) {                      // une image filmée : on détecte la main puis on affiche cette même image
+  if (!live || cam.readyState < 2 || cam.currentTime === lastVideo) return;
+  lastVideo = cam.currentTime; let r = null;
+  if (tracker && !Hand.touch) try { r = tracker.detectForVideo(cam, now); } catch (e) { console.warn(e); }
+  View.source(cam, cam.videoWidth, cam.videoHeight);
+  const l = r && r.landmarks && r.landmarks[0];
+  if (l) { const [x, y, w, h] = View.fit(); Hand.feed(l.map(p => ({ x: x + p.x * w, y: y + p.y * h })), now); }
+}
+// Le doigt sur l'écran marche aussi : pour l'accueil, et si la caméra manque
+const cv = $('cv'), touch = e => { Hand.raw = { x: e.clientX, y: e.clientY }; Hand.feed(null, performance.now()); };
+cv.onpointerdown = e => { Hand.on = false; Hand.touch = true; touch(e); };
+cv.onpointermove = e => { if (Hand.touch && e.isPrimary) touch(e); };
+cv.onpointerup = cv.onpointercancel = cv.onpointerleave = () => { if (Hand.touch) { Hand.touch = false; Hand.on = false; } };
+if (document.fullscreenEnabled) { $('fs').hidden = false; $('fs').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {}); }
+
+function advance(dt) { const n = Math.max(1, Math.ceil(dt / .006)); for (let i = 0; i < n; i++) Water.step(dt / n); }
+function loop(now) {
+  if (!window.PAUSE) {
+    const dt = Math.min(.05, (now - prev) / 1000 || .016); prev = now;
+    look(performance.now()); Hand.check(performance.now()); advance(dt); View.draw();
+    // Si le téléphone peine, on rend l'eau en moins fin plutôt que de saccader
+    slow = lerp(slow, dt, .04); if (++frames > 150 && slow > .027 && View.q > .5) { View.q -= .15; View.size(); frames = 0; }
+  }
+  requestAnimationFrame(loop);
+}
+try {
+  if (!View.init()) throw new Error('webgl2');
+  resize(); Water.init(); document.fonts && document.fonts.load('900 100px Archivo').then(() => live || poster()).catch(() => {}); addEventListener('resize', resize); requestAnimationFrame(loop);
+} catch (e) { console.error(e); $('msg').textContent = "Ce navigateur ne sait pas afficher la bulle (WebGL2 absent)."; $('go').hidden = true; }
+</script>
+</body>
+</html>
