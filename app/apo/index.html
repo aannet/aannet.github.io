@@ -125,6 +125,7 @@ body.menu #ui{visibility:hidden}
 .pgrain{position:absolute;bottom:7px;display:flex;gap:5px}.pgrain i{width:5px;height:5px;border-radius:50%;background:#e8dcff}.pgrain i.u{background:rgba(236,229,216,.18)}
 .prayg.spent .rbtn{opacity:.35}.prayg.fail .rbtn{animation:pfail 1.2s}
 @keyframes pfail{15%{box-shadow:0 0 22px #fff;border-color:#fff}100%{box-shadow:none}}
+#ui.cine>*{opacity:0!important;transition:opacity .3s}
 #ui.praying #act,#ui.praying #objective,#ui.praying #hudtr,#ui.praying #countPill,#ui.praying #wcard,#ui.praying #noise,#ui.praying .hint,#ui.praying #ghostL{opacity:0;transition:opacity .25s}
 /* v0.50.0 : exorcisme (bouton contextuel à gauche de Frappe, au-dessus en portrait), fièvre (bords, flammes), coût de la prière sur la vie */
 #prayCircle{position:absolute;left:0;top:0;width:min(62vmin,300px);height:min(62vmin,300px);margin:calc(min(62vmin,300px) / -2) 0 0 calc(min(62vmin,300px) / -2);opacity:0;pointer-events:none;will-change:transform,opacity}
@@ -432,6 +433,6 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.73.0"></script>
+<script src="game.js?v=0.74.0"></script>
 </body>
 </html>
