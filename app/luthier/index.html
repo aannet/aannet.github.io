@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2a0d08">
+<title>Luthier</title>
+<meta name="claude:search" content="Instrument à cordes joué dans l'air devant la caméra. On pince des deux mains et on étire pour tendre une corde, sa longueur donne la note, puis on gratte avec l'index. Guitare invisible, air guitar, suivi des mains, accords. Page plein écran couleur guitare sunburst.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&display=swap">
+<style>
+:root{color-scheme:dark;--ivory:#f4e9d2;--edge:#2a0d08;--red:#ff5a3c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--edge);color:var(--ivory);font:17px/1.45 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#wood,video,#shade,canvas{position:fixed;inset:0;width:100%;height:100%}
+#wood{background:radial-gradient(ellipse 75% 62% at 50% 34%,#d98a35 0,#b85a1f 38%,#6d2212 72%,var(--edge) 100%)}
+@media(orientation:landscape){#wood{background:radial-gradient(ellipse 55% 95% at 72% 50%,#d98a35 0,#b85a1f 38%,#6d2212 72%,var(--edge) 100%)}}
+video{object-fit:cover;transform:scaleX(-1)}
+#shade{background:rgba(24,9,5,.42)}
+canvas{touch-action:none}
+#intro{position:fixed;left:0;right:0;bottom:0;padding:0 max(6vw,20px,env(safe-area-inset-right,0px)) max(28px,env(safe-area-inset-bottom,0px)) max(6vw,20px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font:400 clamp(46px,13vw,76px)/1 Gloock,"Noto Serif",serif;margin:0 0 10px}
+#intro p{margin:0 0 8px;max-width:34em;text-wrap:pretty}
+#intro .small{font-size:15px;opacity:.85}
+button{white-space:nowrap;font:600 16px/1 system-ui,sans-serif;min-height:46px;padding:0 15px;border-radius:23px;border:0;cursor:pointer;color:var(--ivory);background:rgba(42,13,8,.72)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#go{pointer-events:auto;margin-top:12px;min-height:56px;width:100%;max-width:380px;border-radius:28px;font-size:18px;color:var(--edge);background:var(--ivory)}
+#go:disabled{opacity:.8}
+@media(orientation:landscape){#intro{right:48%;top:0;display:flex;flex-direction:column;justify-content:center;padding-right:10px}h1{font-size:clamp(38px,6vw,76px)}}
+#bar{position:fixed;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:8px;align-items:center}
+#stat{white-space:nowrap;margin-left:auto;font-size:13px;opacity:.75;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
+#hint,#chord{position:fixed;left:16px;right:16px;text-align:center;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.7);transition:opacity .35s}
+#hint{top:calc(max(12px,env(safe-area-inset-top,0px)) + 60px);font-size:clamp(20px,3.6vmax,32px);line-height:1.2;font-weight:600;text-wrap:balance}
+#chord{bottom:max(18px,env(safe-area-inset-bottom,0px));font:400 clamp(54px,12vmax,120px)/1 Gloock,"Noto Serif",serif}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="wood"></div>
+<video id="cam" playsinline muted autoplay hidden></video>
+<div id="shade" hidden></div>
+<canvas id="cv"></canvas>
+<div id="bar" hidden>
+  <button id="scale" type="button">Gamme : penta</button>
+  <button id="clear" type="button">Effacer</button>
+  <span id="stat"></span>
+</div>
+<div id="hint" hidden></div>
+<div id="chord" aria-live="polite"></div>
+<main id="intro">
+  <h1>Luthier</h1>
+  <p>Pince des deux mains et écarte : tu tends une corde. Longue, elle sonne grave ; courte, aigu.</p>
+  <p>Puis ouvre la main et gratte avec l'index.</p>
+  <p class="small" id="msg">Pose le téléphone à un mètre, de préférence couché. L'image reste sur l'appareil.</p>
+  <button id="go" type="button">Démarrer la caméra</button>
+</main>
+<script>
+/* Sources de MediaPipe. Pour tout héberger soi-même : définir window.LUTHIER_ASSETS avant ce script. */
+const ASSETS = window.LUTHIER_ASSETS || {
+  bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs',
+  wasm:   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm',
+  model:  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+};
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/* ───────── Domaine 1 : musique (longueur → note → accord) ───────── */
+const Music = {
+  NAMES: ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'],
+  LOW: 40, HIGH: 76, // Mi2 → Mi5, l'étendue utile d'une guitare
+  SCALES: {
+    penta:       { label: 'penta',       pcs: [4,7,9,11,2] },
+    mineur:      { label: 'mi mineur',   pcs: [4,6,7,9,11,0,2] },
+    chromatique: { label: 'chromatique', pcs: [0,1,2,3,4,5,6,7,8,9,10,11] }
+  },
+  scale: 'penta',
+  freq: m => 440 * 2 ** ((m - 69) / 12),
+  name(m) { return this.NAMES[m % 12]; },
+  // Loi des cordes : f ∝ 1/L. Moitié moins long = une octave plus haut.
+  fromLength(ratio, prev) {
+    const m = clamp(this.LOW - 12 * Math.log2(Math.max(ratio, .01)), this.LOW, this.HIGH);
+    let best = this.LOW;
+    for (let n = this.LOW; n <= this.HIGH; n++)
+      if (this.SCALES[this.scale].pcs.includes(n % 12) && Math.abs(n - m) < Math.abs(best - m)) best = n;
+    if (prev != null && Math.abs(prev - m) < Math.abs(best - m) + .4) return prev;
+    return best;
+  },
+  CHORDS: [['','0,4,7'],['m','0,3,7'],['7','0,4,7,10'],['m7','0,3,7,10'],['maj7','0,4,7,11'],['6','0,4,7,9'],
+    ['sus4','0,5,7'],['sus2','0,2,7'],['7sus4','0,5,7,10'],['add9','0,2,4,7'],['m(add9)','0,2,3,7'],['m(add11)','0,3,5,7'],
+    ['6/9','0,2,4,7,9'],['m11','0,3,5,7,10'],['5','0,7'],['7','0,4,10'],['m7','0,3,10'],['dim','0,3,6'],['aug','0,4,8'],['m7♭5','0,3,6,10']],
+  chord(midis) {
+    if (!midis.length) return '';
+    const s = [...midis].sort((a, b) => a - b), pcs = [...new Set(s.map(m => m % 12))];
+    if (pcs.length === 1) return this.NAMES[pcs[0]];
+    for (const root of pcs) { // la basse est essayée en premier
+      const key = pcs.map(p => (p - root + 12) % 12).sort((a, b) => a - b).join();
+      const c = this.CHORDS.find(c => c[1] === key);
+      if (c) return this.NAMES[root] + c[0] + (root !== pcs[0] ? '/' + this.NAMES[pcs[0]] : '');
+    }
+    return pcs.slice(0, 5).map(p => this.NAMES[p]).join(' ');
+  }
+};
+
+/* ───────── Domaine 2 : son (corde pincée Karplus-Strong) ───────── */
+function renderPluck(f, bright, sr, pick = .18) {
+  const t60 = clamp(7 * (110 / f) ** .5, 1.8, 7), n = Math.floor(Math.min(t60 * .75, 4.5) * sr);
+  const s = .45 - .27 * bright;                 // pertes dans l'aigu à chaque aller-retour
+  const P = sr / f - s, N = Math.floor(P - .3), fr = P - N, C = (1 - fr) / (1 + fr);
+  const g = 10 ** (-3 / (f * t60));
+  let e = new Float32Array(N), seed = 1234567;
+  for (let i = 0; i < N; i++) { seed = (seed * 16807) % 2147483647; e[i] = seed / 1073741823.5 - 1; }
+  const a = 1 - Math.exp(-2 * Math.PI * lerp(900, 9000, bright ** 1.6) / sr);
+  for (let pass = 0; pass < 2; pass++) { let z = e[N - 1]; for (let i = 0; i < N; i++) e[i] = z += a * (e[i] - z); }
+  const k = Math.max(1, Math.round(pick * N)), b = new Float32Array(N);
+  let mean = 0, pk = 1e-6;
+  for (let i = 0; i < N; i++) { b[i] = e[i] - e[(i - k + N) % N]; mean += b[i] / N; }
+  for (let i = 0; i < N; i++) pk = Math.max(pk, Math.abs(b[i] -= mean));
+  for (let i = 0; i < N; i++) b[i] /= pk;
+  const out = new Float32Array(n); let x1 = 0, ax = 0, ay = 0, j = 0;
+  for (let i = 0; i < n; i++) {
+    const y = b[j]; out[i] = y;
+    const lp = (1 - s) * y + s * x1; x1 = y;
+    ay = C * lp + ax - C * ay; ax = lp;
+    b[j] = ay * g; if (++j === N) j = 0;
+  }
+  const fi = Math.round(sr * .0006), fo = Math.round(sr * .25);
+  for (let i = 0; i < fi; i++) out[i] *= i / fi;
+  for (let i = 0; i < fo; i++) out[n - 1 - i] *= i / fo;
+  return out;
+}
+const Sound = {
+  ctx: null, cache: new Map(), live: new Map(), LAYERS: 4,
+  start() {
+    if (this.ctx) return this.ctx.resume();
+    const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const bus = this.bus = c.createGain(); bus.gain.value = .5;
+    let node = bus;
+    for (const [f, q, g] of [[105, 1.2, 4], [210, 1.5, 3], [420, 1.2, 1.5], [3200, .7, 2]]) { // caisse de résonance
+      const b = c.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = q; b.gain.value = g; node = node.connect(b);
+    }
+    const clip = c.createWaveShaper(), cu = new Float32Array(1025); // saturation douce : pas de latence, contrairement au compresseur
+    for (let i = 0; i < 1025; i++) cu[i] = Math.tanh((i / 512 - 1) * 1.4);
+    clip.curve = cu;
+    const ir = c.createBuffer(2, c.sampleRate * 1.5, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let z = 0;
+      for (let i = 0; i < d.length; i++) { z += .35 * ((Math.random() * 2 - 1) - z); d[i] = z * Math.exp(-5.5 * i / d.length); } }
+    const rv = c.createConvolver(); rv.buffer = ir; const wet = c.createGain(); wet.gain.value = .22;
+    node.connect(clip); node.connect(rv).connect(wet).connect(clip); clip.connect(c.destination);
+    return c.resume();
+  },
+  sample(m, layer) {
+    const key = m * 10 + layer; let b = this.cache.get(key);
+    if (!b) { const d = renderPluck(Music.freq(m), layer / (this.LAYERS - 1), this.ctx.sampleRate);
+      b = this.ctx.createBuffer(1, d.length, this.ctx.sampleRate); b.copyToChannel(d, 0); this.cache.set(key, b); }
+    return b;
+  },
+  // Les 4 nuances sont calculées d'avance : au moment du grattage, il n'y a plus qu'à jouer.
+  prepare(m) { if (this.ctx) for (let l = 0; l < this.LAYERS; l++) setTimeout(() => this.sample(m, l), 15 * l); },
+  mute(id, at, tau = .012) { const v = this.live.get(id); if (v) { v.g.gain.setTargetAtTime(0, at, tau); v.src.stop(at + tau * 8); this.live.delete(id); } },
+  pluck(id, midi, vel, pan, delay = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, at = c.currentTime + delay, src = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner();
+    src.buffer = this.sample(midi, Math.round(vel * (this.LAYERS - 1)));
+    this.mute(id, at); g.gain.value = lerp(.12, 1, vel ** 1.3); p.pan.value = clamp(pan, -1, 1) * .6;
+    src.connect(g).connect(p).connect(this.bus); src.start(at);
+    const v = { src, g, midi }; this.live.set(id, v);
+    src.onended = () => { p.disconnect(); if (this.live.get(id) === v) this.live.delete(id); };
+  },
+  retune(id, midi) { const v = this.live.get(id); if (v) v.src.playbackRate.setTargetAtTime(2 ** ((midi - v.midi) / 12), this.ctx.currentTime, .02); }
+};
+
+/* ───────── Domaine 3 : le manche (cordes, en pixels écran) ───────── */
+let W = innerWidth, H = innerHeight, REF = 1, nextId = 1;
+const setRef = () => { REF = W > H ? W * .8 : H * .62; };   // longueur de la corde la plus grave
+setRef();
+class Cord {
+  constructor(a, b) { this.id = nextId++; this.na = { x: a.x / W, y: a.y / H }; this.nb = { x: b.x / W, y: b.y / H }; this.midi = null; this.born = 0; this.amp = 0; this.t0 = 0; this.last = -1e9; this.tune(); }
+  get a() { return { x: this.na.x * W, y: this.na.y * H }; }
+  get b() { return { x: this.nb.x * W, y: this.nb.y * H }; }
+  set(k, p) { this[k] = { x: p.x / W, y: p.y / H }; }
+  get len() { return dist(this.a, this.b); }
+  tune() { const m = Music.fromLength(this.len / REF, this.midi); if (m !== this.midi) { this.midi = m; Sound.prepare(m); Sound.retune(this.id, m); } }
+  gap(p) { const a = this.a, b = this.b, dx = b.x - a.x, dy = b.y - a.y, u = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); }
+  // Intersection du trajet p→q avec la corde : t sur le trajet, u sur la corde
+  cross(p, q) {
+    const a = this.a, b = this.b, rx = q.x - p.x, ry = q.y - p.y, sx = b.x - a.x, sy = b.y - a.y, d = rx * sy - ry * sx;
+    if (Math.abs(d) < 1e-6) return null;
+    const t = ((a.x - p.x) * sy - (a.y - p.y) * sx) / d, u = ((a.x - p.x) * ry - (a.y - p.y) * rx) / d;
+    if (t < 0 || t >= 1 || u < 0 || u > 1) return null;
+    return { t, u, perp: Math.abs(d) / Math.hypot(sx, sy) };  // distance parcourue perpendiculairement
+  }
+}
+const Neck = {
+  cords: [], played: [],
+  add(a, b, now) { const c = new Cord(a, b); c.born = now; this.cords.push(c); return c; },
+  remove(c) { if (Sound.ctx) Sound.mute(c.id, Sound.ctx.currentTime, .03); this.cords = this.cords.filter(x => x !== c); },
+  clear() { [...this.cords].forEach(c => this.remove(c)); },
+  strike(c, vel, u, delay, now) {
+    c.amp = vel; c.t0 = now + delay * 1000; c.u = u; c.last = now;
+    Sound.pluck(c.id, c.midi, vel, (c.a.x + c.b.x) / W - 1, delay);
+    this.played = this.played.filter(p => now - p.t < 650 && p.c !== c); this.played.push({ c, t: now, midi: c.midi });
+    showChord(Music.chord(this.played.map(p => p.midi)), now);
+  },
+  // Un trajet peut couper plusieurs cordes : elles partent dans l'ordre, comme un vrai balayage.
+  sweep(p, q, dt, now, filter) {
+    let n = 0;
+    for (const c of this.cords) {
+      if (now - c.last < 110 || now - c.born < 350 || (filter && !filter(c))) continue;
+      const x = c.cross(p, q); if (!x) continue;
+      const v = x.perp / dt * 1000 / REF;             // en « cordes graves » par seconde
+      if (v < .22) continue;
+      this.strike(c, clamp((v - .22) / 3.2, 0, 1) ** .6, x.u, x.t * Math.min(dt, 50) / 1000 * .6, now); n++;
+    }
+    return n;
+  }
+};
+
+/* ───────── Domaine 4 : gestes (mains → intentions) ───────── */
+const Gestures = {
+  tracks: [], draft: null, id: 1, GAP: 260,
+  reset() { this.tracks = []; this.draft = null; },
+  update(hands, now, lead) {
+    const free = [...hands], pairs = [];
+    for (const t of this.tracks) for (const h of free) pairs.push([dist(t.palm, h[9]), t, h]);
+    pairs.sort((a, b) => a[0] - b[0]);
+    const done = new Set(), reach = REF * (this.tracks.length === 1 && hands.length === 1 ? 1.2 : .6);
+    for (const [d, t, h] of pairs) if (!done.has(t) && !done.has(h) && d < reach) { done.add(t); done.add(h); this.feed(t, h, now, lead); }
+    for (const h of free) if (!done.has(h) && this.tracks.length < 2) { const t = { id: this.id++, mode: 'free', pinch: false, n: 0, hist: [], freeAt: now - 180 }; this.tracks.push(t); this.feed(t, h, now, lead); }
+    for (const t of [...this.tracks]) if (now - t.seen > this.GAP) { this.lost(t, now); this.tracks = this.tracks.filter(x => x !== t); }
+    this.act(now);
+  },
+  feed(t, h, now, lead) {
+    const tip = h[8], thumb = h[4], size = Math.max(dist(h[0], h[5]), dist(h[0], h[17]), dist(h[5], h[17]) * 1.7);
+    const mid = { x: (tip.x + thumb.x) / 2, y: (tip.y + thumb.y) / 2 }, ratio = dist(tip, thumb) / size;
+    const dt = t.seen ? Math.max(now - t.seen, 1) : 0;
+    t.size = size; t.palm = h[9]; t.thumb = thumb; t.ratio = ratio;
+    if (dt) { // le doigt est projeté « lead » ms en avant pour compenser caméra + détection
+      const v = { x: (tip.x - t.tip.x) / dt, y: (tip.y - t.tip.y) / dt };
+      t.v = { x: lerp(t.v.x, v.x, .7), y: lerp(t.v.y, v.y, .7) };
+      let lx = t.v.x * lead, ly = t.v.y * lead; const l = Math.hypot(lx, ly), m = REF * .16; if (l > m) { lx *= m / l; ly *= m / l; }
+      t.prev = t.aim; t.aim = { x: tip.x + lx, y: tip.y + ly };
+      const a = clamp(.4 + dist(mid, t.pt) / (REF * .04), .4, 1); t.pt = { x: lerp(t.pt.x, mid.x, a), y: lerp(t.pt.y, mid.y, a) };
+    } else { t.v = { x: 0, y: 0 }; t.prev = null; t.aim = tip; t.pt = mid; }
+    t.tip = tip; t.dt = dt; t.seen = now;
+    t.hist.push({ t: now, x: t.pt.x, y: t.pt.y }); if (t.hist.length > 12) t.hist.shift();
+    const want = t.pinch ? ratio < .42 : ratio < .27;   // hystérésis : fermer net, relâcher franchement
+    t.n = want !== t.pinch ? t.n + 1 : 0; t.down = t.up = false;
+    if (t.n >= 2) { t.pinch = want; t.n = 0; t[want ? 'down' : 'up'] = true; if (!want) t.freeAt = now; }
+    if (t.prev && !t.pinch && now - t.freeAt > 220 && ratio > .3) Neck.sweep(t.prev, t.aim, dt, now);
+  },
+  // Position juste avant l'ouverture des doigts, qui fait toujours sauter le point
+  settled(t, now) { return [...t.hist].reverse().find(h => now - h.t >= 90) || t.pt; },
+  pickup(t) {
+    const r = Math.max(REF * .05, 26); let best = null, d = r * 1.3;
+    for (const c of Neck.cords) for (const k of ['na', 'nb']) { const e = dist(t.pt, k === 'na' ? c.a : c.b); if (e < d) { d = e; best = { c, k }; } }
+    if (!best) { d = r * .7; for (const c of Neck.cords) { const e = c.gap(t.pt); if (e < d) { d = e; best = { c, k: 'body' }; } } }
+    if (best) best.from = { na: { ...best.c.na }, nb: { ...best.c.nb }, p: { ...t.pt } };
+    return best;
+  },
+  outside: p => p.x < W * .03 || p.x > W * .97 || p.y < H * .04 || p.y > H * .96,
+  act(now) {
+    for (const t of this.tracks) if (t.down) {
+      t.downAt = now; const o = this.tracks.find(x => x !== t);
+      if (o && o.pinch && (o.mode === 'wait' || (o.mode === 'grab' && now - o.downAt < 350))) {
+        const g = this.pickup(t);
+        if (o.mode === 'grab' && g && g.c === o.grab.c && g.k !== 'body' && o.grab.k !== 'body' && g.k !== o.grab.k) { t.mode = 'grab'; t.grab = g; continue; }
+        if (o.mode === 'grab') { const f = o.grab.from; o.grab.c.na = f.na; o.grab.c.nb = f.nb; o.grab.c.tune(); o.grab = null; }
+        o.mode = t.mode = 'create'; this.draft = { a: o, b: t, midi: null };
+      } else if (o && o.mode === 'grab' || !o || o.mode === 'free' || o.mode === 'spent') {
+        t.grab = this.pickup(t);
+        if (t.grab && o && o.grab && t.grab.c === o.grab.c && (t.grab.k === o.grab.k || o.grab.k === 'body' || t.grab.k === 'body')) t.grab = null;
+        t.mode = t.grab ? 'grab' : 'wait';
+      }
+    }
+    for (const t of this.tracks) {
+      if (t.mode === 'grab' && t.pinch) this.drag(t);
+      if (t.up) { if (t.mode === 'grab') this.drop(t, now); if (t.mode === 'create') this.commit(now, t); t.mode = 'free'; }
+    }
+    if (this.draft) { const d = this.draft, L = dist(d.a.pt, d.b.pt); d.len = L; d.ok = L > REF * .1; const m = Music.fromLength(L / REF, d.midi); if (m !== d.midi) { d.midi = m; Sound.prepare(m); } }
+  },
+  drag(t, p = t.pt) {
+    const { c, k, from } = t.grab;
+    if (k === 'body') { const dx = (p.x - from.p.x) / W, dy = (p.y - from.p.y) / H; c.na = { x: from.na.x + dx, y: from.na.y + dy }; c.nb = { x: from.nb.x + dx, y: from.nb.y + dy }; }
+    else { c.set(k, p); c.tune(); }
+    c.doomed = this.outside(p);
+  },
+  drop(t, now) { this.drag(t, this.settled(t, now)); const c = t.grab.c; if (c.doomed || c.len < REF * .08) Neck.remove(c); c.born = now; t.grab = null; },
+  commit(now, by) {
+    const d = this.draft; this.draft = null; if (!d) return;
+    const a = by ? this.settled(d.a, now) : d.a.pt, b = by ? this.settled(d.b, now) : d.b.pt;
+    for (const t of [d.a, d.b]) t.mode = 'spent';
+    if (dist(a, b) > REF * .1) { const c = Neck.add(a, b, now); c.amp = .25; c.t0 = now; c.u = .5; }
+  },
+  lost(t, now) {
+    if (t.mode === 'create') this.commit(now, null);
+    if (t.mode === 'grab' && t.grab) { // main sortie du cadre en tenant la corde = jetée
+      const p = { x: t.pt.x + t.v.x * 160, y: t.pt.y + t.v.y * 160 };
+      if (t.grab.c.doomed || this.outside(p)) Neck.remove(t.grab.c); else t.grab.c.doomed = false;
+    }
+  }
+};
+
+/* ───────── Domaine 5 : image ───────── */
+const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
+let playing = false, chordAt = 0, demo = [], pluckedOnce = false;
+function showChord(txt, now) { $('chord').textContent = playing ? txt : ''; $('chord').style.fontSize = txt.length > 5 ? `min(12vmax,${(W * 1.5 / txt.length) | 0}px)` : ''; $('chord').style.opacity = 1; chordAt = now; if (playing) pluckedOnce = true; }
+function resize() {
+  W = innerWidth; H = innerHeight; setRef(); const d = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); if (!playing) stringUp();
+}
+function hole() { return W > H ? { x: W * .74, y: H * .5, r: H * .27 } : { x: W * .5, y: H * .26, r: Math.min(W * .28, H * .16) }; }
+function stringUp() { // guitare de l'écran d'accueil : jouable au doigt
+  const h = hole(), bot = W > H ? H : H * .5; Neck.cords = [];
+  [40, 45, 50, 55, 59, 64].forEach((m, i) => { const x = h.x + (i - 2.5) * h.r * .3, c = new Cord({ x, y: -20 }, { x, y: bot }); c.midi = m; Neck.cords.push(c); });
+}
+function drawHole() {
+  const h = hole(), bot = W > H ? H : H * .5;
+  for (const [r, w, c] of [[1.22, .012, '#2a0d08'], [1.15, .07, '#f0d9a8'], [1.15, .03, '#7a1f12'], [1.08, .012, '#2a0d08']]) { g.beginPath(); g.arc(h.x, h.y, h.r * r, 0, 7); g.lineWidth = h.r * w; g.strokeStyle = c; g.stroke(); }
+  const gr = g.createRadialGradient(h.x, h.y + h.r * .5, h.r * .1, h.x, h.y, h.r); gr.addColorStop(0, '#3a1409'); gr.addColorStop(1, '#0e0402');
+  g.beginPath(); g.arc(h.x, h.y, h.r, 0, 7); g.fillStyle = gr; g.fill();
+  if (W <= H) { g.fillStyle = '#2a0d08'; g.beginPath(); g.roundRect(h.x - h.r * 1.25, bot - 9, h.r * 2.5, 22, 8); g.fill(); g.fillStyle = '#f4e9d2'; g.fillRect(h.x - h.r * .95, bot - 3, h.r * 1.9, 4); }
+}
+function drawCord(c, now, bare) {
+  const a = c.a, b = c.b, k = (c.midi - 40) / 36, w = lerp(5.2, 1.6, clamp(k, 0, 1)) * clamp(REF / 560, .8, 1.8);
+  const L = c.len || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, age = (now - c.t0) / 1000;
+  const A = age < 0 ? 0 : c.amp * REF * .03 * Math.exp(-age / lerp(1.3, .5, k)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const path = o => { g.moveTo(a.x, a.y); g.quadraticCurveTo(mx + nx * o * 2, my + ny * o * 2, b.x, b.y); };
+  const col = c.doomed ? '#ff5a3c' : `rgb(${lerp(214, 240, k) | 0},${lerp(146, 238, k) | 0},${lerp(84, 230, k) | 0})`;
+  g.lineCap = 'round';
+  if (A > .6) { g.beginPath(); path(A); g.quadraticCurveTo(mx - nx * A * 2, my - ny * A * 2, a.x, a.y); g.globalAlpha = .28; g.fillStyle = col; g.fill(); g.globalAlpha = 1; }
+  const o = A * Math.cos(age * 2 * Math.PI * lerp(11, 17, k));
+  g.beginPath(); path(o); g.lineWidth = w + 3; g.strokeStyle = 'rgba(20,6,3,.55)'; g.stroke();
+  g.lineWidth = w; g.strokeStyle = col; g.stroke();
+  if (c.midi < 55) { g.lineCap = 'butt'; g.setLineDash([1.4, 1.6]); g.strokeStyle = 'rgba(60,22,8,.5)'; g.stroke(); g.setLineDash([]); } // corde filée
+  if (age >= 0 && age < .35 && c.u != null) { const x = lerp(a.x, b.x, c.u), y = lerp(a.y, b.y, c.u); g.beginPath(); g.arc(x, y, REF * (.012 + age * .12), 0, 7); g.globalAlpha = 1 - age / .35; g.lineWidth = 2 + 4 * c.amp; g.strokeStyle = '#fff6df'; g.stroke(); g.globalAlpha = 1; }
+  if (bare) return;
+  for (const p of [a, b]) peg(p, c.doomed);
+  label(Music.name(c.midi), a, b, now - c.last < 500);
+}
+function peg(p, bad) { const r = Math.max(7, REF * .013); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fillStyle = bad ? '#ff5a3c' : '#f4e9d2'; g.fill(); g.beginPath(); g.arc(p.x, p.y, r * .4, 0, 7); g.fillStyle = '#2a0d08'; g.fill(); }
+function label(txt, a, b, hot) {
+  const [l, r] = a.x < b.x ? [a, b] : [b, a], L = dist(a, b) || 1, s = Math.max(20, REF * (hot ? .056 : .044)), off = s * .95;
+  const x = clamp(l.x - (r.x - l.x) / L * off, s * .7, W - s * .7), y = clamp(l.y - (r.y - l.y) / L * off, s * .7, H - s * .7);
+  g.font = `400 ${s}px Gloock,"Noto Serif",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = 'rgba(20,6,3,.7)'; g.lineJoin = 'round';
+  g.strokeText(txt, x, y); g.fillStyle = '#f4e9d2'; g.fillText(txt, x, y);
+}
+function drawHands(now) {
+  for (const t of Gestures.tracks) {
+    g.globalAlpha = now - t.seen > 90 ? .35 : 1;
+    if (t.pinch) { g.beginPath(); g.arc(t.pt.x, t.pt.y, REF * .024, 0, 7); g.lineWidth = 4; g.strokeStyle = '#fff6df'; g.stroke(); g.beginPath(); g.arc(t.pt.x, t.pt.y, REF * .008, 0, 7); g.fillStyle = '#fff6df'; g.fill(); }
+    else {
+      g.beginPath(); g.moveTo(t.thumb.x, t.thumb.y); g.lineTo(t.tip.x, t.tip.y); g.lineWidth = 2; g.setLineDash([3, 7]); g.strokeStyle = 'rgba(255,246,223,.6)'; g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(t.tip.x, t.tip.y, REF * .013, 0, 7); g.fillStyle = '#fff6df'; g.fill();
+      g.beginPath(); g.arc(t.thumb.x, t.thumb.y, REF * .008, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  const d = Gestures.draft;
+  if (d) { const a = d.a.pt, b = d.b.pt; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineWidth = lerp(5.5, 2, clamp((d.midi - 40) / 36, 0, 1)); g.strokeStyle = '#fff6df'; g.globalAlpha = d.ok ? 1 : .4; g.stroke(); g.globalAlpha = 1;
+    if (d.ok) { const s = Math.max(44, REF * .1), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2 - s * .7; g.font = `400 ${s}px Gloock,"Noto Serif",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,6,3,.7)'; const n = Music.name(d.midi); g.strokeText(n, x, y); g.fillStyle = '#fff6df'; g.fillText(n, x, y); } }
+}
+function hint() {
+  let h = '';
+  if (playing) {
+    const T = Gestures.tracks;
+    if (Gestures.draft) h = '';
+    else if (Neck.cords.some(c => c.doomed)) h = 'Relâche pour jeter la corde';
+    else if (!Neck.cords.length) h = T.length < 2 ? 'Montre tes deux mains' : 'Pince des deux mains, puis écarte';
+    else if (!pluckedOnce) h = "Main ouverte, traverse la corde avec l'index";
+  }
+  const e = $('hint'); if (e.textContent !== h) e.textContent = h;
+}
+function frame() {
+  const now = performance.now(); g.clearRect(0, 0, W, H);
+  if (!playing) drawHole();
+  for (const c of Neck.cords) drawCord(c, now, !playing);
+  if (playing) drawHands(now);
+  if (now - chordAt > 1800) $('chord').style.opacity = 0;
+  hint(); requestAnimationFrame(frame);
+}
+
+/* ───────── Domaine 6 : vision (caméra → points de la main) ───────── */
+const Vision = {
+  lm: null, video: $('cam'), fps: 0, ms: 0, last: 0,
+  async load(progress) {
+    const { FilesetResolver, HandLandmarker } = await import(ASSETS.bundle);
+    const r = await fetch(ASSETS.model); if (!r.ok) throw new Error('modèle ' + r.status);
+    const total = +r.headers.get('content-length') || 7.8e6, rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; progress(Math.min(got / total, 1)); }
+    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    const files = await FilesetResolver.forVisionTasks(ASSETS.wasm);
+    const make = delegate => HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: buf.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .45, minTrackingConfidence: .4 });
+    try { this.lm = await make('GPU'); this.gpu = true; } catch (e) { console.warn('GPU indisponible', e); this.lm = await make('CPU'); }
+  },
+  async open() {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } });
+    this.video.srcObject = s; await this.video.play();
+  },
+  toScreen(p) { // même cadrage que object-fit:cover, en miroir
+    const vw = this.video.videoWidth || W, vh = this.video.videoHeight || H, k = Math.max(W / vw, H / vh);
+    return { x: W / 2 - (p.x - .5) * vw * k, y: H / 2 + (p.y - .5) * vh * k };
+  },
+  run() {
+    const v = this.video, rvfc = 'requestVideoFrameCallback' in v; let lastT = -1;
+    const step = (_, meta) => {
+      const t = performance.now();
+      if (v.readyState >= 2 && (rvfc || v.currentTime !== lastT)) {
+        lastT = v.currentTime;
+        try {
+          const r = this.lm.detectForVideo(v, t), now = performance.now(); this.ms = lerp(this.ms, now - t, .1);
+          const age = meta && meta.captureTime ? t - meta.captureTime : 35;
+          this.lead = clamp(age + (now - t) + 12, 25, 90);
+          Gestures.update(r.landmarks.map(h => h.map(p => this.toScreen(p))), t, this.lead);
+          if (this.last) this.fps = lerp(this.fps, 1000 / Math.max(t - this.last, 1), .08); this.last = t;
+        } catch (e) { console.error(e); }
+      }
+      rvfc ? v.requestVideoFrameCallback(step) : requestAnimationFrame(step);
+    };
+    rvfc ? v.requestVideoFrameCallback(step) : requestAnimationFrame(step);
+    setInterval(() => { $('stat').textContent = `${Math.round(this.fps)} i/s · ${Math.round(this.ms)} ms${this.gpu ? '' : ' · CPU'}`; }, 500);
+  }
+};
+
+/* ───────── Mise en route ───────── */
+function enterStage() {
+  Neck.clear(); Neck.played = []; playing = true; Gestures.reset(); $('chord').textContent = '';
+  $('intro').hidden = $('wood').hidden = true; $('cam').hidden = $('shade').hidden = $('bar').hidden = $('hint').hidden = false;
+}
+const WHY = {
+  NotAllowedError: "La caméra est refusée. Autorise-la pour ce site dans Chrome, puis réessaie. Dans l'app Claude, elle n'est pas disponible : ouvre le lien dans Chrome.",
+  NotFoundError: 'Aucune caméra trouvée sur cet appareil.',
+  NotReadableError: 'La caméra est déjà utilisée par une autre app. Ferme-la, puis réessaie.'
+};
+$('go').onclick = async () => {
+  const b = $('go'); b.disabled = true; b.textContent = 'Ouverture de la caméra…';
+  Sound.start().catch(() => {});
+  try {
+    if (!navigator.mediaDevices) throw Object.assign(new Error(), { name: 'Insecure' });
+    await Vision.open();
+    if (!Vision.lm) { b.textContent = 'Chargement…'; await Vision.load(p => { b.textContent = p < 1 ? `Chargement ${Math.round(p * 100)} %` : 'Préparation…'; }); }
+    enterStage(); Vision.run();
+    const lock = () => navigator.wakeLock?.request('screen').catch(() => {}); lock();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { lock(); Sound.ctx?.resume(); Vision.video.play().catch(() => {}); } });
+  } catch (e) {
+    console.error(e); Vision.video.srcObject?.getTracks().forEach(t => t.stop());
+    $('msg').textContent = e.name === 'Insecure' ? "La caméra demande une page en https. Ouvre Luthier depuis un site, pas depuis le fichier." : WHY[e.name] || `Le suivi des mains n'a pas pu se charger (${e.message || e.name}). Vérifie la connexion et réessaie.`;
+    b.disabled = false; b.textContent = 'Réessayer';
+  }
+};
+$('clear').onclick = () => { Gestures.reset(); Neck.clear(); };
+$('scale').onclick = () => {
+  const k = Object.keys(Music.SCALES); Music.scale = k[(k.indexOf(Music.scale) + 1) % k.length];
+  $('scale').textContent = 'Gamme : ' + Music.SCALES[Music.scale].label;
+  Neck.cords.forEach(c => { c.midi = null; c.tune(); });
+};
+/* Au doigt sur l'écran, ça gratte aussi */
+const touch = new Map();
+cv.addEventListener('pointerdown', e => { Sound.start().catch(() => {}); touch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); });
+cv.addEventListener('pointermove', e => { const p = touch.get(e.pointerId); if (!p) return; const now = performance.now(), q = { x: e.clientX, y: e.clientY, t: now }; if (now - p.t < 8) return; Neck.sweep(p, q, now - p.t, now); touch.set(e.pointerId, q); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => touch.delete(e.pointerId));
+addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
