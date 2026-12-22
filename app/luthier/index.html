@@ -29,10 +29,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #go:disabled{opacity:.8}
 @media(orientation:landscape){#intro{right:48%;top:0;display:flex;flex-direction:column;justify-content:center;padding-right:10px}h1{font-size:clamp(38px,6vw,76px)}}
 #bar{position:fixed;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:8px;align-items:center}
+#full{position:fixed;z-index:2;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:46px;padding:0;display:grid;place-items:center}
+#full svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#bar{padding-right:54px}
 #stat{white-space:nowrap;margin-left:auto;font-size:13px;opacity:.75;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
 #hint,#chord{position:fixed;left:16px;right:16px;text-align:center;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.7);transition:opacity .35s}
 #hint{top:calc(max(12px,env(safe-area-inset-top,0px)) + 60px);font-size:clamp(20px,3.6vmax,32px);line-height:1.2;font-weight:600;text-wrap:balance}
 #chord{bottom:max(18px,env(safe-area-inset-bottom,0px));font:400 clamp(54px,12vmax,120px)/1 Gloock,"Noto Serif",serif}
+#bar button{flex:none}
+@media(orientation:portrait){#bar button{padding:0 12px}#stat{position:absolute;top:52px;right:2px}#hint{top:calc(max(12px,env(safe-area-inset-top,0px)) + 84px)}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -46,6 +51,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button id="clear" type="button">Effacer</button>
   <span id="stat"></span>
 </div>
+<button id="full" type="button" aria-label="Plein écran" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg></button>
 <div id="hint" hidden></div>
 <div id="chord" aria-live="polite"></div>
 <main id="intro">
@@ -455,6 +461,15 @@ $('scale').onclick = () => {
   $('scale').textContent = 'Gamme : ' + Music.SCALES[Music.scale].label;
   Neck.cords.forEach(c => { c.midi = null; c.tune(); });
 };
+/* Plein écran : bouton masqué si le navigateur ne le permet pas */
+const fullIcon = () => {
+  const on = !!document.fullscreenElement;
+  $('full').setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran');
+  $('full').querySelector('path').setAttribute('d', on ? 'M7 2v5H2M13 2v5h5M7 18v-5H2M13 18v-5h5' : 'M2 7V2h5M18 7V2h-5M2 13v5h5M18 13v5h-5');
+};
+$('full').hidden = !document.fullscreenEnabled; fullIcon();
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(e => console.warn('plein écran refusé', e));
+document.addEventListener('fullscreenchange', fullIcon);
 /* Au doigt sur l'écran, ça gratte aussi */
 const touch = new Map();
 cv.addEventListener('pointerdown', e => { Sound.start().catch(() => {}); touch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); });
