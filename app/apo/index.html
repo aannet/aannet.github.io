@@ -51,8 +51,8 @@ body.menu #ui{visibility:hidden}
 #hpfill{height:100%;width:100%;background:linear-gradient(90deg,#a82a1a,#e0592a);transform-origin:0 50%;transition:transform .15s}
 #hpfill.low{background:#d22a1a;animation:pulse .6s infinite alternate}
 @keyframes pulse{to{filter:brightness(1.6)}}
-#countPill{display:flex;align-items:center;gap:5px;padding:2px 9px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#ff8a70;background:rgba(120,18,12,.55);border:1px solid rgba(224,89,42,.55);border-radius:3px;visibility:hidden}
-#countPill.show{visibility:visible}
+#countPill{display:flex;align-items:center;gap:5px;padding:2px 9px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#ff8a70;background:rgba(120,18,12,.55);border:1px solid rgba(224,89,42,.55);border-radius:3px}
+#countPill.calm{color:#c9c4b8;background:rgba(20,20,20,.5);border-color:rgba(200,195,180,.3)}
 #wcard{position:relative;width:150px;padding:6px 10px 5px}
 .wtop{display:flex;align-items:baseline;gap:4px;line-height:1;text-shadow:0 2px 0 #000}
 #ammo{font-size:28px}#ammo.empty{color:var(--rust)}.slash{font-size:15px;color:var(--dim)}#reserve{font-size:15px;color:var(--dim)}
@@ -433,6 +433,6 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.75.0"></script>
+<script src="game.js?v=0.76.0"></script>
 </body>
 </html>
