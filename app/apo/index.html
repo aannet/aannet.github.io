@@ -27,7 +27,6 @@ body.menu #ui{visibility:hidden}
 #menuTabs{display:flex;gap:4px;margin:8px 0 4px}.tab{pointer-events:auto;min-height:40px;padding:6px 16px;background:transparent;color:var(--dim);border:0;border-bottom:2px solid transparent;font:600 18px 'Saira Extra Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}.tab.sel{color:var(--ink);border-bottom-color:var(--rust)}
 .tabp{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:min(92vw,620px)}.tabp[hidden]{display:none}
 .optgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(92vw,460px)}
-#levelInfo{font-size:14px;color:var(--dim);text-align:center;min-height:1.3em;max-width:min(92vw,520px)}
 .credits{text-align:left;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--dim);gap:4px;width:min(92vw,560px)}.credits p{margin:0}.credits b{color:var(--ink);font-weight:600;margin-right:6px}
 #end .ghost{margin-top:10px}
 </style>
@@ -40,7 +39,7 @@ body.menu #ui{visibility:hidden}
 /* HUD v2 (D-43) : cartes au pochoir sur fond sombre uni (pas de backdrop-filter : flou recalculé à chaque frame), icônes de src/icons.js.
    Paysage : colonne gauche (santé, hostiles, arme), objectif au centre, panneau d'action en arc à droite.
    Portrait : même DOM ; panneau d'action replié contre le bord droit entre ~50 et 78 % de la hauteur, au-dessus du quart laissé à la visée. */
-:root{--card:rgba(14,13,15,.74);--line:rgba(236,229,216,.24);--red:#e0453a;--jet:#6ad0ff;--hit:#ff9a3c;--ok:#8fb36a}
+:root{--card:rgba(14,13,15,.74);--line:rgba(236,229,216,.24);--red:#e0453a;--jet:#6ad0ff;--hit:#ff9a3c}
 .card{background:var(--card);border:1px solid var(--line);border-radius:6px}
 .ico{width:1em;height:1em;fill:currentColor;flex:none}
 #hudtl{position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:flex-start;gap:6px}
@@ -122,7 +121,6 @@ body.menu #ui{visibility:hidden}
 .pflame{width:28px;height:28px;fill:#2a2230;stroke:#b9a6d8;stroke-width:1.2}
 .prayg.full .pflame{fill:#050307;stroke:#f0e6ff;animation:pfl .9s ease-in-out infinite}.prayg.full .rbtn{box-shadow:0 0 14px rgba(170,140,230,.55)}
 @keyframes pfl{50%{transform:scale(1.15)}}
-.pgrain{position:absolute;bottom:7px;display:flex;gap:5px}.pgrain i{width:5px;height:5px;border-radius:50%;background:#e8dcff}.pgrain i.u{background:rgba(236,229,216,.18)}
 .prayg.spent .rbtn{opacity:.35}.prayg.fail .rbtn{animation:pfail 1.2s}
 @keyframes pfail{15%{box-shadow:0 0 22px #fff;border-color:#fff}100%{box-shadow:none}}
 #ui.cine>*{opacity:0!important;transition:opacity .3s}
@@ -227,9 +225,8 @@ body.menu #ui{visibility:hidden}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(180deg,rgba(18,17,19,.35),rgba(18,17,19,.88) 70%);transition:opacity .35s}
 .screen.hide{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s,visibility 0s .35s} /* caché : ses boutons (pointer-events:auto) ne captent plus les touchers du jeu */
 .tag{margin:0;font-size:17px;color:var(--dim);max-width:30em}
-.cta{pointer-events:auto;min-width:220px;min-height:52px;padding:10px 26px;border:0;background:var(--rust);color:#140c08;font:800 26px 'Saira Extra Condensed',sans-serif;letter-spacing:.06em;cursor:pointer;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
-.cta:disabled,.ghost:disabled{opacity:.4}
-.cta:focus-visible,.ghost:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.ghost:disabled{opacity:.4}
+.ghost:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .ghost{pointer-events:auto;min-height:44px;padding:8px 16px;background:transparent;color:var(--dim);border:1px solid rgba(236,229,216,.3);font:600 15px Barlow,sans-serif;cursor:pointer}
 .load{width:min(60vw,280px);height:4px;background:rgba(236,229,216,.15)}
 #loadbar{height:100%;width:0;background:var(--rust);transition:width .2s}
@@ -433,6 +430,6 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.79.1"></script>
+<script src="game.js?v=0.79.2"></script>
 </body>
 </html>
