@@ -282,13 +282,14 @@ body:has(#pause.show) #ui{opacity:0;transition:opacity .2s}
 body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
 #endTitle::after{content:'';position:absolute;left:6%;right:6%;bottom:-8px;height:6px;background:#c8231d;border-radius:3px;transform:rotate(-1.2deg)}
 #end.dead #endTitle{color:#e8d9d0}
-#endStats{display:flex;gap:clamp(16px,5vw,48px);margin:14px 0 6px;font-size:13px;color:rgba(236,229,216,.6);text-transform:uppercase;letter-spacing:.08em}
+#endStats{display:flex;gap:clamp(16px,5vw,48px);margin:14px 0 6px;font-size:14px;color:rgba(236,229,216,.75);text-transform:uppercase;letter-spacing:.08em}
 #endStats div{display:flex;flex-direction:column;align-items:center;gap:2px}#endStats b{font:400 clamp(24px,3.6vw,34px)/1 'Rubik Dirt',sans-serif;color:#f2ede4;letter-spacing:.02em}
+#endSchool{font:400 clamp(34px,4.4vw,44px)/1 'Rubik Dirt',sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#e23a30;margin-top:12px;text-shadow:0 2px 0 rgba(0,0,0,.6)}#endCreed{font:500 15px Barlow,sans-serif;color:rgba(236,229,216,.75)}#endSchool:empty,#endCreed:empty{display:none}
 #endNote{font:600 15px 'Saira Extra Condensed',sans-serif;letter-spacing:.06em;color:rgba(236,229,216,.8)}#endNote:empty{display:none}
 #endMotto{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));font:400 13px 'Rubik Dirt',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(236,229,216,.3)}
 @media (orientation:landscape){.lvl{width:min(21vw,240px)}}
-@media (orientation:portrait){#levels{flex-direction:column;align-items:center}.lvl{width:min(78vw,320px);aspect-ratio:auto;height:min(48vw,200px,20dvh)}.lvl.part{height:min(58px,8dvh)}#endStats{flex-wrap:wrap;justify-content:center}}
-@media (orientation:landscape) and (max-height:500px){#end{gap:4px}#endStats{margin:8px 0 2px}#levelSel{gap:8px}#endMotto{display:none}}
+@media (orientation:portrait){#levels{flex-direction:column;align-items:center}.lvl{width:min(78vw,320px);aspect-ratio:auto;height:min(48vw,200px,20dvh)}.lvl.part{height:min(58px,8dvh)}#endStats{flex-wrap:wrap;justify-content:center;gap:14px 0;width:min(92vw,400px)}#endStats div{width:33.3%}#end .endBtns .mbtn{font-size:clamp(24px,7vw,34px)}}
+@media (orientation:landscape) and (max-height:500px){#end{gap:4px}#endStats{margin:8px 0 2px;gap:clamp(12px,2.4vw,30px)}#endSchool{margin-top:6px}#levelSel{gap:8px}#endMotto{display:none}}
 /* v0.53.0 : accueil peint (mur d'Alec, logo dans l'image), lumière de cave vacillante (src/titlefx.js), trois boutons peints ;
    réglages, niveaux et crédits dans un panneau ; écran de chargement à image et barre (compositeur : transform seulement) */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -423,6 +424,8 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
 <div id="end" class="screen">
   <div id="endKicker"></div>
   <h2 id="endTitle" class="paint"></h2>
+  <div id="endSchool"></div>
+  <div id="endCreed"></div>
   <div id="endStats"></div>
   <div id="endNote"></div>
   <div class="mrow endBtns">
@@ -433,6 +436,6 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.87.0"></script>
+<script src="game.js?v=0.88.0"></script>
 </body>
 </html>
