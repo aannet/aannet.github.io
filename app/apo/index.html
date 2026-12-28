@@ -284,6 +284,7 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
 #end.dead #endTitle{color:#e8d9d0}
 #endStats{display:flex;gap:clamp(16px,5vw,48px);margin:14px 0 6px;font-size:13px;color:rgba(236,229,216,.6);text-transform:uppercase;letter-spacing:.08em}
 #endStats div{display:flex;flex-direction:column;align-items:center;gap:2px}#endStats b{font:400 clamp(24px,3.6vw,34px)/1 'Rubik Dirt',sans-serif;color:#f2ede4;letter-spacing:.02em}
+#endNote{font:600 15px 'Saira Extra Condensed',sans-serif;letter-spacing:.06em;color:rgba(236,229,216,.8)}#endNote:empty{display:none}
 #endMotto{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));font:400 13px 'Rubik Dirt',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(236,229,216,.3)}
 @media (orientation:landscape){.lvl{width:min(21vw,240px)}}
 @media (orientation:portrait){#levels{flex-direction:column;align-items:center}.lvl{width:min(78vw,320px);aspect-ratio:auto;height:min(48vw,200px,20dvh)}.lvl.part{height:min(58px,8dvh)}#endStats{flex-wrap:wrap;justify-content:center}}
@@ -423,13 +424,15 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
   <div id="endKicker"></div>
   <h2 id="endTitle" class="paint"></h2>
   <div id="endStats"></div>
+  <div id="endNote"></div>
   <div class="mrow endBtns">
     <button class="mbtn main" id="btnNext" style="display:none">Niveau suivant</button>
-    <button class="mbtn" id="btnRestart">Recommencer</button>
+    <button class="mbtn main" id="btnCheckpoint" style="display:none">Reprendre</button>
+    <button class="mbtn" id="btnRestart">Recommencer le niveau</button>
     <button class="mbtn" id="btnEndMenu">Menu</button>
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.86.2"></script>
+<script src="game.js?v=0.87.0"></script>
 </body>
 </html>
