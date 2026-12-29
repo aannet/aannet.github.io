@@ -281,7 +281,8 @@ body:has(#pause.show) #ui{opacity:0;transition:opacity .2s}
 #endKicker{font:600 14px 'Saira Extra Condensed',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(236,229,216,.7)}
 #endTitle{font:400 clamp(28px,4.6vw,56px)/1 'Rubik Dirt','Saira Extra Condensed',sans-serif;max-width:92vw;position:relative}
 #title:has(#levelSel:not([hidden])) #titleMenu,body:has(#optSheet:not([hidden])) #titleMenu{visibility:hidden}
-#end .endBtns .mbtn{font-size:clamp(20px,2.6vw,28px);white-space:nowrap}
+#end .endBtns .mbtn{font-size:clamp(20px,2.6vw,28px)}
+#end .mbtn.main::after{height:3px;bottom:-4px;transform:scaleX(1) rotate(-.4deg)} /* libellé long : la barre ne le raye pas */
 body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
 #endTitle::after{content:'';position:absolute;left:6%;right:6%;bottom:-8px;height:6px;background:#c8231d;border-radius:3px;transform:rotate(-1.2deg)}
 #end.dead #endTitle{color:#e8d9d0}
@@ -292,7 +293,28 @@ body:has(#end.show) #ui{opacity:0;transition:opacity .3s}
 #endMotto{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));font:400 13px 'Rubik Dirt',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(236,229,216,.3)}
 @media (orientation:landscape){.lvl{width:min(21vw,240px)}}
 @media (orientation:portrait){#levels{flex-direction:column;align-items:center}.lvl{width:min(78vw,320px);aspect-ratio:auto;height:min(48vw,200px,20dvh)}.lvl.part{height:min(58px,8dvh)}#endStats{flex-wrap:wrap;justify-content:center;gap:14px 0;width:min(92vw,400px)}#endStats div{width:33.3%}#endStats b{font-size:21px}#end .endBtns{gap:8px}}
-@media (orientation:landscape) and (max-height:500px){#end{gap:3px}#endKicker{font-size:12px}#endTitle{font-size:clamp(22px,3.5vw,32px);white-space:nowrap}#endTitle::after{height:3px;bottom:-5px}#endSchool{font-size:21px;margin-top:9px}#endCreed{font-size:13px}#endStats{margin:10px 0 6px;font-size:11px;letter-spacing:.05em;gap:clamp(10px,2vw,22px)}#endStats b{font-size:18px}#levelSel{gap:8px}#endMotto{display:none}}
+@media (orientation:landscape) and (max-height:500px){#levelSel{gap:8px}}
+/* v0.95.2, écran de fin d'après la maquette d'Alec (D-120). Paysage : titre en haut à gauche, actions empilées en bas à gauche, bilan en deux
+   colonnes à droite d'un filet, le jeu visible au milieu. Portrait : une colonne centrée, titre, bilan, actions. */
+#endTitle,#endKicker,#end .mbtn{text-wrap:balance}.endHead,.endR{display:flex;flex-direction:column;align-items:center;gap:inherit}#endBilan{display:none}
+@media (orientation:portrait){.endL{display:contents}.endHead{order:1}.endR{order:2}#end .endBtns{order:3;margin-top:8px}}
+@media (orientation:landscape){
+  #end{--u:min(1vh,.52vw);flex-direction:row;align-items:stretch;justify-content:space-between;gap:0;text-align:left;padding:calc(11*var(--u)) calc(30px + env(safe-area-inset-right)) calc(10*var(--u)) calc(40px + env(safe-area-inset-left));background:linear-gradient(90deg,rgba(6,3,2,.9),rgba(6,3,2,.42) 48%,rgba(6,3,2,.62) 66%,rgba(6,3,2,.92))}
+  #end.dead{background:linear-gradient(90deg,rgba(18,2,1,.9),rgba(18,2,1,.45) 48%,rgba(14,2,1,.64) 66%,rgba(10,1,0,.92))}
+  .endL{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;min-width:0}
+  .endHead{align-items:flex-start;gap:calc(2*var(--u))}
+  #endKicker{font-size:calc(3.7*var(--u))}
+  #endTitle{font-size:calc(7.2*var(--u));max-width:62vw}#endTitle::after{left:3%;right:3%;height:calc(.9*var(--u));bottom:calc(-1.6*var(--u))}
+  #endSchool{font-size:calc(6.6*var(--u));margin-top:calc(3*var(--u))}#endCreed,#endNote{font-size:calc(3.8*var(--u))}
+  #end .endBtns{flex-direction:column;align-items:flex-start;gap:calc(1.2*var(--u))}
+  #end .endBtns .mbtn{font-size:calc(5.4*var(--u));padding:calc(1.5*var(--u)) 12px calc(1.5*var(--u)) 0;text-align:left}
+  #end .mbtn.main::after{left:0;right:12px;bottom:0}
+  .endR{flex:none;width:31vw;justify-content:center;gap:calc(4*var(--u));position:relative;padding-left:2vw}
+  .endR::before{content:'';position:absolute;left:0;top:calc(-11*var(--u));bottom:calc(-10*var(--u));width:1px;background:linear-gradient(180deg,transparent,rgba(236,229,216,.35) 18%,rgba(236,229,216,.35) 80%,transparent)}
+  #endBilan{display:block;width:100%;text-align:center;font:600 calc(3.7*var(--u))/1 'Saira Extra Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,229,216,.7);padding-bottom:calc(2*var(--u));border-bottom:1px solid rgba(236,229,216,.3)}
+  #endStats{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,auto);grid-auto-columns:1fr;gap:calc(3.2*var(--u)) 10px;width:100%;margin:0;font-size:calc(3.4*var(--u));letter-spacing:.04em}
+  #endStats b{font-size:calc(5.6*var(--u))}#endMotto{display:none}
+}
 /* v0.53.0 : accueil peint (mur d'Alec, logo dans l'image), lumière de cave vacillante (src/titlefx.js), trois boutons peints ;
    réglages, niveaux et crédits dans un panneau ; écran de chargement à image et barre (compositeur : transform seulement) */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -440,20 +462,27 @@ body:has(#loading.rite) #ui{opacity:0}
     </div>
   </div>
 <div id="end" class="screen">
-  <div id="endKicker"></div>
-  <h2 id="endTitle" class="paint"></h2>
-  <div id="endSchool"></div>
-  <div id="endCreed"></div>
-  <div id="endStats"></div>
-  <div id="endNote"></div>
-  <div class="mrow endBtns">
-    <button class="mbtn main" id="btnNext" style="display:none">Niveau suivant</button>
-    <button class="mbtn main" id="btnCheckpoint" style="display:none">Reprendre</button>
-    <button class="mbtn" id="btnRestart">Recommencer le niveau</button>
-    <button class="mbtn" id="btnEndMenu">Menu</button>
+  <div class="endL">
+    <div class="endHead">
+      <div id="endKicker"></div>
+      <h2 id="endTitle" class="paint"></h2>
+      <div id="endSchool"></div>
+      <div id="endCreed"></div>
+      <div id="endNote"></div>
+    </div>
+    <div class="mrow endBtns">
+      <button class="mbtn main" id="btnNext" style="display:none">Niveau suivant</button>
+      <button class="mbtn main" id="btnCheckpoint" style="display:none">Reprendre</button>
+      <button class="mbtn" id="btnRestart">Recommencer le niveau</button>
+      <button class="mbtn" id="btnEndMenu">Menu</button>
+    </div>
+  </div>
+  <div class="endR">
+    <div id="endBilan">Bilan de la session</div>
+    <div id="endStats"></div>
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.95.1"></script>
+<script src="game.js?v=0.95.2"></script>
 </body>
 </html>
