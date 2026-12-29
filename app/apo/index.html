@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#121113">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;800&family=Barlow:wght@400;600&family=Knewave&family=Rubik+Spray+Paint&family=Rubik+Dirt&family=Rubik+Distressed&family=Pirata+One&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;800&family=Barlow:wght@400;600&family=Knewave&family=Rubik+Spray+Paint&family=Rubik+Dirt&family=Finger+Paint&family=Rubik+Distressed&family=Pirata+One&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
 <style>
 /* VOICE: brut, poussiéreux, tendu — une rue au crépuscule.
    IDEA: le HUD est du ruban adhésif et de la peinture au pochoir sur un écran sale.
@@ -272,8 +272,9 @@ body:has(#pause.show) #ui{opacity:0;transition:opacity .2s}
 #introCard{display:flex;flex-direction:column;align-items:center;gap:.5em;max-width:34em;font:400 clamp(18px,2.9vw,28px)/1.4 Barlow,sans-serif;color:#e9e3d8;text-align:center}
 #introCard span{opacity:0;transform:translateY(6px);transition:opacity 1.1s ease-out,transform 1.1s ease-out}
 #introCard span.on{opacity:1;transform:none}
+#introCard .logo{display:flex;align-items:center;justify-content:center;height:min(46vh,230px);margin-bottom:.4em}#introCard .logo canvas{max-height:100%;max-width:min(70vw,460px)}
 #introCard.out span{opacity:0;transition:opacity .6s}
-#introCard .paint{font-size:clamp(44px,9vw,92px)}#introCard .paint.red{color:#c8231d;font-size:clamp(28px,5vw,52px)}
+#introCard .paint{font-family:'Finger Paint','Rubik Dirt',sans-serif;font-size:clamp(44px,9vw,92px)}#introCard .paint.red{color:#c8231d;font-size:clamp(28px,5vw,52px)}
 #btnIntroSkip{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));opacity:.75}
 #introHint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(236,229,216,.35)}
 #end{background:radial-gradient(ellipse at 50% 42%,rgba(12,10,8,.45),rgba(4,3,2,.94) 72%);gap:10px}
@@ -456,7 +457,7 @@ body:has(#loading.rite) #ui{opacity:0}
     <p><b>Musique</b> « Electricity », album « Fears » de Devtrap (devtrap.itch.io/fears)</p>
     <p><b>Flammes, volutes et traînées du pouvoir</b> « VFX Bundle » de Brackeys (CC0) : séquences de Thomas Iché, textures de Picster et Kenney</p>
     <p><b>Moteur</b> Three.js (MIT), Rapier (Apache 2.0), esbuild (MIT)</p>
-    <p><b>Polices</b> Saira Extra Condensed, Barlow, Rubik Dirt et les polices des phrases peintes (SIL Open Font License)</p>
+    <p><b>Polices</b> Saira Extra Condensed, Barlow, Rubik Dirt, Finger Paint et les polices des phrases peintes (SIL Open Font License)</p>
   </section>
       </div>
     </div>
@@ -483,6 +484,6 @@ body:has(#loading.rite) #ui{opacity:0}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.95.2"></script>
+<script src="game.js?v=0.96.0"></script>
 </body>
 </html>
