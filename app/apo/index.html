@@ -121,7 +121,7 @@ body.menu #ui{visibility:hidden}
 .pflame{width:28px;height:28px;fill:#2a2230;stroke:#b9a6d8;stroke-width:1.2}
 .prayg.full .pflame{fill:#050307;stroke:#f0e6ff;animation:pfl .9s ease-in-out infinite}.prayg.full .rbtn{box-shadow:0 0 14px rgba(170,140,230,.55)}
 @keyframes pfl{50%{transform:scale(1.15)}}
-.prayg.spent .rbtn{opacity:.35}.prayg.fail .rbtn{animation:pfail 1.2s}
+.prayg.spent #praySeg{display:none}.prayg.idle .rbtn{opacity:.6}.prayg.fail .rbtn{animation:pfail 1.2s}
 @keyframes pfail{15%{box-shadow:0 0 22px #fff;border-color:#fff}100%{box-shadow:none}}
 #ui.cine>*{opacity:0!important;transition:opacity .3s}
 #ui.praying #act,#ui.praying #objective,#ui.praying #hudtr,#ui.praying #countPill,#ui.praying #wcard,#ui.praying #noise,#ui.praying .hint,#ui.praying #ghostL{opacity:0;transition:opacity .25s}
@@ -485,6 +485,6 @@ body:has(#loading.rite) #ui{opacity:0}
   </div>
   <div id="endMotto">All Pray Once. Then Move.</div>
 </div>
-<script src="game.js?v=0.98.0"></script>
+<script src="game.js?v=0.100.0"></script>
 </body>
 </html>
